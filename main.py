@@ -28,6 +28,12 @@ from telegram.ext import (
     ContextTypes,
 )
 
+try:
+    from telegram.ext import MessageHandler, filters
+except ImportError:
+    MessageHandler = None
+    filters = None
+
 # ---------------------------------------------------------------------------
 # CONFIGURACIÓN
 # ---------------------------------------------------------------------------
@@ -134,7 +140,22 @@ def cargar_indice() -> list:
             contenido = f.read().strip()
             if not contenido:
                 return []
-            return json.loads(contenido)
+            datos = json.loads(contenido)
+            if not isinstance(datos, list):
+                return []
+
+            for item in datos:
+                if not isinstance(item, dict):
+                    continue
+                if "nombre" not in item and "descripcion" in item:
+                    item["nombre"] = item.pop("descripcion")
+                    item["descripcion"] = ""
+                if "descripcion" not in item:
+                    item["descripcion"] = ""
+                if "nombre" not in item:
+                    item["nombre"] = ""
+
+            return datos
     except (json.JSONDecodeError, OSError) as exc:
         logger.warning("No se pudo leer datos.json: %s. Se usará índice vacío.", exc)
         return []
@@ -163,7 +184,8 @@ def reconstruir_indice() -> list:
                     "archivo": os.path.join(RUTA_CARPETA_PDF, archivo),
                     "tipo": tipo,
                     "subtipo": subtipo,
-                    "descripcion": descripcion,
+                    "nombre": descripcion,
+                    "descripcion": "",
                 }
             )
         else:
@@ -182,6 +204,7 @@ def ordenar_indice(datos: list) -> list:
             d.get("archivo", ""),
             d.get("tipo", ""),
             d.get("subtipo", ""),
+            d.get("nombre", ""),
             d.get("descripcion", ""),
         ),
     )
@@ -201,6 +224,7 @@ def actualizar_json() -> tuple[int, bool]:
     indice_nuevo = ordenar_indice(reconstruir_indice())
 
     if not indice_nuevo:
+        guardar_indice([])
         return 0, False
 
     if indice_nuevo == indice_antiguo:
@@ -244,9 +268,9 @@ async def cmd_actualizar(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ---------------------------------------------------------------------------
 
 def _etiqueta_entrenamiento(entrenamiento: dict) -> str:
-    descripcion = (entrenamiento.get("descripcion") or "").strip()
-    if descripcion:
-        return descripcion
+    nombre = (entrenamiento.get("nombre") or "").strip()
+    if nombre:
+        return nombre
     return os.path.splitext(os.path.basename(entrenamiento["archivo"]))[0]
 
 
@@ -295,6 +319,7 @@ def _coincide_con_busqueda(entrenamiento: dict, termino: str) -> bool:
         [
             entrenamiento.get("tipo", ""),
             entrenamiento.get("subtipo", ""),
+            entrenamiento.get("nombre", ""),
             entrenamiento.get("descripcion", ""),
             os.path.splitext(os.path.basename(entrenamiento["archivo"]))[0],
         ]
@@ -316,7 +341,7 @@ async def _enviar_entrenamiento(context: ContextTypes.DEFAULT_TYPE, chat_id: int
         )
         return
 
-    caption = entrenamiento.get("descripcion", "") or os.path.splitext(os.path.basename(ruta))[0]
+    caption = entrenamiento.get("descripcion", "") or entrenamiento.get("nombre", "") or os.path.splitext(os.path.basename(ruta))[0]
     await _previsualizar_pdf(context, chat_id, ruta, caption)
 
     with open(ruta, "rb") as pdf_file:
@@ -513,17 +538,23 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
 
         descripcion = context.user_data.get("descripcion_pendiente", "")
-        termino = context.user_data.get("descripcion_termino", "")
-        if not descripcion:
+        archivos = context.user_data.get("descripcion_resultados", [])
+        if not descripcion or not archivos:
             await query.edit_message_text("No hay una descripción pendiente para asignar.")
             return
 
-        resultados = _buscar_entrenamientos(datos, termino)
-        if not 0 <= indice < len(resultados):
+        if not 0 <= indice < len(archivos):
             await query.edit_message_text("El entrenamiento seleccionado ya no está disponible.")
             return
 
-        entrenamiento = resultados[indice]
+        archivo_seleccionado = archivos[indice]
+        entrenamiento = next(
+            (d for d in datos if d["archivo"] == archivo_seleccionado), None
+        )
+        if entrenamiento is None:
+            await query.edit_message_text("El entrenamiento seleccionado ya no está disponible.")
+            return
+
         if _actualizar_descripcion(datos, entrenamiento["archivo"], descripcion):
             guardar_indice(datos)
             await query.edit_message_text(
@@ -534,6 +565,36 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         context.user_data.pop("descripcion_pendiente", None)
         context.user_data.pop("descripcion_termino", None)
+        context.user_data.pop("descripcion_resultados", None)
+
+    elif accion == "editar_descripcion":
+        if len(partes) < 2:
+            await query.edit_message_text("No se pudo identificar el entrenamiento seleccionado.")
+            return
+
+        try:
+            indice = int(partes[1])
+        except ValueError:
+            await query.edit_message_text("No se pudo identificar el entrenamiento seleccionado.")
+            return
+
+        archivos = context.user_data.get("descripcion_resultados", [])
+        if not 0 <= indice < len(archivos):
+            await query.edit_message_text("El entrenamiento seleccionado ya no está disponible.")
+            return
+
+        archivo_seleccionado = archivos[indice]
+        entrenamiento = next(
+            (d for d in datos if d["archivo"] == archivo_seleccionado), None
+        )
+        if entrenamiento is None:
+            await query.edit_message_text("El entrenamiento seleccionado ya no está disponible.")
+            return
+
+        context.user_data["descripcion_editar_archivo"] = archivo_seleccionado
+        await query.edit_message_text(
+            f"Envía la nueva descripción para {_etiqueta_entrenamiento(entrenamiento)}."
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -548,7 +609,7 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/buscar - buscar un entrenamiento por tipo y subtipo\n"
         "/buscar <palabra> - buscar por texto en nombres de PDF\n"
         "/actualizar - regenerar el índice de PDFs (tras subir archivos nuevos) (solo administradores)\n"
-        "/descripcion <palabra> <texto> - asignar o editar la descripción de un entrenamiento"
+        "/descripcion - asignar o editar la descripción de un entrenamiento"
     )
 
 
@@ -557,9 +618,31 @@ async def cmd_descripcion(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     if not context.args:
+        datos = cargar_indice()
+        if not datos:
+            await update.message.reply_text(
+                "El índice está vacío. Pide al administrador que ejecute /actualizar."
+            )
+            return
+
+        botones = []
+        for index, entrenamiento in enumerate(datos):
+            descripcion_actual = (entrenamiento.get("descripcion") or "").strip()
+            if not descripcion_actual:
+                descripcion_actual = "(sin descripción)"
+            botones.append(
+                InlineKeyboardButton(
+                    f"{_etiqueta_entrenamiento(entrenamiento)} - {descripcion_actual}",
+                    callback_data=f"editar_descripcion::{index}",
+                )
+            )
+
+        filas = [botones[i : i + 1] for i in range(0, len(botones), 1)]
+        context.user_data["descripcion_resultados"] = [ent["archivo"] for ent in datos]
+
         await update.message.reply_text(
-            "Uso: /descripcion <palabra> <descripción>\n"
-            "Ejemplo: /descripcion series 4x400 con recuperación 2 minutos"
+            "Selecciona el PDF cuya descripción quieres editar:",
+            reply_markup=InlineKeyboardMarkup(filas),
         )
         return
 
@@ -593,6 +676,7 @@ async def cmd_descripcion(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     context.user_data["descripcion_pendiente"] = descripcion
     context.user_data["descripcion_termino"] = termino
+    context.user_data["descripcion_resultados"] = [ent["archivo"] for ent in resultados]
 
     botones = [
         InlineKeyboardButton(
@@ -607,6 +691,41 @@ async def cmd_descripcion(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"Se encontraron {len(resultados)} entrenamientos para '{termino}'. Selecciona uno para asignarle la descripción:",
         reply_markup=InlineKeyboardMarkup(filas),
     )
+
+
+async def cmd_text_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if await rechazar_si_no_autorizado(update):
+        return
+
+    archivo = context.user_data.get("descripcion_editar_archivo")
+    if not archivo:
+        return
+
+    descripcion = update.message.text.strip()
+    if not descripcion:
+        await update.message.reply_text(
+            "La descripción no puede estar vacía. Envía una descripción válida."
+        )
+        return
+
+    datos = cargar_indice()
+    entrenamiento = next((d for d in datos if d["archivo"] == archivo), None)
+    if entrenamiento is None:
+        await update.message.reply_text(
+            "El entrenamiento seleccionado ya no está disponible. Vuelve a intentar con /descripcion."
+        )
+        context.user_data.pop("descripcion_editar_archivo", None)
+        return
+
+    if _actualizar_descripcion(datos, archivo, descripcion):
+        guardar_indice(datos)
+        await update.message.reply_text(
+            f"Descripción actualizada para {_etiqueta_entrenamiento(entrenamiento)}:\n{descripcion}"
+        )
+    else:
+        await update.message.reply_text("No se pudo actualizar la descripción.")
+
+    context.user_data.pop("descripcion_editar_archivo", None)
 
 
 # ---------------------------------------------------------------------------
@@ -626,6 +745,11 @@ def main():
     app.add_handler(CommandHandler("actualizar", cmd_actualizar))
     app.add_handler(CommandHandler("descripcion", cmd_descripcion))
     app.add_handler(CallbackQueryHandler(on_callback))
+
+    if MessageHandler is not None and filters is not None:
+        app.add_handler(
+            MessageHandler(filters.TEXT & ~filters.COMMAND, cmd_text_message)
+        )
 
     logger.info("Bot arrancado. Escuchando actualizaciones...")
     app.run_polling()
