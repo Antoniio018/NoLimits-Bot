@@ -3,6 +3,8 @@
 __pycache__/
 *.pyc
 
+datos.json
+Entrenamientos_PDF
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

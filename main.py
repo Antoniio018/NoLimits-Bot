@@ -14,6 +14,7 @@ Variables de entorno recomendadas (evita dejar el token en el código):
   USUARIOS_AUTORIZADOS=123456789,987654321
 """
 
+import io
 import os
 import json
 import logging
@@ -43,7 +44,7 @@ load_dotenv()
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "PON_AQUI_TU_TOKEN")
 
 # IDs de Telegram autorizados a usar el bot.
-# Se leen desde .env como una lista separada por comas.
+# Se leen desde .env como listas separadas por comas.
 raw_usuarios = os.getenv("USUARIOS_AUTORIZADOS", "")
 USUARIOS_AUTORIZADOS = []
 for valor in raw_usuarios.split(","):
@@ -54,6 +55,17 @@ for valor in raw_usuarios.split(","):
         USUARIOS_AUTORIZADOS.append(int(valor))
     except ValueError:
         logger.warning("ID de usuario inválido ignorado: %s", valor)
+
+raw_admins = os.getenv("USUARIOS_ADMIN", "")
+USUARIOS_ADMIN = []
+for valor in raw_admins.split(","):
+    valor = valor.strip()
+    if not valor:
+        continue
+    try:
+        USUARIOS_ADMIN.append(int(valor))
+    except ValueError:
+        logger.warning("ID de admin inválido ignorado: %s", valor)
 
 # Carpeta donde están los PDFs (montada desde el NAS en el contenedor Docker)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -70,7 +82,14 @@ def usuario_autorizado(update: Update) -> bool:
     user = update.effective_user
     if user is None:
         return False
-    return user.id in USUARIOS_AUTORIZADOS
+    return user.id in USUARIOS_AUTORIZADOS or user.id in USUARIOS_ADMIN
+
+
+def usuario_admin(update: Update) -> bool:
+    user = update.effective_user
+    if user is None:
+        return False
+    return user.id in USUARIOS_ADMIN
 
 
 async def rechazar_si_no_autorizado(update: Update) -> bool:
@@ -88,6 +107,21 @@ async def rechazar_si_no_autorizado(update: Update) -> bool:
     return False
 
 
+async def rechazar_si_no_admin(update: Update) -> bool:
+    """Devuelve True si el usuario NO es administrador."""
+    if not usuario_admin(update):
+        if update.effective_message:
+            await update.effective_message.reply_text(
+                "Acceso denegado. Solo administradores pueden usar este comando."
+            )
+        logger.info(
+            "Intento de acceso admin no autorizado de user_id=%s",
+            update.effective_user.id if update.effective_user else "desconocido",
+        )
+        return True
+    return False
+
+
 # ---------------------------------------------------------------------------
 # ÍNDICE (datos.json)
 # ---------------------------------------------------------------------------
@@ -95,16 +129,18 @@ async def rechazar_si_no_autorizado(update: Update) -> bool:
 def cargar_indice() -> list:
     if not os.path.exists(RUTA_JSON):
         return []
-    with open(RUTA_JSON, "r", encoding="utf-8") as f:
-        return json.load(f)
+    try:
+        with open(RUTA_JSON, "r", encoding="utf-8") as f:
+            contenido = f.read().strip()
+            if not contenido:
+                return []
+            return json.loads(contenido)
+    except (json.JSONDecodeError, OSError) as exc:
+        logger.warning("No se pudo leer datos.json: %s. Se usará índice vacío.", exc)
+        return []
 
 
-def actualizar_json() -> int:
-    """
-    Escanea RUTA_CARPETA_PDF, reconstruye el índice a partir del nombre de archivo
-    (patrón genero_modalidad_nombre.pdf) y sobrescribe datos.json.
-    Devuelve el número de archivos indexados.
-    """
+def reconstruir_indice() -> list:
     datos = []
 
     if not os.path.isdir(RUTA_CARPETA_PDF):
@@ -119,26 +155,59 @@ def actualizar_json() -> int:
         partes = nombre_sin_ext.split("_")
 
         if len(partes) >= 2:
-            genero = partes[0].lower()
-            modalidad = partes[1].lower()
+            tipo = partes[0].lower()
+            subtipo = partes[1].lower()
+            descripcion = " ".join(partes[2:]).replace("_", " ") if len(partes) > 2 else ""
             datos.append(
                 {
                     "archivo": os.path.join(RUTA_CARPETA_PDF, archivo),
-                    "genero": genero,
-                    "modalidad": modalidad,
-                    "descripcion": "Entrenamiento sin métricas de zonas.",
+                    "tipo": tipo,
+                    "subtipo": subtipo,
+                    "descripcion": descripcion,
                 }
             )
         else:
             logger.warning(
-                "Archivo '%s' no sigue el patrón genero_modalidad_nombre.pdf, se omite.",
+                "Archivo '%s' no sigue el patrón tipo_subtipo_descripcion.pdf, se omite.",
                 archivo,
             )
 
+    return datos
+
+
+def ordenar_indice(datos: list) -> list:
+    return sorted(
+        datos,
+        key=lambda d: (
+            d.get("archivo", ""),
+            d.get("tipo", ""),
+            d.get("subtipo", ""),
+            d.get("descripcion", ""),
+        ),
+    )
+
+
+def guardar_indice(datos: list) -> None:
     with open(RUTA_JSON, "w", encoding="utf-8") as f:
         json.dump(datos, f, indent=4, ensure_ascii=False)
 
-    return len(datos)
+
+def actualizar_json() -> tuple[int, bool]:
+    """
+    Reconstruye el índice a partir de los PDFs en Entrenamientos_PDF.
+    Devuelve el número de archivos indexados y si hubo cambios respecto al índice previo.
+    """
+    indice_antiguo = ordenar_indice(cargar_indice())
+    indice_nuevo = ordenar_indice(reconstruir_indice())
+
+    if not indice_nuevo:
+        return 0, False
+
+    if indice_nuevo == indice_antiguo:
+        return len(indice_nuevo), False
+
+    guardar_indice(indice_nuevo)
+    return len(indice_nuevo), True
 
 
 # ---------------------------------------------------------------------------
@@ -146,18 +215,117 @@ def actualizar_json() -> int:
 # ---------------------------------------------------------------------------
 
 async def cmd_actualizar(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if await rechazar_si_no_autorizado(update):
+    if await rechazar_si_no_admin(update):
         return
 
-    total = actualizar_json()
+    total, cambiado = actualizar_json()
+    if total == 0:
+        await update.message.reply_text(
+            "⚠️ No se detectó ningún archivo PDF válido en la carpeta Entrenamientos_PDF.\n"
+            "Sube los entrenamientos con el formato adecuado, vuelve a ejecutar /actualizar y luego usa /buscar."
+        )
+        return
+
+    if not cambiado:
+        await update.message.reply_text(
+            "⚠️ Se detectaron archivos, pero no se encontró ninguna modificación nueva en el índice.\n"
+            "Si has cambiado nombres, subido nuevos archivos o eliminado PDFs, verifica que estén en la carpeta Entrenamientos_PDF "
+            "y vuelve a ejecutar /actualizar."
+        )
+        return
+
     await update.message.reply_text(
-        f"Índice actualizado correctamente. {total} entrenamiento(s) indexado(s)."
+        f"✅ Índice actualizado correctamente. {total} entrenamiento(s) indexado(s)."
     )
 
 
 # ---------------------------------------------------------------------------
 # COMANDO /buscar Y NAVEGACIÓN POR BOTONES
 # ---------------------------------------------------------------------------
+
+def _etiqueta_entrenamiento(entrenamiento: dict) -> str:
+    descripcion = (entrenamiento.get("descripcion") or "").strip()
+    if descripcion:
+        return descripcion
+    return os.path.splitext(os.path.basename(entrenamiento["archivo"]))[0]
+
+
+def _actualizar_descripcion(datos: list, archivo: str, nueva_descripcion: str) -> bool:
+    nueva_descripcion = nueva_descripcion.strip()
+    if not nueva_descripcion:
+        return False
+
+    for entrenamiento in datos:
+        if entrenamiento.get("archivo") == archivo:
+            entrenamiento["descripcion"] = nueva_descripcion
+            return True
+    return False
+
+
+async def _previsualizar_pdf(context: ContextTypes.DEFAULT_TYPE, chat_id: int, ruta: str, caption: str) -> None:
+    if not os.path.exists(ruta):
+        return
+
+    try:
+        import pypdfium2  # type: ignore
+        from PIL import Image  # type: ignore
+    except Exception:
+        logger.warning("No se pudo cargar pypdfium2/Pillow para previsualizar PDFs.")
+        return
+
+    try:
+        pdf = pypdfium2.PdfDocument(ruta)
+        page = pdf[0]
+        bitmap = page.render(scale=1.5)
+        pil_image = bitmap.to_pil()
+        buffer = io.BytesIO()
+        pil_image.save(buffer, format="PNG")
+        buffer.seek(0)
+        await context.bot.send_photo(
+            chat_id=chat_id,
+            photo=buffer,
+            caption=caption,
+        )
+    except Exception as exc:
+        logger.warning("No se pudo generar la previsualización del PDF %s: %s", ruta, exc)
+
+
+def _coincide_con_busqueda(entrenamiento: dict, termino: str) -> bool:
+    texto = " ".join(
+        [
+            entrenamiento.get("tipo", ""),
+            entrenamiento.get("subtipo", ""),
+            entrenamiento.get("descripcion", ""),
+            os.path.splitext(os.path.basename(entrenamiento["archivo"]))[0],
+        ]
+    ).lower().replace("_", " ")
+    return termino in texto
+
+
+def _buscar_entrenamientos(datos: list, termino: str) -> list:
+    termino = termino.lower().replace("_", " ").strip()
+    return [d for d in datos if _coincide_con_busqueda(d, termino)]
+
+
+async def _enviar_entrenamiento(context: ContextTypes.DEFAULT_TYPE, chat_id: int, entrenamiento: dict) -> None:
+    ruta = entrenamiento["archivo"]
+    if not os.path.exists(ruta):
+        await context.bot.send_message(
+            chat_id=chat_id,
+            text=f"Aviso: no se encontró el archivo {ruta}",
+        )
+        return
+
+    caption = entrenamiento.get("descripcion", "") or os.path.splitext(os.path.basename(ruta))[0]
+    await _previsualizar_pdf(context, chat_id, ruta, caption)
+
+    with open(ruta, "rb") as pdf_file:
+        await context.bot.send_document(
+            chat_id=chat_id,
+            document=pdf_file,
+            caption=caption,
+        )
+
 
 async def cmd_buscar(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if await rechazar_si_no_autorizado(update):
@@ -170,16 +338,45 @@ async def cmd_buscar(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         return
 
-    generos = sorted({d["genero"] for d in datos})
+    if context.args:
+        termino = " ".join(context.args).lower().replace("_", " ").strip()
+        resultados = _buscar_entrenamientos(datos, termino)
+
+        if not resultados:
+            await update.message.reply_text(
+                f"No se encontraron entrenamientos para '{termino}'.\n"
+                "Prueba con otra palabra clave o usa /buscar sin argumentos para navegar por tipos."
+            )
+            return
+
+        termino_callback = termino.replace(" ", "_")
+        botones = [
+            InlineKeyboardButton(
+                _etiqueta_entrenamiento(entrenamiento),
+                callback_data=f"resultado_busqueda::{termino_callback}::{index}",
+            )
+            for index, entrenamiento in enumerate(resultados)
+        ]
+        filas = [botones[i : i + 1] for i in range(0, len(botones), 1)]
+
+        await update.message.reply_text(
+            f"Se encontraron {len(resultados)} entrenamiento(s) para '{termino}'.\n"
+            "Selecciona el que quieras enviar:",
+            reply_markup=InlineKeyboardMarkup(filas),
+        )
+        return
+
+    tipos = sorted({d["tipo"] for d in datos})
     botones = [
-        InlineKeyboardButton(g.capitalize(), callback_data=f"genero::{g}")
-        for g in generos
+        InlineKeyboardButton(t.capitalize(), callback_data=f"tipo::{t}")
+        for t in tipos
     ]
     # Filas de 2 botones
     filas = [botones[i : i + 2] for i in range(0, len(botones), 2)]
 
     await update.message.reply_text(
-        "¿Qué género de entrenamiento buscas?",
+        "¿Qué tipo de entrenamiento buscas?\n"
+        "También puedes usar /buscar <palabra> para buscar por texto.",
         reply_markup=InlineKeyboardMarkup(filas),
     )
 
@@ -192,69 +389,151 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await query.answer()  # quita el "reloj" de carga en el botón
 
-    data = query.data  # ej: "genero::mujer" o "modalidad::mujer::hibrido"
+    data = query.data  # ej: "tipo::carrera" o "subtipo::carrera::series"
     partes = data.split("::")
     accion = partes[0]
 
     datos = cargar_indice()
 
-    if accion == "genero":
-        genero = partes[1]
-        modalidades = sorted(
-            {d["modalidad"] for d in datos if d["genero"] == genero}
-        )
+    if accion == "tipo":
+        tipo = partes[1]
+        subtipos = sorted({d["subtipo"] for d in datos if d["tipo"] == tipo})
 
-        if not modalidades:
+        if not subtipos:
             await query.edit_message_text(
-                f"No hay entrenamientos disponibles para '{genero}'."
+                f"No hay entrenamientos disponibles para '{tipo}'."
             )
             return
 
         botones = [
             InlineKeyboardButton(
-                m.capitalize(), callback_data=f"modalidad::{genero}::{m}"
+                s.capitalize(), callback_data=f"subtipo::{tipo}::{s}"
             )
-            for m in modalidades
+            for s in subtipos
         ]
         filas = [botones[i : i + 2] for i in range(0, len(botones), 2)]
 
         await query.edit_message_text(
-            f"Género: {genero.capitalize()}\n¿Qué modalidad buscas?",
+            f"Tipo: {tipo.capitalize()}\n¿Qué subtipo buscas?",
             reply_markup=InlineKeyboardMarkup(filas),
         )
 
-    elif accion == "modalidad":
-        genero, modalidad = partes[1], partes[2]
+    elif accion == "subtipo":
+        tipo, subtipo = partes[1], partes[2]
         coincidencias = [
             d
             for d in datos
-            if d["genero"] == genero and d["modalidad"] == modalidad
+            if d["tipo"] == tipo and d["subtipo"] == subtipo
         ]
 
         if not coincidencias:
             await query.edit_message_text("No se encontraron archivos.")
             return
 
+        botones = []
+        for index, entrenamiento in enumerate(coincidencias):
+            botones.append(
+                InlineKeyboardButton(
+                    _etiqueta_entrenamiento(entrenamiento),
+                    callback_data=f"entrenamiento::{tipo}::{subtipo}::{index}",
+                )
+            )
+
+        filas = [botones[i : i + 1] for i in range(0, len(botones), 1)]
+        mensaje = (
+            f"Se encontraron {len(coincidencias)} entrenamiento(s) para "
+            f"{tipo.capitalize()} / {subtipo.capitalize()}.\n"
+            "Selecciona el que quieras enviar:"
+        )
         await query.edit_message_text(
-            f"Encontrado{'s' if len(coincidencias) > 1 else ''} "
-            f"{len(coincidencias)} entrenamiento(s). Enviando..."
+            mensaje,
+            reply_markup=InlineKeyboardMarkup(filas),
         )
 
-        for entrenamiento in coincidencias:
-            ruta = entrenamiento["archivo"]
-            if not os.path.exists(ruta):
-                await context.bot.send_message(
-                    chat_id=query.message.chat_id,
-                    text=f"Aviso: no se encontró el archivo {ruta}",
-                )
-                continue
+    elif accion == "entrenamiento":
+        if len(partes) < 4:
+            await query.edit_message_text("No se pudo identificar el entrenamiento seleccionado.")
+            return
 
-            with open(ruta, "rb") as pdf_file:
-                await context.bot.send_document(
-                    chat_id=query.message.chat_id,
-                    document=pdf_file,
-                    caption=entrenamiento.get("descripcion", ""),
-                )
+        tipo, subtipo, indice_texto = partes[1], partes[2], partes[3]
+        try:
+            indice = int(indice_texto)
+        except ValueError:
+            await query.edit_message_text("No se pudo identificar el entrenamiento seleccionado.")
+            return
+
+        coincidencias = [
+            d
+            for d in datos
+            if d["tipo"] == tipo and d["subtipo"] == subtipo
+        ]
+
+        if not 0 <= indice < len(coincidencias):
+            await query.edit_message_text("El entrenamiento seleccionado ya no está disponible.")
+            return
+
+        entrenamiento = coincidencias[indice]
+        await query.edit_message_text(
+            f"Enviando: {_etiqueta_entrenamiento(entrenamiento)}"
+        )
+        await _enviar_entrenamiento(context, query.message.chat_id, entrenamiento)
+
+    elif accion == "resultado_busqueda":
+        if len(partes) < 3:
+            await query.edit_message_text("No se pudo identificar el entrenamiento seleccionado.")
+            return
+
+        termino = partes[1].replace("_", " ").lower()
+        try:
+            indice = int(partes[2])
+        except ValueError:
+            await query.edit_message_text("No se pudo identificar el entrenamiento seleccionado.")
+            return
+
+        resultados = _buscar_entrenamientos(datos, termino)
+        if not 0 <= indice < len(resultados):
+            await query.edit_message_text("El entrenamiento seleccionado ya no está disponible.")
+            return
+
+        entrenamiento = resultados[indice]
+        await query.edit_message_text(
+            f"Enviando: {_etiqueta_entrenamiento(entrenamiento)}"
+        )
+        await _enviar_entrenamiento(context, query.message.chat_id, entrenamiento)
+
+    elif accion == "descripcion":
+        if len(partes) < 2:
+            await query.edit_message_text("No se pudo identificar el entrenamiento seleccionado.")
+            return
+
+        try:
+            indice = int(partes[1])
+        except ValueError:
+            await query.edit_message_text("No se pudo identificar el entrenamiento seleccionado.")
+            return
+
+        descripcion = context.user_data.get("descripcion_pendiente", "")
+        termino = context.user_data.get("descripcion_termino", "")
+        if not descripcion:
+            await query.edit_message_text("No hay una descripción pendiente para asignar.")
+            return
+
+        resultados = _buscar_entrenamientos(datos, termino)
+        if not 0 <= indice < len(resultados):
+            await query.edit_message_text("El entrenamiento seleccionado ya no está disponible.")
+            return
+
+        entrenamiento = resultados[indice]
+        if _actualizar_descripcion(datos, entrenamiento["archivo"], descripcion):
+            guardar_indice(datos)
+            await query.edit_message_text(
+                f"Descripción asignada a {_etiqueta_entrenamiento(entrenamiento)}"
+            )
+        else:
+            await query.edit_message_text("No se pudo asignar la descripción.")
+
+        context.user_data.pop("descripcion_pendiente", None)
+        context.user_data.pop("descripcion_termino", None)
 
 
 # ---------------------------------------------------------------------------
@@ -266,8 +545,67 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     await update.message.reply_text(
         "Bienvenido. Comandos disponibles:\n"
-        "/buscar - buscar un entrenamiento por género y modalidad\n"
-        "/actualizar - regenerar el índice de PDFs (tras subir archivos nuevos)"
+        "/buscar - buscar un entrenamiento por tipo y subtipo\n"
+        "/buscar <palabra> - buscar por texto en nombres de PDF\n"
+        "/actualizar - regenerar el índice de PDFs (tras subir archivos nuevos) (solo administradores)\n"
+        "/descripcion <palabra> <texto> - asignar o editar la descripción de un entrenamiento"
+    )
+
+
+async def cmd_descripcion(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if await rechazar_si_no_autorizado(update):
+        return
+
+    if not context.args:
+        await update.message.reply_text(
+            "Uso: /descripcion <palabra> <descripción>\n"
+            "Ejemplo: /descripcion series 4x400 con recuperación 2 minutos"
+        )
+        return
+
+    termino = context.args[0].lower().strip()
+    descripcion = " ".join(context.args[1:]).strip()
+    if not descripcion:
+        await update.message.reply_text(
+            "Falta la descripción. Ejemplo: /descripcion series 4x400 con recuperación 2 minutos"
+        )
+        return
+
+    datos = cargar_indice()
+    resultados = _buscar_entrenamientos(datos, termino)
+
+    if not resultados:
+        await update.message.reply_text(
+            f"No se encontraron entrenamientos para '{termino}'."
+        )
+        return
+
+    if len(resultados) == 1:
+        entrenamiento = resultados[0]
+        if _actualizar_descripcion(datos, entrenamiento["archivo"], descripcion):
+            guardar_indice(datos)
+            await update.message.reply_text(
+                f"Descripción actualizada para {os.path.basename(entrenamiento['archivo'])}:\n{descripcion}"
+            )
+        else:
+            await update.message.reply_text("No se pudo actualizar la descripción.")
+        return
+
+    context.user_data["descripcion_pendiente"] = descripcion
+    context.user_data["descripcion_termino"] = termino
+
+    botones = [
+        InlineKeyboardButton(
+            _etiqueta_entrenamiento(entrenamiento),
+            callback_data=f"descripcion::{index}",
+        )
+        for index, entrenamiento in enumerate(resultados)
+    ]
+    filas = [botones[i : i + 1] for i in range(0, len(botones), 1)]
+
+    await update.message.reply_text(
+        f"Se encontraron {len(resultados)} entrenamientos para '{termino}'. Selecciona uno para asignarle la descripción:",
+        reply_markup=InlineKeyboardMarkup(filas),
     )
 
 
@@ -286,6 +624,7 @@ def main():
     app.add_handler(CommandHandler("start", cmd_start))
     app.add_handler(CommandHandler("buscar", cmd_buscar))
     app.add_handler(CommandHandler("actualizar", cmd_actualizar))
+    app.add_handler(CommandHandler("descripcion", cmd_descripcion))
     app.add_handler(CallbackQueryHandler(on_callback))
 
     logger.info("Bot arrancado. Escuchando actualizaciones...")
