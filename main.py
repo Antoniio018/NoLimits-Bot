@@ -14,13 +14,32 @@ Variables de entorno recomendadas (evita dejar el token en el código):
   USUARIOS_AUTORIZADOS=123456789,987654321
 """
 
+import asyncio
 import io
 import os
 import json
 import logging
 
 from dotenv import load_dotenv
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Update,
+)
+
+try:
+    from telegram import KeyboardButton, ReplyKeyboardMarkup
+except ImportError:  # pragma: no cover - fallback para tests y entornos sin esos tipos
+    class KeyboardButton:
+        def __init__(self, text: str):
+            self.text = text
+
+    class ReplyKeyboardMarkup:
+        def __init__(self, keyboard, resize_keyboard=True, one_time_keyboard=False, is_persistent=True):
+            self.keyboard = keyboard
+            self.resize_keyboard = resize_keyboard
+            self.one_time_keyboard = one_time_keyboard
+            self.is_persistent = is_persistent
 from telegram.ext import (
     Application,
     CommandHandler,
@@ -78,6 +97,45 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 RUTA_CARPETA_PDF = os.path.join(BASE_DIR, "Entrenamientos_PDF")
 # Ruta del índice
 RUTA_JSON = os.path.join(BASE_DIR, "datos.json")
+
+
+# ---------------------------------------------------------------------------
+# TECLADO PERSISTENTE Y MENÚ DE COMANDOS
+# ---------------------------------------------------------------------------
+
+def construir_teclado_principal() -> ReplyKeyboardMarkup:
+    botones = [
+        [
+            KeyboardButton("🔍 Buscar entrenamiento"),
+            KeyboardButton("🔤 Cambiar descripción"),
+        ]
+    ]
+    return ReplyKeyboardMarkup(
+        botones,
+        resize_keyboard=True,
+        one_time_keyboard=False,
+        is_persistent=True,
+    )
+
+
+async def responder_con_teclado(update: Update, text: str, **kwargs) -> None:
+    reply_markup = kwargs.pop("reply_markup", construir_teclado_principal())
+    try:
+        await update.message.reply_text(text, reply_markup=reply_markup, **kwargs)
+    except TypeError as exc:
+        if "reply_markup" not in str(exc):
+            raise
+        await update.message.reply_text(text, **kwargs)
+
+
+async def configurar_menu_comandos(application: Application) -> None:
+    comandos = [
+        ("start", "Iniciar el bot y mostrar acciones rápidas"),
+        ("buscar", "Buscar entrenamientos por texto o navegar por tipos"),
+        ("actualizar", "Actualizar el índice desde la carpeta de PDFs"),
+        ("descripcion", "Asignar o editar la descripción de un entrenamiento"),
+    ]
+    await application.bot.set_my_commands(comandos)
 
 
 # ---------------------------------------------------------------------------
@@ -221,7 +279,22 @@ def actualizar_json() -> tuple[int, bool]:
     Devuelve el número de archivos indexados y si hubo cambios respecto al índice previo.
     """
     indice_antiguo = ordenar_indice(cargar_indice())
-    indice_nuevo = ordenar_indice(reconstruir_indice())
+    indice_nuevo = reconstruir_indice()
+
+    indice_previo_por_archivo = {
+        item.get("archivo"): item
+        for item in indice_antiguo
+        if isinstance(item, dict) and item.get("archivo")
+    }
+
+    for item in indice_nuevo:
+        if not isinstance(item, dict):
+            continue
+        item_anterior = indice_previo_por_archivo.get(item.get("archivo"))
+        if isinstance(item_anterior, dict):
+            item["descripcion"] = item_anterior.get("descripcion", "")
+
+    indice_nuevo = ordenar_indice(indice_nuevo)
 
     if not indice_nuevo:
         guardar_indice([])
@@ -244,22 +317,25 @@ async def cmd_actualizar(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     total, cambiado = actualizar_json()
     if total == 0:
-        await update.message.reply_text(
+        await responder_con_teclado(
+            update,
             "⚠️ No se detectó ningún archivo PDF válido en la carpeta Entrenamientos_PDF.\n"
-            "Sube los entrenamientos con el formato adecuado, vuelve a ejecutar /actualizar y luego usa /buscar."
+            "Sube los entrenamientos con el formato adecuado, vuelve a ejecutar /actualizar y luego usa /buscar.",
         )
         return
 
     if not cambiado:
-        await update.message.reply_text(
+        await responder_con_teclado(
+            update,
             "⚠️ Se detectaron archivos, pero no se encontró ninguna modificación nueva en el índice.\n"
             "Si has cambiado nombres, subido nuevos archivos o eliminado PDFs, verifica que estén en la carpeta Entrenamientos_PDF "
-            "y vuelve a ejecutar /actualizar."
+            "y vuelve a ejecutar /actualizar.",
         )
         return
 
-    await update.message.reply_text(
-        f"✅ Índice actualizado correctamente. {total} entrenamiento(s) indexado(s)."
+    await responder_con_teclado(
+        update,
+        f"✅ Índice actualizado correctamente. {total} entrenamiento(s) indexado(s).",
     )
 
 
@@ -358,8 +434,9 @@ async def cmd_buscar(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     datos = cargar_indice()
     if not datos:
-        await update.message.reply_text(
-            "El índice está vacío. Pide al administrador que ejecute /actualizar."
+        await responder_con_teclado(
+            update,
+            "El índice está vacío. Pide al administrador que ejecute /actualizar.",
         )
         return
 
@@ -368,9 +445,10 @@ async def cmd_buscar(update: Update, context: ContextTypes.DEFAULT_TYPE):
         resultados = _buscar_entrenamientos(datos, termino)
 
         if not resultados:
-            await update.message.reply_text(
+            await responder_con_teclado(
+                update,
                 f"No se encontraron entrenamientos para '{termino}'.\n"
-                "Prueba con otra palabra clave o usa /buscar sin argumentos para navegar por tipos."
+                "Prueba con otra palabra clave o usa /buscar sin argumentos para navegar por tipos.",
             )
             return
 
@@ -384,7 +462,8 @@ async def cmd_buscar(update: Update, context: ContextTypes.DEFAULT_TYPE):
         ]
         filas = [botones[i : i + 1] for i in range(0, len(botones), 1)]
 
-        await update.message.reply_text(
+        await responder_con_teclado(
+            update,
             f"Se encontraron {len(resultados)} entrenamiento(s) para '{termino}'.\n"
             "Selecciona el que quieras enviar:",
             reply_markup=InlineKeyboardMarkup(filas),
@@ -399,7 +478,8 @@ async def cmd_buscar(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Filas de 2 botones
     filas = [botones[i : i + 2] for i in range(0, len(botones), 2)]
 
-    await update.message.reply_text(
+    await responder_con_teclado(
+        update,
         "¿Qué tipo de entrenamiento buscas?\n"
         "También puedes usar /buscar <palabra> para buscar por texto.",
         reply_markup=InlineKeyboardMarkup(filas),
@@ -604,12 +684,13 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if await rechazar_si_no_autorizado(update):
         return
-    await update.message.reply_text(
+    await responder_con_teclado(
+        update,
         "Bienvenido. Comandos disponibles:\n"
         "/buscar - buscar un entrenamiento por tipo y subtipo\n"
         "/buscar <palabra> - buscar por texto en nombres de PDF\n"
         "/actualizar - regenerar el índice de PDFs (tras subir archivos nuevos) (solo administradores)\n"
-        "/descripcion - asignar o editar la descripción de un entrenamiento"
+        "/descripcion - asignar o editar la descripción de un entrenamiento",
     )
 
 
@@ -620,8 +701,9 @@ async def cmd_descripcion(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not context.args:
         datos = cargar_indice()
         if not datos:
-            await update.message.reply_text(
-                "El índice está vacío. Pide al administrador que ejecute /actualizar."
+            await responder_con_teclado(
+                update,
+                "El índice está vacío. Pide al administrador que ejecute /actualizar.",
             )
             return
 
@@ -649,8 +731,9 @@ async def cmd_descripcion(update: Update, context: ContextTypes.DEFAULT_TYPE):
     termino = context.args[0].lower().strip()
     descripcion = " ".join(context.args[1:]).strip()
     if not descripcion:
-        await update.message.reply_text(
-            "Falta la descripción. Ejemplo: /descripcion series 4x400 con recuperación 2 minutos"
+        await responder_con_teclado(
+            update,
+            "Falta la descripción. Ejemplo: /descripcion series 4x400 con recuperación 2 minutos",
         )
         return
 
@@ -658,8 +741,9 @@ async def cmd_descripcion(update: Update, context: ContextTypes.DEFAULT_TYPE):
     resultados = _buscar_entrenamientos(datos, termino)
 
     if not resultados:
-        await update.message.reply_text(
-            f"No se encontraron entrenamientos para '{termino}'."
+        await responder_con_teclado(
+            update,
+            f"No se encontraron entrenamientos para '{termino}'.",
         )
         return
 
@@ -667,11 +751,12 @@ async def cmd_descripcion(update: Update, context: ContextTypes.DEFAULT_TYPE):
         entrenamiento = resultados[0]
         if _actualizar_descripcion(datos, entrenamiento["archivo"], descripcion):
             guardar_indice(datos)
-            await update.message.reply_text(
-                f"Descripción actualizada para {os.path.basename(entrenamiento['archivo'])}:\n{descripcion}"
+            await responder_con_teclado(
+                update,
+                f"Descripción actualizada para {os.path.basename(entrenamiento['archivo'])}:\n{descripcion}",
             )
         else:
-            await update.message.reply_text("No se pudo actualizar la descripción.")
+            await responder_con_teclado(update, "No se pudo actualizar la descripción.")
         return
 
     context.user_data["descripcion_pendiente"] = descripcion
@@ -687,7 +772,8 @@ async def cmd_descripcion(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ]
     filas = [botones[i : i + 1] for i in range(0, len(botones), 1)]
 
-    await update.message.reply_text(
+    await responder_con_teclado(
+        update,
         f"Se encontraron {len(resultados)} entrenamientos para '{termino}'. Selecciona uno para asignarle la descripción:",
         reply_markup=InlineKeyboardMarkup(filas),
     )
@@ -697,14 +783,24 @@ async def cmd_text_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if await rechazar_si_no_autorizado(update):
         return
 
+    texto = update.message.text.strip()
+    if texto == "🔍 Buscar entrenamiento":
+        await cmd_buscar(update, context)
+        return
+
+    if texto == "🔤 Cambiar descripción":
+        await cmd_descripcion(update, context)
+        return
+
     archivo = context.user_data.get("descripcion_editar_archivo")
     if not archivo:
         return
 
-    descripcion = update.message.text.strip()
+    descripcion = texto
     if not descripcion:
-        await update.message.reply_text(
-            "La descripción no puede estar vacía. Envía una descripción válida."
+        await responder_con_teclado(
+            update,
+            "La descripción no puede estar vacía. Envía una descripción válida.",
         )
         return
 
@@ -719,11 +815,12 @@ async def cmd_text_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if _actualizar_descripcion(datos, archivo, descripcion):
         guardar_indice(datos)
-        await update.message.reply_text(
-            f"Descripción actualizada para {_etiqueta_entrenamiento(entrenamiento)}:\n{descripcion}"
+        await responder_con_teclado(
+            update,
+            f"Descripción actualizada para {_etiqueta_entrenamiento(entrenamiento)}:\n{descripcion}",
         )
     else:
-        await update.message.reply_text("No se pudo actualizar la descripción.")
+        await responder_con_teclado(update, "No se pudo actualizar la descripción.")
 
     context.user_data.pop("descripcion_editar_archivo", None)
 
@@ -732,14 +829,13 @@ async def cmd_text_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ARRANQUE
 # ---------------------------------------------------------------------------
 
-def main():
+async def arrancar_app() -> None:
     if TOKEN == "PON_AQUI_TU_TOKEN":
         raise RuntimeError(
             "Configura TELEGRAM_BOT_TOKEN como variable de entorno o edita TOKEN en el script."
         )
 
     app = Application.builder().token(TOKEN).build()
-
     app.add_handler(CommandHandler("start", cmd_start))
     app.add_handler(CommandHandler("buscar", cmd_buscar))
     app.add_handler(CommandHandler("actualizar", cmd_actualizar))
@@ -751,8 +847,36 @@ def main():
             MessageHandler(filters.TEXT & ~filters.COMMAND, cmd_text_message)
         )
 
+    await app.initialize()
+    await configurar_menu_comandos(app)
+
+    try:
+        await app.bot.delete_webhook(drop_pending_updates=True)
+    except Exception:
+        logger.debug("No se pudo limpiar el webhook previo", exc_info=True)
+
     logger.info("Bot arrancado. Escuchando actualizaciones...")
-    app.run_polling()
+    await app.start()
+    await app.updater.start_polling(drop_pending_updates=True)
+
+    try:
+        await asyncio.Event().wait()
+    finally:
+        try:
+            await app.updater.stop()
+        except Exception:
+            logger.debug("No se pudo detener el updater limpiamente", exc_info=True)
+        await app.stop()
+        await app.shutdown()
+
+
+def main() -> None:
+    try:
+        asyncio.run(arrancar_app())
+    except KeyboardInterrupt:
+        logger.info("Bot detenido por el usuario.")
+    except Exception:
+        logger.exception("Error inesperado al arrancar el bot.")
 
 
 if __name__ == "__main__":
