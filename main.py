@@ -24,6 +24,7 @@ from dotenv import load_dotenv
 from telegram import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    InputFile,
     Update,
 )
 
@@ -368,9 +369,11 @@ async def _previsualizar_pdf(context: ContextTypes.DEFAULT_TYPE, chat_id: int, r
 
     try:
         import pypdfium2  # type: ignore
-        from PIL import Image  # type: ignore
-    except Exception:
-        logger.warning("No se pudo cargar pypdfium2/Pillow para previsualizar PDFs.")
+    except Exception as exc:
+        logger.warning(
+            "No se pudo cargar pypdfium2 para previsualizar PDFs: %s",
+            exc,
+        )
         return
 
     try:
@@ -378,12 +381,15 @@ async def _previsualizar_pdf(context: ContextTypes.DEFAULT_TYPE, chat_id: int, r
         page = pdf[0]
         bitmap = page.render(scale=1.5)
         pil_image = bitmap.to_pil()
+
         buffer = io.BytesIO()
         pil_image.save(buffer, format="PNG")
         buffer.seek(0)
+        pdf.close()
+
         await context.bot.send_photo(
             chat_id=chat_id,
-            photo=buffer,
+            photo=InputFile(buffer, filename="preview.png"),
             caption=caption,
         )
     except Exception as exc:
