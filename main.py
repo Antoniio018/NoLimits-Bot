@@ -28,6 +28,8 @@ from telegram import (
     Update,
 )
 
+from thefuzz import fuzz
+
 try:
     from telegram import InputFile
 except ImportError:  # pragma: no cover - fallback para tests y entornos sin ese tipo
@@ -352,6 +354,33 @@ async def cmd_actualizar(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # COMANDO /buscar Y NAVEGACIÓN POR BOTONES
 # ---------------------------------------------------------------------------
 
+def crear_teclado_paginado(elementos: list, pagina_actual: int, accion: str, elementos_por_pagina: int = 5) -> InlineKeyboardMarkup:
+    """
+    Crea un teclado Inline paginado.
+    'accion' debe ser el prefijo del callback, ej: 'resultado_busqueda::termino'
+    """
+    inicio = pagina_actual * elementos_por_pagina
+    fin = inicio + elementos_por_pagina
+    elementos_pagina = elementos[inicio:fin]
+    
+    botones = []
+    # Generar los botones de los elementos de esta página
+    for i, elemento in enumerate(elementos_pagina):
+        indice_real = inicio + i
+        botones.append([InlineKeyboardButton(elemento['etiqueta'], callback_data=f"{accion}::{indice_real}")])
+    
+    # Añadir botones de navegación si es necesario
+    navegacion = []
+    if pagina_actual > 0:
+        navegacion.append(InlineKeyboardButton("⬅️ Anterior", callback_data=f"pagina::{accion}::{pagina_actual - 1}"))
+    if fin < len(elementos):
+        navegacion.append(InlineKeyboardButton("Siguiente ➡️", callback_data=f"pagina::{accion}::{pagina_actual + 1}"))
+        
+    if navegacion:
+        botones.append(navegacion)
+        
+    return InlineKeyboardMarkup(botones)
+
 def _etiqueta_entrenamiento(entrenamiento: dict) -> str:
     nombre = (entrenamiento.get("nombre") or "").strip()
     if nombre:
@@ -421,9 +450,26 @@ def _coincide_con_busqueda(entrenamiento: dict, termino: str) -> bool:
     return termino in texto
 
 
-def _buscar_entrenamientos(datos: list, termino: str) -> list:
-    termino = termino.lower().replace("_", " ").strip()
-    return [d for d in datos if _coincide_con_busqueda(d, termino)]
+def _buscar_entrenamientos(datos: list, termino: str, umbral: int = 65) -> list:
+    termino = termino.lower().strip()
+    resultados = []
+    
+    for entrenamiento in datos:
+        texto = " ".join([
+            entrenamiento.get("tipo", ""),
+            entrenamiento.get("subtipo", ""),
+            entrenamiento.get("nombre", ""),
+            entrenamiento.get("descripcion", ""),
+        ]).lower()
+        
+        # token_set_ratio ignora el orden de las palabras ("fuerza piernas" == "piernas fuerza")
+        ratio = fuzz.token_set_ratio(termino, texto)
+        
+        if ratio >= umbral:
+            resultados.append(entrenamiento)
+            
+    # Opcional: ordenar por mayor nivel de coincidencia
+    return resultados
 
 
 async def _enviar_entrenamiento(context: ContextTypes.DEFAULT_TYPE, chat_id: int, entrenamiento: dict) -> None:
