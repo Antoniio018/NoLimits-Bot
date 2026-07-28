@@ -19,14 +19,22 @@ import io
 import os
 import json
 import logging
+import re
 
 from dotenv import load_dotenv
 from telegram import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
-    InputFile,
     Update,
 )
+
+try:
+    from telegram import InputFile
+except ImportError:  # pragma: no cover - fallback para tests y entornos sin ese tipo
+    class InputFile:
+        def __init__(self, fileobj, filename=None):
+            self.fileobj = fileobj
+            self.filename = filename
 
 try:
     from telegram import KeyboardButton, ReplyKeyboardMarkup
@@ -350,9 +358,13 @@ def _etiqueta_entrenamiento(entrenamiento: dict) -> str:
         return nombre
     return os.path.splitext(os.path.basename(entrenamiento["archivo"]))[0]
 
-
 def _actualizar_descripcion(datos: list, archivo: str, nueva_descripcion: str) -> bool:
-    nueva_descripcion = nueva_descripcion.strip()
+    # 1. Limitar a 500 caracteres
+    nueva_descripcion = nueva_descripcion.strip()[:500]
+    
+    # 2. Eliminar caracteres que puedan interferir con MarkdownV2 o HTML de Telegram
+    nueva_descripcion = re.sub(r'[<>\*`_]', '', nueva_descripcion).strip()
+    
     if not nueva_descripcion:
         return False
 
@@ -423,8 +435,11 @@ async def _enviar_entrenamiento(context: ContextTypes.DEFAULT_TYPE, chat_id: int
         )
         return
 
-    caption = entrenamiento.get("descripcion", "") or entrenamiento.get("nombre", "") or os.path.splitext(os.path.basename(ruta))[0]
-    await _previsualizar_pdf(context, chat_id, ruta, caption)
+    caption = (
+        entrenamiento.get("descripcion", "")
+        or entrenamiento.get("nombre", "")
+        or os.path.splitext(os.path.basename(ruta))[0]
+    )
 
     with open(ruta, "rb") as pdf_file:
         await context.bot.send_document(
@@ -432,6 +447,61 @@ async def _enviar_entrenamiento(context: ContextTypes.DEFAULT_TYPE, chat_id: int
             document=pdf_file,
             caption=caption,
         )
+
+
+async def _preguntar_confirmacion_envio(
+    context: ContextTypes.DEFAULT_TYPE,
+    query,
+    entrenamiento: dict,
+) -> None:
+    ruta = entrenamiento["archivo"]
+    if not os.path.exists(ruta):
+        await query.edit_message_text(
+            f"No se encontró el archivo para {_etiqueta_entrenamiento(entrenamiento)}."
+        )
+        return
+
+    caption = (
+        entrenamiento.get("descripcion", "")
+        or entrenamiento.get("nombre", "")
+        or os.path.splitext(os.path.basename(ruta))[0]
+    )
+    
+    # 1. Enviar la previsualización del PDF (Imagen) SIEMPRE
+    await _previsualizar_pdf(context, query.message.chat_id, ruta, caption)
+
+    user_data = getattr(context, "user_data", None)
+    if user_data is None:
+        user_data = {}
+        setattr(context, "user_data", user_data)
+    user_data["entrenamiento_pendiente"] = dict(entrenamiento)
+
+    # 2. Actualizar el mensaje original para confirmar que se mostró la vista previa
+    await query.edit_message_text(
+        f"Vista previa generada para:\n{_etiqueta_entrenamiento(entrenamiento)}"
+    )
+
+    # -----------------------------------------------------------------------
+    # OPCIÓN A: ENVÍO DIRECTO DEL PDF
+    # Descomenta la siguiente línea si quieres que, tras la imagen, envíe el PDF automáticamente.
+    # -----------------------------------------------------------------------
+    # await _enviar_entrenamiento(context, query.message.chat_id, entrenamiento)
+
+    # -----------------------------------------------------------------------
+    # OPCIÓN B: PREGUNTAR ANTES DE ENVIAR EL PDF (Botones Sí/No)
+    # Descomenta el siguiente bloque (y comenta el "edit_message_text" del paso 2) 
+    # si prefieres que el usuario confirme si quiere descargar el archivo.
+    # -----------------------------------------------------------------------
+    # botones = [
+    #     [
+    #         InlineKeyboardButton("Sí, enviar PDF", callback_data="confirmar_entrenamiento::si"),
+    #         InlineKeyboardButton("No", callback_data="confirmar_entrenamiento::no"),
+    #     ]
+    # ]
+    # await query.edit_message_text(
+    #     f"¿Quieres descargar el PDF de este entrenamiento?\n{_etiqueta_entrenamiento(entrenamiento)}",
+    #     reply_markup=InlineKeyboardMarkup(botones),
+    # )
 
 
 async def cmd_buscar(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -505,6 +575,10 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     accion = partes[0]
 
     datos = cargar_indice()
+    user_data = getattr(context, "user_data", None)
+    if user_data is None:
+        user_data = {}
+        setattr(context, "user_data", user_data)
 
     if accion == "tipo":
         tipo = partes[1]
@@ -584,10 +658,7 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
 
         entrenamiento = coincidencias[indice]
-        await query.edit_message_text(
-            f"Enviando: {_etiqueta_entrenamiento(entrenamiento)}"
-        )
-        await _enviar_entrenamiento(context, query.message.chat_id, entrenamiento)
+        await _preguntar_confirmacion_envio(context, query, entrenamiento)
 
     elif accion == "resultado_busqueda":
         if len(partes) < 3:
@@ -607,10 +678,29 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
 
         entrenamiento = resultados[indice]
-        await query.edit_message_text(
-            f"Enviando: {_etiqueta_entrenamiento(entrenamiento)}"
-        )
-        await _enviar_entrenamiento(context, query.message.chat_id, entrenamiento)
+        await _preguntar_confirmacion_envio(context, query, entrenamiento)
+
+    elif accion == "confirmar_entrenamiento":
+        if len(partes) < 2:
+            await query.edit_message_text("No se pudo confirmar la selección.")
+            return
+
+        entrenamiento = user_data.get("entrenamiento_pendiente")
+        if not isinstance(entrenamiento, dict):
+            await query.edit_message_text("No hay ningún entrenamiento pendiente de envío.")
+            return
+
+        if partes[1].lower() == "si":
+            await _enviar_entrenamiento(context, query.message.chat_id, entrenamiento)
+            await query.edit_message_text(
+                f"Entrenamiento enviado: {_etiqueta_entrenamiento(entrenamiento)}"
+            )
+        else:
+            await query.edit_message_text(
+                f"No se enviará el entrenamiento: {_etiqueta_entrenamiento(entrenamiento)}"
+            )
+
+        user_data.pop("entrenamiento_pendiente", None)
 
     elif accion == "descripcion":
         if len(partes) < 2:
@@ -623,8 +713,8 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.edit_message_text("No se pudo identificar el entrenamiento seleccionado.")
             return
 
-        descripcion = context.user_data.get("descripcion_pendiente", "")
-        archivos = context.user_data.get("descripcion_resultados", [])
+        descripcion = user_data.get("descripcion_pendiente", "")
+        archivos = user_data.get("descripcion_resultados", [])
         if not descripcion or not archivos:
             await query.edit_message_text("No hay una descripción pendiente para asignar.")
             return
@@ -649,9 +739,9 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             await query.edit_message_text("No se pudo asignar la descripción.")
 
-        context.user_data.pop("descripcion_pendiente", None)
-        context.user_data.pop("descripcion_termino", None)
-        context.user_data.pop("descripcion_resultados", None)
+        user_data.pop("descripcion_pendiente", None)
+        user_data.pop("descripcion_termino", None)
+        user_data.pop("descripcion_resultados", None)
 
     elif accion == "editar_descripcion":
         if len(partes) < 2:
@@ -677,7 +767,7 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.edit_message_text("El entrenamiento seleccionado ya no está disponible.")
             return
 
-        context.user_data["descripcion_editar_archivo"] = archivo_seleccionado
+        user_data["descripcion_editar_archivo"] = archivo_seleccionado
         await query.edit_message_text(
             f"Envía la nueva descripción para {_etiqueta_entrenamiento(entrenamiento)}."
         )
