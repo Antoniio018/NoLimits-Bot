@@ -574,21 +574,21 @@ async def cmd_buscar(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
             return
 
-        termino_callback = termino.replace(" ", "_")
-        botones = [
-            InlineKeyboardButton(
-                _etiqueta_entrenamiento(entrenamiento),
-                callback_data=f"resultado_busqueda::{termino_callback}::{index}",
-            )
-            for index, entrenamiento in enumerate(resultados)
+        # Guardamos los archivos (no el dict completo) para reconstruir después
+        context.user_data["busqueda_resultados"] = [ent["archivo"] for ent in resultados]
+        context.user_data["busqueda_termino"] = termino
+
+        elementos = [
+            {"etiqueta": _etiqueta_entrenamiento(ent), "archivo": ent["archivo"]}
+            for ent in resultados
         ]
-        filas = [botones[i : i + 1] for i in range(0, len(botones), 1)]
+        teclado = crear_teclado_paginado(elementos, 0, "resultado_busqueda")
 
         await responder_con_teclado(
             update,
             f"Se encontraron {len(resultados)} entrenamiento(s) para '{termino}'.\n"
             "Selecciona el que quieras enviar:",
-            reply_markup=InlineKeyboardMarkup(filas),
+            reply_markup=teclado,
         )
         return
 
@@ -597,7 +597,6 @@ async def cmd_buscar(update: Update, context: ContextTypes.DEFAULT_TYPE):
         InlineKeyboardButton(t.capitalize(), callback_data=f"tipo::{t}")
         for t in tipos
     ]
-    # Filas de 2 botones
     filas = [botones[i : i + 2] for i in range(0, len(botones), 2)]
 
     await responder_con_teclado(
@@ -652,90 +651,84 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif accion == "subtipo":
         tipo, subtipo = partes[1], partes[2]
         coincidencias = [
-            d
-            for d in datos
-            if d["tipo"] == tipo and d["subtipo"] == subtipo
+            d for d in datos if d["tipo"] == tipo and d["subtipo"] == subtipo
         ]
 
         if not coincidencias:
             await query.edit_message_text("No se encontraron archivos.")
             return
 
-        botones = []
-        for index, entrenamiento in enumerate(coincidencias):
-            botones.append(
-                InlineKeyboardButton(
-                    _etiqueta_entrenamiento(entrenamiento),
-                    callback_data=f"entrenamiento::{tipo}::{subtipo}::{index}",
-                )
-            )
+        user_data["entrenamiento_lista"] = [ent["archivo"] for ent in coincidencias]
 
-        filas = [botones[i : i + 1] for i in range(0, len(botones), 1)]
+        elementos = [
+            {"etiqueta": _etiqueta_entrenamiento(ent), "archivo": ent["archivo"]}
+            for ent in coincidencias
+        ]
+        teclado = crear_teclado_paginado(elementos, 0, "entrenamiento_lista")
+
         mensaje = (
             f"Se encontraron {len(coincidencias)} entrenamiento(s) para "
             f"{tipo.capitalize()} / {subtipo.capitalize()}.\n"
             "Selecciona el que quieras enviar:"
         )
-        await query.edit_message_text(
-            mensaje,
-            reply_markup=InlineKeyboardMarkup(filas),
-        )
+        await query.edit_message_text(mensaje, reply_markup=teclado)
 
-    elif accion == "entrenamiento":
-        if len(partes) < 4:
+    elif accion == "entrenamiento_lista":
+        if len(partes) < 2:
             await query.edit_message_text("No se pudo identificar el entrenamiento seleccionado.")
             return
 
-        tipo, subtipo, indice_texto = partes[1], partes[2], partes[3]
         try:
-            indice = int(indice_texto)
+            indice = int(partes[1])
         except ValueError:
             await query.edit_message_text("No se pudo identificar el entrenamiento seleccionado.")
             return
 
-        coincidencias = [
-            d
-            for d in datos
-            if d["tipo"] == tipo and d["subtipo"] == subtipo
-        ]
-
-        if not 0 <= indice < len(coincidencias):
+        archivos = user_data.get("entrenamiento_lista", [])
+        if not 0 <= indice < len(archivos):
             await query.edit_message_text("El entrenamiento seleccionado ya no está disponible.")
             return
 
-        entrenamiento = coincidencias[indice]
+        entrenamiento = next((d for d in datos if d["archivo"] == archivos[indice]), None)
+        if entrenamiento is None:
+            await query.edit_message_text("El entrenamiento seleccionado ya no está disponible.")
+            return
+
         await _preguntar_confirmacion_envio(context, query, entrenamiento)
 
     elif accion == "resultado_busqueda":
-        if len(partes) < 3:
+        if len(partes) < 2:
             await query.edit_message_text("No se pudo identificar el entrenamiento seleccionado.")
             return
 
-        termino = partes[1].replace("_", " ").lower()
         try:
-            indice = int(partes[2])
+            indice = int(partes[1])
         except ValueError:
             await query.edit_message_text("No se pudo identificar el entrenamiento seleccionado.")
             return
 
-        resultados = _buscar_entrenamientos(datos, termino)
-        if not 0 <= indice < len(resultados):
+        archivos = user_data.get("busqueda_resultados", [])
+        if not 0 <= indice < len(archivos):
             await query.edit_message_text("El entrenamiento seleccionado ya no está disponible.")
             return
 
-        entrenamiento = resultados[indice]
+        entrenamiento = next((d for d in datos if d["archivo"] == archivos[indice]), None)
+        if entrenamiento is None:
+            await query.edit_message_text("El entrenamiento seleccionado ya no está disponible.")
+            return
+
         await _preguntar_confirmacion_envio(context, query, entrenamiento)
 
     elif accion == "confirmar_entrenamiento":
         if len(partes) < 2:
             await query.edit_message_text("No se pudo confirmar la selección.")
             return
-
+        
         entrenamiento = user_data.get("entrenamiento_pendiente")
         if not isinstance(entrenamiento, dict):
             await query.edit_message_text("No hay ningún entrenamiento pendiente de envío.")
             return
-
+        
         if partes[1].lower() == "si":
             await _enviar_entrenamiento(context, query.message.chat_id, entrenamiento)
             await query.edit_message_text(
@@ -745,9 +738,43 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.edit_message_text(
                 f"No se enviará el entrenamiento: {_etiqueta_entrenamiento(entrenamiento)}"
             )
-
         user_data.pop("entrenamiento_pendiente", None)
 
+    elif accion == "pagina":
+        if len(partes) < 3:
+            await query.edit_message_text("No se pudo cambiar de página.")
+            return
+
+        sub_accion = partes[1]
+        try:
+            nueva_pagina = int(partes[2])
+        except ValueError:
+            await query.edit_message_text("No se pudo cambiar de página.")
+            return
+
+        if sub_accion == "entrenamiento_lista":
+            archivos = user_data.get("entrenamiento_lista", [])
+            elementos = []
+            for archivo in archivos:
+                ent = next((d for d in datos if d["archivo"] == archivo), None)
+                if ent:
+                    elementos.append({"etiqueta": _etiqueta_entrenamiento(ent), "archivo": archivo})
+            teclado = crear_teclado_paginado(elementos, nueva_pagina, "entrenamiento_lista")
+            await query.edit_message_reply_markup(reply_markup=teclado)
+
+        elif sub_accion == "resultado_busqueda":
+            archivos = user_data.get("busqueda_resultados", [])
+            elementos = []
+            for archivo in archivos:
+                ent = next((d for d in datos if d["archivo"] == archivo), None)
+                if ent:
+                    elementos.append({"etiqueta": _etiqueta_entrenamiento(ent), "archivo": archivo})
+            teclado = crear_teclado_paginado(elementos, nueva_pagina, "resultado_busqueda")
+            await query.edit_message_reply_markup(reply_markup=teclado)
+
+        else:
+            await query.edit_message_text("Página no reconocida.")
+        
     elif accion == "descripcion":
         if len(partes) < 2:
             await query.edit_message_text("No se pudo identificar el entrenamiento seleccionado.")
