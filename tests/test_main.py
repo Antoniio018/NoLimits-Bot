@@ -124,6 +124,7 @@ class TestActualizarJson(unittest.TestCase):
             with open(pdf_path, "wb") as handle:
                 handle.write(b"pdf")
 
+            pdf_mtime = os.path.getmtime(pdf_path)
             main.guardar_indice(
                 [
                     {
@@ -132,6 +133,8 @@ class TestActualizarJson(unittest.TestCase):
                         "subtipo": "series",
                         "nombre": "prueba",
                         "descripcion": "Descripción guardada",
+                        "tags": ["Descripción guardada"],
+                        "mtime": pdf_mtime,
                     }
                 ]
             )
@@ -145,6 +148,8 @@ class TestActualizarJson(unittest.TestCase):
                 datos = json.load(handle)
 
             self.assertEqual(len(datos), 1)
+            self.assertIn("tags", datos[0])
+            self.assertIn("mtime", datos[0])
             self.assertEqual(datos[0]["descripcion"], "Descripción guardada")
 
     def test_cmd_actualizar_explica_cuando_y_como_usarlo(self):
@@ -518,22 +523,21 @@ class TestActualizarJson(unittest.TestCase):
         class FakeUpdate:
             def __init__(self):
                 self.effective_user = FakeUser()
-                self.callback_query = FakeQuery("entrenamiento::carrera::series::0")
+                self.callback_query = FakeQuery("entrenamiento_lista::0")
 
         with tempfile.TemporaryDirectory() as tmp_dir:
-            archivo = os.path.join(tmp_dir, "carrera_series_prueba.pdf")
-            with open(archivo, "w", encoding="utf-8") as handle:
-                handle.write("pdf")
-
             main.RUTA_CARPETA_PDF = os.path.join(tmp_dir, "Entrenamientos_PDF")
             main.RUTA_JSON = os.path.join(tmp_dir, "datos.json")
             os.makedirs(main.RUTA_CARPETA_PDF, exist_ok=True)
-            os.makedirs(tmp_dir, exist_ok=True)
+
+            archivo = os.path.join(main.RUTA_CARPETA_PDF, "carrera_series_prueba.pdf")
+            with open(archivo, "w", encoding="utf-8") as handle:
+                handle.write("pdf")
 
             main.guardar_indice(
                 [
                     {
-                        "archivo": os.path.join(main.RUTA_CARPETA_PDF, "carrera_series_prueba.pdf"),
+                        "archivo": archivo,
                         "tipo": "carrera",
                         "subtipo": "series",
                         "descripcion": "Prueba",
@@ -559,7 +563,10 @@ class TestActualizarJson(unittest.TestCase):
                 async def send_photo(self, **kwargs):
                     self.sent_photos.append(kwargs)
 
-            context = types.SimpleNamespace(bot=FakeBot())
+            context = types.SimpleNamespace(
+                bot=FakeBot(),
+                user_data={"entrenamiento_lista": [archivo]},
+            )
 
             asyncio.run(main.on_callback(update, context))
 
@@ -567,7 +574,7 @@ class TestActualizarJson(unittest.TestCase):
             self.assertTrue(update.callback_query.message.texts)
             self.assertIn("¿Quieres", update.callback_query.message.texts[0])
             self.assertIsNotNone(update.callback_query.message.reply_markup)
-            self.assertEqual(update.callback_query.message.reply_markup.inline_keyboard[0][0].text, "Sí")
+            self.assertEqual(update.callback_query.message.reply_markup.inline_keyboard[0][0].text, "Sí, enviar PDF")
             self.assertEqual(update.callback_query.message.reply_markup.inline_keyboard[0][1].text, "No")
             self.assertEqual(context.bot.sent_documents, [])
 

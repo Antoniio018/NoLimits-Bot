@@ -3,18 +3,17 @@ NoLimitsBot - Bot de Telegram para distribuir entrenamientos en PDF
 ====================================================================
 
 Flujo:
-  /buscar     -> botones: Género -> Modalidad -> envía el/los PDF que coincidan
-  /actualizar -> reescanea la carpeta de PDFs y regenera datos.json (solo autorizados)
+  /buscar     -> botones: Tipo -> Subtipo -> envía el/los PDF que coincidan
+  /actualizar -> reescanea la carpeta de PDFs diferencialmente (solo administradores)
 
-Requisitos (requirements.txt):
-  python-telegram-bot==22.*
-
-Variables de entorno recomendadas (evita dejar el token en el código):
+Variables de entorno:
   TELEGRAM_BOT_TOKEN=xxxxx:yyyyy
   USUARIOS_AUTORIZADOS=123456789,987654321
+  USUARIOS_ADMIN=987654321
 """
 
 import asyncio
+import hashlib
 import io
 import os
 import json
@@ -22,6 +21,7 @@ import logging
 import re
 
 from dotenv import load_dotenv
+from filelock import FileLock
 from telegram import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
@@ -32,7 +32,7 @@ from thefuzz import fuzz
 
 try:
     from telegram import InputFile
-except ImportError:  # pragma: no cover - fallback para tests y entornos sin ese tipo
+except ImportError:
     class InputFile:
         def __init__(self, fileobj, filename=None):
             self.fileobj = fileobj
@@ -40,7 +40,7 @@ except ImportError:  # pragma: no cover - fallback para tests y entornos sin ese
 
 try:
     from telegram import KeyboardButton, ReplyKeyboardMarkup
-except ImportError:  # pragma: no cover - fallback para tests y entornos sin esos tipos
+except ImportError:
     class KeyboardButton:
         def __init__(self, text: str):
             self.text = text
@@ -68,19 +68,15 @@ except ImportError:
 # CONFIGURACIÓN
 # ---------------------------------------------------------------------------
 
-# Logging: se configura lo primero para poder usarlo desde el arranque.
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     level=logging.INFO,
 )
 logger = logging.getLogger(__name__)
 
-# Carga variables desde .env (si existe) y luego lee el token.
 load_dotenv()
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "PON_AQUI_TU_TOKEN")
 
-# IDs de Telegram autorizados a usar el bot.
-# Se leen desde .env como listas separadas por comas.
 raw_usuarios = os.getenv("USUARIOS_AUTORIZADOS", "")
 USUARIOS_AUTORIZADOS = []
 for valor in raw_usuarios.split(","):
@@ -103,11 +99,19 @@ for valor in raw_admins.split(","):
     except ValueError:
         logger.warning("ID de admin inválido ignorado: %s", valor)
 
-# Carpeta donde están los PDFs (montada desde el NAS en el contenedor Docker)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 RUTA_CARPETA_PDF = os.path.join(BASE_DIR, "Entrenamientos_PDF")
-# Ruta del índice
 RUTA_JSON = os.path.join(BASE_DIR, "datos.json")
+RUTA_CACHE = os.path.join(BASE_DIR, "cache")
+
+_lock_instance = None
+
+def _get_lock() -> FileLock:
+    global _lock_instance
+    lock_path = RUTA_JSON + ".lock"
+    if _lock_instance is None or _lock_instance.lock_file != lock_path:
+        _lock_instance = FileLock(lock_path, timeout=10)
+    return _lock_instance
 
 
 # ---------------------------------------------------------------------------
@@ -118,7 +122,7 @@ def construir_teclado_principal() -> ReplyKeyboardMarkup:
     botones = [
         [
             KeyboardButton("🔍 Buscar entrenamiento"),
-            KeyboardButton("🔤 Cambiar descripción"),
+            KeyboardButton("🏷️ Gestionar etiquetas"),
         ]
     ]
     return ReplyKeyboardMarkup(
@@ -144,7 +148,7 @@ async def configurar_menu_comandos(application: Application) -> None:
         ("start", "Iniciar el bot y mostrar acciones rápidas"),
         ("buscar", "Buscar entrenamientos por texto o navegar por tipos"),
         ("actualizar", "Actualizar el índice desde la carpeta de PDFs"),
-        ("descripcion", "Asignar o editar la descripción de un entrenamiento"),
+        ("etiquetas", "Gestionar etiquetas de los entrenamientos"),
     ]
     await application.bot.set_my_commands(comandos)
 
@@ -168,7 +172,6 @@ def usuario_admin(update: Update) -> bool:
 
 
 async def rechazar_si_no_autorizado(update: Update) -> bool:
-    """Devuelve True si el usuario NO está autorizado (y ya le ha respondido)."""
     if not usuario_autorizado(update):
         if update.effective_message:
             await update.effective_message.reply_text(
@@ -183,7 +186,6 @@ async def rechazar_si_no_autorizado(update: Update) -> bool:
 
 
 async def rechazar_si_no_admin(update: Update) -> bool:
-    """Devuelve True si el usuario NO es administrador."""
     if not usuario_admin(update):
         if update.effective_message:
             await update.effective_message.reply_text(
@@ -198,114 +200,142 @@ async def rechazar_si_no_admin(update: Update) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# ÍNDICE (datos.json)
+# ÍNDICE (datos.json) — CON LOCK E ÍNDICE INCREMENTAL
 # ---------------------------------------------------------------------------
+
+def _migrar_entrada(item: dict) -> None:
+    """Asegura que toda entrada tenga los campos modernos (tags, mtime)."""
+    if "nombre" not in item and "descripcion" in item:
+        item["nombre"] = item.pop("descripcion")
+        item["descripcion"] = ""
+    if "descripcion" not in item:
+        item["descripcion"] = ""
+    if "nombre" not in item:
+        item["nombre"] = ""
+    if "tags" not in item or not isinstance(item["tags"], list):
+        desc = (item.get("descripcion") or "").strip()
+        if desc:
+            item["tags"] = [desc]
+        else:
+            item["tags"] = []
+    if "mtime" not in item:
+        item["mtime"] = 0.0
+    if item["tags"]:
+        item["descripcion"] = " ".join(item["tags"])
+    else:
+        item["descripcion"] = ""
+
 
 def cargar_indice() -> list:
     if not os.path.exists(RUTA_JSON):
         return []
     try:
-        with open(RUTA_JSON, "r", encoding="utf-8") as f:
-            contenido = f.read().strip()
-            if not contenido:
-                return []
-            datos = json.loads(contenido)
-            if not isinstance(datos, list):
-                return []
-
-            for item in datos:
-                if not isinstance(item, dict):
-                    continue
-                if "nombre" not in item and "descripcion" in item:
-                    item["nombre"] = item.pop("descripcion")
-                    item["descripcion"] = ""
-                if "descripcion" not in item:
-                    item["descripcion"] = ""
-                if "nombre" not in item:
-                    item["nombre"] = ""
-
-            return datos
+        with _get_lock():
+            with open(RUTA_JSON, "r", encoding="utf-8") as f:
+                contenido = f.read().strip()
+                if not contenido:
+                    return []
+                datos = json.loads(contenido)
+                if not isinstance(datos, list):
+                    return []
+                for item in datos:
+                    if isinstance(item, dict):
+                        _migrar_entrada(item)
+                return datos
     except (json.JSONDecodeError, OSError) as exc:
         logger.warning("No se pudo leer datos.json: %s. Se usará índice vacío.", exc)
         return []
 
 
-def reconstruir_indice() -> list:
-    datos = []
+def guardar_indice(datos: list) -> None:
+    with _get_lock():
+        with open(RUTA_JSON, "w", encoding="utf-8") as f:
+            json.dump(datos, f, indent=4, ensure_ascii=False)
 
+
+def _mtime_archivo(ruta: str) -> float:
+    try:
+        return os.path.getmtime(ruta)
+    except OSError:
+        return 0.0
+
+
+def _parsear_nombre_pdf(archivo: str) -> dict | None:
+    nombre_sin_ext = archivo[:-4] if archivo.lower().endswith(".pdf") else archivo
+    partes = nombre_sin_ext.split("_")
+    if len(partes) >= 2:
+        descripcion = " ".join(partes[2:]).replace("_", " ") if len(partes) > 2 else ""
+        return {
+            "tipo": partes[0].lower(),
+            "subtipo": partes[1].lower(),
+            "nombre": descripcion,
+        }
+    return None
+
+
+def _listar_pdfs() -> list[str]:
     if not os.path.isdir(RUTA_CARPETA_PDF):
         os.makedirs(RUTA_CARPETA_PDF, exist_ok=True)
-        logger.info("Se creó la carpeta %s.", RUTA_CARPETA_PDF)
-
+        return []
+    resultado = []
     for archivo in os.listdir(RUTA_CARPETA_PDF):
-        if not archivo.lower().endswith(".pdf"):
-            continue
-
-        nombre_sin_ext = archivo[:-4]  # quita ".pdf"
-        partes = nombre_sin_ext.split("_")
-
-        if len(partes) >= 2:
-            tipo = partes[0].lower()
-            subtipo = partes[1].lower()
-            descripcion = " ".join(partes[2:]).replace("_", " ") if len(partes) > 2 else ""
-            datos.append(
-                {
-                    "archivo": os.path.join(RUTA_CARPETA_PDF, archivo),
-                    "tipo": tipo,
-                    "subtipo": subtipo,
-                    "nombre": descripcion,
-                    "descripcion": "",
-                }
-            )
-        else:
-            logger.warning(
-                "Archivo '%s' no sigue el patrón tipo_subtipo_descripcion.pdf, se omite.",
-                archivo,
-            )
-
-    return datos
-
-
-def ordenar_indice(datos: list) -> list:
-    return sorted(
-        datos,
-        key=lambda d: (
-            d.get("archivo", ""),
-            d.get("tipo", ""),
-            d.get("subtipo", ""),
-            d.get("nombre", ""),
-            d.get("descripcion", ""),
-        ),
-    )
-
-
-def guardar_indice(datos: list) -> None:
-    with open(RUTA_JSON, "w", encoding="utf-8") as f:
-        json.dump(datos, f, indent=4, ensure_ascii=False)
+        if archivo.lower().endswith(".pdf"):
+            resultado.append(os.path.join(RUTA_CARPETA_PDF, archivo))
+    return resultado
 
 
 def actualizar_json() -> tuple[int, bool]:
     """
-    Reconstruye el índice a partir de los PDFs en Entrenamientos_PDF.
-    Devuelve el número de archivos indexados y si hubo cambios respecto al índice previo.
+    Actualiza el índice diferencialmente:
+    - Archivos nuevos se añaden
+    - Archivos modificados (mtime cambiado) se reindexan
+    - Archivos eliminados se quitan
+    - Las etiquetas definidas por el usuario se conservan
     """
-    indice_antiguo = ordenar_indice(cargar_indice())
-    indice_nuevo = reconstruir_indice()
-
-    indice_previo_por_archivo = {
-        item.get("archivo"): item
+    indice_antiguo = cargar_indice()
+    antiguo_por_ruta = {
+        item["archivo"]: item
         for item in indice_antiguo
         if isinstance(item, dict) and item.get("archivo")
     }
 
-    for item in indice_nuevo:
-        if not isinstance(item, dict):
-            continue
-        item_anterior = indice_previo_por_archivo.get(item.get("archivo"))
-        if isinstance(item_anterior, dict):
-            item["descripcion"] = item_anterior.get("descripcion", "")
+    pdfs_actuales = _listar_pdfs()
+    rutas_actuales = set(pdfs_actuales)
 
-    indice_nuevo = ordenar_indice(indice_nuevo)
+    indice_nuevo = []
+
+    for ruta in pdfs_actuales:
+        mtime = _mtime_archivo(ruta)
+        entrada_antigua = antiguo_por_ruta.get(ruta)
+
+        if entrada_antigua and entrada_antigua.get("mtime") == mtime:
+            indice_nuevo.append(entrada_antigua)
+            continue
+
+        if entrada_antigua:
+            entrada_nueva = dict(entrada_antigua)
+            entrada_nueva["mtime"] = mtime
+        else:
+            entrada_nueva = {"archivo": ruta, "mtime": mtime, "tags": [], "descripcion": ""}
+
+        datos_parseados = _parsear_nombre_pdf(os.path.basename(ruta))
+        if datos_parseados:
+            entrada_nueva["tipo"] = datos_parseados["tipo"]
+            entrada_nueva["subtipo"] = datos_parseados["subtipo"]
+            entrada_nueva["nombre"] = datos_parseados["nombre"]
+        else:
+            logger.warning("Archivo '%s' no sigue el patrón tipo_subtipo_descripcion.pdf, se omite.", ruta)
+            continue
+
+        _migrar_entrada(entrada_nueva)
+        indice_nuevo.append(entrada_nueva)
+
+    indice_nuevo.sort(key=lambda d: (
+        d.get("archivo", ""),
+        d.get("tipo", ""),
+        d.get("subtipo", ""),
+        d.get("nombre", ""),
+    ))
 
     if not indice_nuevo:
         guardar_indice([])
@@ -338,7 +368,7 @@ async def cmd_actualizar(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not cambiado:
         await responder_con_teclado(
             update,
-            "⚠️ Se detectaron archivos, pero no se encontró ninguna modificación nueva en el índice.\n"
+            "⚠️ No se detectaron cambios en los archivos.\n"
             "Si has cambiado nombres, subido nuevos archivos o eliminado PDFs, verifica que estén en la carpeta Entrenamientos_PDF "
             "y vuelve a ejecutar /actualizar.",
         )
@@ -346,7 +376,7 @@ async def cmd_actualizar(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await responder_con_teclado(
         update,
-        f"✅ Índice actualizado correctamente. {total} entrenamiento(s) indexado(s).",
+        f"✅ Índice actualizado correctamente. {total} entrenamiento(s) indexado(s) con {total} archivo(s).",
     )
 
 
@@ -355,51 +385,45 @@ async def cmd_actualizar(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ---------------------------------------------------------------------------
 
 def crear_teclado_paginado(elementos: list, pagina_actual: int, accion: str, elementos_por_pagina: int = 5) -> InlineKeyboardMarkup:
-    """
-    Crea un teclado Inline paginado.
-    'accion' debe ser el prefijo del callback, ej: 'resultado_busqueda::termino'
-    """
     inicio = pagina_actual * elementos_por_pagina
     fin = inicio + elementos_por_pagina
     elementos_pagina = elementos[inicio:fin]
-    
+
     botones = []
-    # Generar los botones de los elementos de esta página
     for i, elemento in enumerate(elementos_pagina):
         indice_real = inicio + i
         botones.append([InlineKeyboardButton(elemento['etiqueta'], callback_data=f"{accion}::{indice_real}")])
-    
-    # Añadir botones de navegación si es necesario
+
     navegacion = []
     if pagina_actual > 0:
         navegacion.append(InlineKeyboardButton("⬅️ Anterior", callback_data=f"pagina::{accion}::{pagina_actual - 1}"))
     if fin < len(elementos):
         navegacion.append(InlineKeyboardButton("Siguiente ➡️", callback_data=f"pagina::{accion}::{pagina_actual + 1}"))
-        
+
     if navegacion:
         botones.append(navegacion)
-        
+
     return InlineKeyboardMarkup(botones)
 
+
 def _etiqueta_entrenamiento(entrenamiento: dict) -> str:
+    tags = entrenamiento.get("tags", [])
+    if tags:
+        return " ".join(f"#{t}" for t in tags)
     nombre = (entrenamiento.get("nombre") or "").strip()
     if nombre:
         return nombre
     return os.path.splitext(os.path.basename(entrenamiento["archivo"]))[0]
 
-def _actualizar_descripcion(datos: list, archivo: str, nueva_descripcion: str) -> bool:
-    # 1. Limitar a 500 caracteres
-    nueva_descripcion = nueva_descripcion.strip()[:500]
-    
-    # 2. Eliminar caracteres que puedan interferir con MarkdownV2 o HTML de Telegram
-    nueva_descripcion = re.sub(r'[<>\*`_]', '', nueva_descripcion).strip()
-    
-    if not nueva_descripcion:
-        return False
 
+def _asignar_tags(datos: list, archivo: str, nuevos_tags: list) -> bool:
+    nuevos_tags = [re.sub(r'[<>\*`_]', '', t).strip()[:50] for t in nuevos_tags if t.strip()]
+    if not nuevos_tags:
+        return False
     for entrenamiento in datos:
         if entrenamiento.get("archivo") == archivo:
-            entrenamiento["descripcion"] = nueva_descripcion
+            entrenamiento["tags"] = nuevos_tags
+            entrenamiento["descripcion"] = " ".join(nuevos_tags)
             return True
     return False
 
@@ -408,13 +432,22 @@ async def _previsualizar_pdf(context: ContextTypes.DEFAULT_TYPE, chat_id: int, r
     if not os.path.exists(ruta):
         return
 
+    cache_key = hashlib.md5(ruta.encode()).hexdigest() + ".png"
+    cache_path = os.path.join(RUTA_CACHE, cache_key)
+
+    if os.path.exists(cache_path):
+        with open(cache_path, "rb") as f:
+            await context.bot.send_photo(
+                chat_id=chat_id,
+                photo=InputFile(f, filename="preview.png"),
+                caption=caption,
+            )
+        return
+
     try:
-        import pypdfium2  # type: ignore
+        import pypdfium2
     except Exception as exc:
-        logger.warning(
-            "No se pudo cargar pypdfium2 para previsualizar PDFs: %s",
-            exc,
-        )
+        logger.warning("No se pudo cargar pypdfium2 para previsualizar PDFs: %s", exc)
         return
 
     try:
@@ -423,8 +456,15 @@ async def _previsualizar_pdf(context: ContextTypes.DEFAULT_TYPE, chat_id: int, r
         bitmap = page.render(scale=1.5)
         pil_image = bitmap.to_pil()
 
+        os.makedirs(RUTA_CACHE, exist_ok=True)
+
         buffer = io.BytesIO()
         pil_image.save(buffer, format="PNG")
+        buffer.seek(0)
+
+        with open(cache_path, "wb") as f:
+            f.write(buffer.getvalue())
+
         buffer.seek(0)
         pdf.close()
 
@@ -437,38 +477,25 @@ async def _previsualizar_pdf(context: ContextTypes.DEFAULT_TYPE, chat_id: int, r
         logger.warning("No se pudo generar la previsualización del PDF %s: %s", ruta, exc)
 
 
-def _coincide_con_busqueda(entrenamiento: dict, termino: str) -> bool:
-    texto = " ".join(
-        [
-            entrenamiento.get("tipo", ""),
-            entrenamiento.get("subtipo", ""),
-            entrenamiento.get("nombre", ""),
-            entrenamiento.get("descripcion", ""),
-            os.path.splitext(os.path.basename(entrenamiento["archivo"]))[0],
-        ]
-    ).lower().replace("_", " ")
-    return termino in texto
-
-
 def _buscar_entrenamientos(datos: list, termino: str, umbral: int = 65) -> list:
     termino = termino.lower().strip()
     resultados = []
-    
+
     for entrenamiento in datos:
+        tags_str = " ".join(entrenamiento.get("tags", []))
         texto = " ".join([
             entrenamiento.get("tipo", ""),
             entrenamiento.get("subtipo", ""),
             entrenamiento.get("nombre", ""),
+            tags_str,
             entrenamiento.get("descripcion", ""),
         ]).lower()
-        
-        # token_set_ratio ignora el orden de las palabras ("fuerza piernas" == "piernas fuerza")
+
         ratio = fuzz.token_set_ratio(termino, texto)
-        
+
         if ratio >= umbral:
             resultados.append(entrenamiento)
-            
-    # Opcional: ordenar por mayor nivel de coincidencia
+
     return resultados
 
 
@@ -481,11 +508,14 @@ async def _enviar_entrenamiento(context: ContextTypes.DEFAULT_TYPE, chat_id: int
         )
         return
 
-    caption = (
-        entrenamiento.get("descripcion", "")
-        or entrenamiento.get("nombre", "")
-        or os.path.splitext(os.path.basename(ruta))[0]
-    )
+    tags = entrenamiento.get("tags", [])
+    if tags:
+        caption = ", ".join(tags)
+    else:
+        caption = (
+            entrenamiento.get("nombre", "")
+            or os.path.splitext(os.path.basename(ruta))[0]
+        )
 
     with open(ruta, "rb") as pdf_file:
         await context.bot.send_document(
@@ -507,13 +537,15 @@ async def _preguntar_confirmacion_envio(
         )
         return
 
-    caption = (
-        entrenamiento.get("descripcion", "")
-        or entrenamiento.get("nombre", "")
-        or os.path.splitext(os.path.basename(ruta))[0]
-    )
-    
-    # 1. Enviar la previsualización del PDF (Imagen) SIEMPRE
+    tags = entrenamiento.get("tags", [])
+    if tags:
+        caption = ", ".join(tags)
+    else:
+        caption = (
+            entrenamiento.get("nombre", "")
+            or os.path.splitext(os.path.basename(ruta))[0]
+        )
+
     await _previsualizar_pdf(context, query.message.chat_id, ruta, caption)
 
     user_data = getattr(context, "user_data", None)
@@ -522,32 +554,16 @@ async def _preguntar_confirmacion_envio(
         setattr(context, "user_data", user_data)
     user_data["entrenamiento_pendiente"] = dict(entrenamiento)
 
-    # 2. Actualizar el mensaje original para confirmar que se mostró la vista previa
+    botones = [
+        [
+            InlineKeyboardButton("Sí, enviar PDF", callback_data="confirmar_entrenamiento::si"),
+            InlineKeyboardButton("No", callback_data="confirmar_entrenamiento::no"),
+        ]
+    ]
     await query.edit_message_text(
-        f"Vista previa generada para:\n{_etiqueta_entrenamiento(entrenamiento)}"
+        f"¿Quieres descargar el PDF de este entrenamiento?\n{_etiqueta_entrenamiento(entrenamiento)}",
+        reply_markup=InlineKeyboardMarkup(botones),
     )
-
-    # -----------------------------------------------------------------------
-    # OPCIÓN A: ENVÍO DIRECTO DEL PDF
-    # Descomenta la siguiente línea si quieres que, tras la imagen, envíe el PDF automáticamente.
-    # -----------------------------------------------------------------------
-    # await _enviar_entrenamiento(context, query.message.chat_id, entrenamiento)
-
-    # -----------------------------------------------------------------------
-    # OPCIÓN B: PREGUNTAR ANTES DE ENVIAR EL PDF (Botones Sí/No)
-    # Descomenta el siguiente bloque (y comenta el "edit_message_text" del paso 2) 
-    # si prefieres que el usuario confirme si quiere descargar el archivo.
-    # -----------------------------------------------------------------------
-    # botones = [
-    #     [
-    #         InlineKeyboardButton("Sí, enviar PDF", callback_data="confirmar_entrenamiento::si"),
-    #         InlineKeyboardButton("No", callback_data="confirmar_entrenamiento::no"),
-    #     ]
-    # ]
-    # await query.edit_message_text(
-    #     f"¿Quieres descargar el PDF de este entrenamiento?\n{_etiqueta_entrenamiento(entrenamiento)}",
-    #     reply_markup=InlineKeyboardMarkup(botones),
-    # )
 
 
 async def cmd_buscar(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -574,7 +590,6 @@ async def cmd_buscar(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
             return
 
-        # Guardamos los archivos (no el dict completo) para reconstruir después
         context.user_data["busqueda_resultados"] = [ent["archivo"] for ent in resultados]
         context.user_data["busqueda_termino"] = termino
 
@@ -607,15 +622,19 @@ async def cmd_buscar(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
+# ---------------------------------------------------------------------------
+# CALLBACK HANDLER
+# ---------------------------------------------------------------------------
+
 async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if not usuario_autorizado(update):
         await query.answer("Acceso denegado.", show_alert=True)
         return
 
-    await query.answer()  # quita el "reloj" de carga en el botón
+    await query.answer()
 
-    data = query.data  # ej: "tipo::carrera" o "subtipo::carrera::series"
+    data = query.data
     partes = data.split("::")
     accion = partes[0]
 
@@ -723,12 +742,12 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if len(partes) < 2:
             await query.edit_message_text("No se pudo confirmar la selección.")
             return
-        
+
         entrenamiento = user_data.get("entrenamiento_pendiente")
         if not isinstance(entrenamiento, dict):
             await query.edit_message_text("No hay ningún entrenamiento pendiente de envío.")
             return
-        
+
         if partes[1].lower() == "si":
             await _enviar_entrenamiento(context, query.message.chat_id, entrenamiento)
             await query.edit_message_text(
@@ -774,8 +793,8 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         else:
             await query.edit_message_text("Página no reconocida.")
-        
-    elif accion == "descripcion":
+
+    elif accion == "etiqueta":
         if len(partes) < 2:
             await query.edit_message_text("No se pudo identificar el entrenamiento seleccionado.")
             return
@@ -786,10 +805,10 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.edit_message_text("No se pudo identificar el entrenamiento seleccionado.")
             return
 
-        descripcion = user_data.get("descripcion_pendiente", "")
-        archivos = user_data.get("descripcion_resultados", [])
-        if not descripcion or not archivos:
-            await query.edit_message_text("No hay una descripción pendiente para asignar.")
+        nuevas_tags_str = user_data.get("etiqueta_pendiente", "")
+        archivos = user_data.get("etiqueta_resultados", [])
+        if not nuevas_tags_str or not archivos:
+            await query.edit_message_text("No hay etiquetas pendientes para asignar.")
             return
 
         if not 0 <= indice < len(archivos):
@@ -804,19 +823,20 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.edit_message_text("El entrenamiento seleccionado ya no está disponible.")
             return
 
-        if _actualizar_descripcion(datos, entrenamiento["archivo"], descripcion):
+        nuevas_tags = [t.strip() for t in nuevas_tags_str.split() if t.strip()]
+        if _asignar_tags(datos, entrenamiento["archivo"], nuevas_tags):
             guardar_indice(datos)
             await query.edit_message_text(
-                f"Descripción asignada a {_etiqueta_entrenamiento(entrenamiento)}"
+                f"Etiquetas asignadas a {_etiqueta_entrenamiento(entrenamiento)}"
             )
         else:
-            await query.edit_message_text("No se pudo asignar la descripción.")
+            await query.edit_message_text("No se pudieron asignar las etiquetas.")
 
-        user_data.pop("descripcion_pendiente", None)
-        user_data.pop("descripcion_termino", None)
-        user_data.pop("descripcion_resultados", None)
+        user_data.pop("etiqueta_pendiente", None)
+        user_data.pop("etiqueta_termino", None)
+        user_data.pop("etiqueta_resultados", None)
 
-    elif accion == "editar_descripcion":
+    elif accion == "editar_etiqueta":
         if len(partes) < 2:
             await query.edit_message_text("No se pudo identificar el entrenamiento seleccionado.")
             return
@@ -827,7 +847,7 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.edit_message_text("No se pudo identificar el entrenamiento seleccionado.")
             return
 
-        archivos = context.user_data.get("descripcion_resultados", [])
+        archivos = context.user_data.get("etiqueta_resultados", [])
         if not 0 <= indice < len(archivos):
             await query.edit_message_text("El entrenamiento seleccionado ya no está disponible.")
             return
@@ -840,14 +860,16 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.edit_message_text("El entrenamiento seleccionado ya no está disponible.")
             return
 
-        user_data["descripcion_editar_archivo"] = archivo_seleccionado
+        user_data["etiqueta_editar_archivo"] = archivo_seleccionado
+        tags_actuales = " ".join(entrenamiento.get("tags", []))
         await query.edit_message_text(
-            f"Envía la nueva descripción para {_etiqueta_entrenamiento(entrenamiento)}."
+            f"Envía las nuevas etiquetas para {_etiqueta_entrenamiento(entrenamiento)}.\n"
+            f"Actuales: {tags_actuales or '(ninguna)'}"
         )
 
 
 # ---------------------------------------------------------------------------
-# COMANDO /start (opcional, ayuda básica)
+# COMANDO /start
 # ---------------------------------------------------------------------------
 
 async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -858,12 +880,16 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "Bienvenido. Comandos disponibles:\n"
         "/buscar - buscar un entrenamiento por tipo y subtipo\n"
         "/buscar <palabra> - buscar por texto en nombres de PDF\n"
-        "/actualizar - regenerar el índice de PDFs (tras subir archivos nuevos) (solo administradores)\n"
-        "/descripcion - asignar o editar la descripción de un entrenamiento",
+        "/actualizar - regenerar el índice de PDFs (solo administradores)\n"
+        "/etiquetas - gestionar etiquetas de los entrenamientos",
     )
 
 
-async def cmd_descripcion(update: Update, context: ContextTypes.DEFAULT_TYPE):
+# ---------------------------------------------------------------------------
+# COMANDO /etiquetas (y /descripcion como alias)
+# ---------------------------------------------------------------------------
+
+async def cmd_etiquetas(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if await rechazar_si_no_autorizado(update):
         return
 
@@ -878,31 +904,31 @@ async def cmd_descripcion(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         botones = []
         for index, entrenamiento in enumerate(datos):
-            descripcion_actual = (entrenamiento.get("descripcion") or "").strip()
-            if not descripcion_actual:
-                descripcion_actual = "(sin descripción)"
+            tags_actuales = " ".join(f"#{t}" for t in entrenamiento.get("tags", []))
+            if not tags_actuales:
+                tags_actuales = "(sin etiquetas)"
             botones.append(
                 InlineKeyboardButton(
-                    f"{_etiqueta_entrenamiento(entrenamiento)} - {descripcion_actual}",
-                    callback_data=f"editar_descripcion::{index}",
+                    f"{_etiqueta_entrenamiento(entrenamiento)} - {tags_actuales}",
+                    callback_data=f"editar_etiqueta::{index}",
                 )
             )
 
         filas = [botones[i : i + 1] for i in range(0, len(botones), 1)]
-        context.user_data["descripcion_resultados"] = [ent["archivo"] for ent in datos]
+        context.user_data["etiqueta_resultados"] = [ent["archivo"] for ent in datos]
 
         await update.message.reply_text(
-            "Selecciona el PDF cuya descripción quieres editar:",
+            "Selecciona el entrenamiento cuyas etiquetas quieras editar:",
             reply_markup=InlineKeyboardMarkup(filas),
         )
         return
 
     termino = context.args[0].lower().strip()
-    descripcion = " ".join(context.args[1:]).strip()
-    if not descripcion:
+    nuevas_tags = context.args[1:]
+    if not nuevas_tags:
         await responder_con_teclado(
             update,
-            "Falta la descripción. Ejemplo: /descripcion series 4x400 con recuperación 2 minutos",
+            "Faltan las etiquetas. Ejemplo: /etiquetas series vo2max 5k",
         )
         return
 
@@ -918,24 +944,25 @@ async def cmd_descripcion(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if len(resultados) == 1:
         entrenamiento = resultados[0]
-        if _actualizar_descripcion(datos, entrenamiento["archivo"], descripcion):
+        if _asignar_tags(datos, entrenamiento["archivo"], nuevas_tags):
             guardar_indice(datos)
             await responder_con_teclado(
                 update,
-                f"Descripción actualizada para {os.path.basename(entrenamiento['archivo'])}:\n{descripcion}",
+                f"Etiquetas actualizadas para {os.path.basename(entrenamiento['archivo'])}:\n"
+                + " ".join(f"#{t}" for t in nuevas_tags),
             )
         else:
-            await responder_con_teclado(update, "No se pudo actualizar la descripción.")
+            await responder_con_teclado(update, "No se pudieron actualizar las etiquetas.")
         return
 
-    context.user_data["descripcion_pendiente"] = descripcion
-    context.user_data["descripcion_termino"] = termino
-    context.user_data["descripcion_resultados"] = [ent["archivo"] for ent in resultados]
+    context.user_data["etiqueta_pendiente"] = " ".join(nuevas_tags)
+    context.user_data["etiqueta_termino"] = termino
+    context.user_data["etiqueta_resultados"] = [ent["archivo"] for ent in resultados]
 
     botones = [
         InlineKeyboardButton(
             _etiqueta_entrenamiento(entrenamiento),
-            callback_data=f"descripcion::{index}",
+            callback_data=f"etiqueta::{index}",
         )
         for index, entrenamiento in enumerate(resultados)
     ]
@@ -943,10 +970,15 @@ async def cmd_descripcion(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await responder_con_teclado(
         update,
-        f"Se encontraron {len(resultados)} entrenamientos para '{termino}'. Selecciona uno para asignarle la descripción:",
+        f"Se encontraron {len(resultados)} entrenamientos para '{termino}'. "
+        "Selecciona uno para asignarle las etiquetas:",
         reply_markup=InlineKeyboardMarkup(filas),
     )
 
+
+# ---------------------------------------------------------------------------
+# MANEJADOR DE MENSAJES DE TEXTO
+# ---------------------------------------------------------------------------
 
 async def cmd_text_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if await rechazar_si_no_autorizado(update):
@@ -957,19 +989,19 @@ async def cmd_text_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await cmd_buscar(update, context)
         return
 
-    if texto == "🔤 Cambiar descripción":
-        await cmd_descripcion(update, context)
+    if texto == "🏷️ Gestionar etiquetas":
+        await cmd_etiquetas(update, context)
         return
 
-    archivo = context.user_data.get("descripcion_editar_archivo")
+    archivo = context.user_data.get("etiqueta_editar_archivo")
     if not archivo:
         return
 
-    descripcion = texto
-    if not descripcion:
+    nuevas_tags = [t.strip() for t in texto.split() if t.strip()]
+    if not nuevas_tags:
         await responder_con_teclado(
             update,
-            "La descripción no puede estar vacía. Envía una descripción válida.",
+            "Las etiquetas no pueden estar vacías. Envía al menos una etiqueta.",
         )
         return
 
@@ -977,21 +1009,22 @@ async def cmd_text_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     entrenamiento = next((d for d in datos if d["archivo"] == archivo), None)
     if entrenamiento is None:
         await update.message.reply_text(
-            "El entrenamiento seleccionado ya no está disponible. Vuelve a intentar con /descripcion."
+            "El entrenamiento seleccionado ya no está disponible. Vuelve a intentar con /etiquetas."
         )
-        context.user_data.pop("descripcion_editar_archivo", None)
+        context.user_data.pop("etiqueta_editar_archivo", None)
         return
 
-    if _actualizar_descripcion(datos, archivo, descripcion):
+    if _asignar_tags(datos, archivo, nuevas_tags):
         guardar_indice(datos)
         await responder_con_teclado(
             update,
-            f"Descripción actualizada para {_etiqueta_entrenamiento(entrenamiento)}:\n{descripcion}",
+            f"Etiquetas actualizadas para {_etiqueta_entrenamiento(entrenamiento)}:\n"
+            + " ".join(f"#{t}" for t in nuevas_tags),
         )
     else:
-        await responder_con_teclado(update, "No se pudo actualizar la descripción.")
+        await responder_con_teclado(update, "No se pudieron actualizar las etiquetas.")
 
-    context.user_data.pop("descripcion_editar_archivo", None)
+    context.user_data.pop("etiqueta_editar_archivo", None)
 
 
 # ---------------------------------------------------------------------------
@@ -1004,11 +1037,14 @@ async def arrancar_app() -> None:
             "Configura TELEGRAM_BOT_TOKEN como variable de entorno o edita TOKEN en el script."
         )
 
+    os.makedirs(RUTA_CACHE, exist_ok=True)
+
     app = Application.builder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", cmd_start))
     app.add_handler(CommandHandler("buscar", cmd_buscar))
     app.add_handler(CommandHandler("actualizar", cmd_actualizar))
-    app.add_handler(CommandHandler("descripcion", cmd_descripcion))
+    app.add_handler(CommandHandler("etiquetas", cmd_etiquetas))
+    app.add_handler(CommandHandler("descripcion", cmd_etiquetas))
     app.add_handler(CallbackQueryHandler(on_callback))
 
     if MessageHandler is not None and filters is not None:
