@@ -36,7 +36,7 @@ RUN mkdir -p cache
 RUN useradd -m -r botuser && chown -R botuser:botuser /app
 USER botuser
 
-HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
-    CMD python -c "import os; assert os.path.exists('datos.json'), 'datos.json missing'"
+HEALTHCHECK --interval=60s --timeout=15s --start-period=30s --retries=3 \
+    CMD python -c "import urllib.request, os; token=os.getenv('TELEGRAM_BOT_TOKEN',''); urllib.request.urlopen(f'https://api.telegram.org/bot{token}/getMe', timeout=10)"
 
 CMD ["python", "main.py"]

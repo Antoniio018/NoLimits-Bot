@@ -125,7 +125,7 @@ class TestActualizarJson(unittest.TestCase):
                 handle.write(b"pdf")
 
             pdf_mtime = os.path.getmtime(pdf_path)
-            main.guardar_indice(
+            main._guardar_indice_sync(
                 [
                     {
                         "archivo": pdf_path,
@@ -276,7 +276,7 @@ class TestActualizarJson(unittest.TestCase):
             main.RUTA_JSON = os.path.join(tmp_dir, "datos.json")
             os.makedirs(main.RUTA_CARPETA_PDF, exist_ok=True)
 
-            main.guardar_indice(
+            main._guardar_indice_sync(
                 [
                     {
                         "archivo": os.path.join(main.RUTA_CARPETA_PDF, "carrera_series_prueba.pdf"),
@@ -290,7 +290,11 @@ class TestActualizarJson(unittest.TestCase):
             main.USUARIOS_ADMIN = []
 
             update = FakeUpdate()
-            context = types.SimpleNamespace(bot=types.SimpleNamespace(send_document=lambda **kwargs: None), args=["serie"])
+            context = types.SimpleNamespace(
+                bot=types.SimpleNamespace(send_document=lambda **kwargs: None),
+                args=["series"],
+                user_data={},
+            )
 
             asyncio.run(main.cmd_buscar(update, context))
 
@@ -433,7 +437,7 @@ class TestActualizarJson(unittest.TestCase):
             os.makedirs(main.RUTA_CARPETA_PDF, exist_ok=True)
             os.makedirs(tmp_dir, exist_ok=True)
 
-            main.guardar_indice(
+            main._guardar_indice_sync(
                 [
                     {
                         "archivo": os.path.join(main.RUTA_CARPETA_PDF, "carrera_series_prueba.pdf"),
@@ -454,7 +458,7 @@ class TestActualizarJson(unittest.TestCase):
                 async def send_message(self, **kwargs):
                     return None
 
-            context = types.SimpleNamespace(bot=FakeBot())
+            context = types.SimpleNamespace(bot=FakeBot(), user_data={})
 
             asyncio.run(main.on_callback(update, context))
 
@@ -534,7 +538,7 @@ class TestActualizarJson(unittest.TestCase):
             with open(archivo, "w", encoding="utf-8") as handle:
                 handle.write("pdf")
 
-            main.guardar_indice(
+            main._guardar_indice_sync(
                 [
                     {
                         "archivo": archivo,
