@@ -3,6 +3,11 @@
 __pycache__/
 *.pyc
 
+# Windows reserved names
+nul
+NUL
+Nul
+
 datos.json
 Entrenamientos_PDF
 cache
@@ -224,4 +229,3 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
->>>>>>> 86f87d53f8e1c78c79fdd63bb5b0d2a3fefab8e8

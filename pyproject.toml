@@ -1,0 +1,21 @@
+[project]
+name = "nolimits-bot"
+version = "1.0.0"
+description = "Bot de Telegram para distribuir entrenamientos en PDF"
+requires-python = ">=3.11"
+dependencies = [
+    "python-telegram-bot==22.3",
+    "python-dotenv==1.0.1",
+    "pypdfium2==4.30.0",
+    "Pillow==10.4.0",
+    "thefuzz==0.22.1",
+    "filelock==3.32.0",
+]
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]
