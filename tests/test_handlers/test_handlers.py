@@ -148,7 +148,7 @@ async def test_seleccionar_entrenamiento_pide_confirmacion_y_no_envia_pdf_inmedi
     await callback_lista_entrenamiento(query, datos, ["entrenamiento_lista", "0"], user_data, context)
 
     assert msg.texts
-    assert "¿Quieres" in msg.texts[0]
+    assert "¿Quieres" in msg.texts[-1]
     assert msg.reply_markup is not None
     assert msg.reply_markup.inline_keyboard[0][0].text == "Sí, enviar PDF"
     assert msg.reply_markup.inline_keyboard[0][1].text == "No"
@@ -167,7 +167,7 @@ async def test_callback_tipo_muestra_subtipos():
     msg = make_fake_message()
     query = make_fake_query("tipo::carrera", msg)
 
-    await callback_tipo(query, datos, ["tipo", "carrera"])
+    await callback_tipo(query, datos, ["tipo", "carrera"], {}, make_fake_context())
 
     assert msg.texts
     assert "Carrera" in msg.texts[0]
@@ -220,18 +220,19 @@ async def test_callback_pagina_navega():
     query = make_fake_query("pagina::resultado_busqueda::1", msg)
     user_data = {
         "busqueda_resultados": ["a.pdf", "b.pdf", "c.pdf", "d.pdf", "e.pdf", "f.pdf"],
+        "elementos_busqueda_resultados": [
+            {"etiqueta": "a", "archivo": "a.pdf"},
+            {"etiqueta": "b", "archivo": "b.pdf"},
+            {"etiqueta": "c", "archivo": "c.pdf"},
+            {"etiqueta": "d", "archivo": "d.pdf"},
+            {"etiqueta": "e", "archivo": "e.pdf"},
+            {"etiqueta": "f", "archivo": "f.pdf"},
+        ],
     }
-    datos = [
-        {"archivo": "a.pdf", "tipo": "t", "subtipo": "s", "nombre": "a", "tags": ["a"]},
-        {"archivo": "b.pdf", "tipo": "t", "subtipo": "s", "nombre": "b", "tags": ["b"]},
-        {"archivo": "c.pdf", "tipo": "t", "subtipo": "s", "nombre": "c", "tags": ["c"]},
-        {"archivo": "d.pdf", "tipo": "t", "subtipo": "s", "nombre": "d", "tags": ["d"]},
-        {"archivo": "e.pdf", "tipo": "t", "subtipo": "s", "nombre": "e", "tags": ["e"]},
-        {"archivo": "f.pdf", "tipo": "t", "subtipo": "s", "nombre": "f", "tags": ["f"]},
-    ]
+    datos = []
 
     query.edit_message_reply_markup = AsyncMock()
 
-    await callback_pagina(query, datos, ["pagina", "resultado_busqueda", "1"], user_data)
+    await callback_pagina(query, datos, ["pagina", "resultado_busqueda", "1"], user_data, make_fake_context())
 
     query.edit_message_reply_markup.assert_called_once()

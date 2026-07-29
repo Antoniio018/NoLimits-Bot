@@ -15,6 +15,7 @@ from telegram.ext import (
 from src import config
 from src.handlers.actualizar import cmd_actualizar
 from src.handlers.buscar import (
+    callback_back,
     callback_confirmar,
     callback_lista_entrenamiento,
     callback_pagina,
@@ -36,6 +37,7 @@ from src.utils.telegram import configurar_menu_comandos
 logger = logging.getLogger(__name__)
 
 _CALLBACK_DISPATCH = {
+    "_back": callback_back,
     "tipo": callback_tipo,
     "subtipo": callback_subtipo,
     "entrenamiento_lista": callback_lista_entrenamiento,

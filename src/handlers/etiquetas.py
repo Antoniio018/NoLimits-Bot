@@ -119,7 +119,7 @@ async def cmd_etiquetas(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # Callbacks de etiquetas
 # ---------------------------------------------------------------------------
 
-async def callback_asignar_etiqueta(query, datos, partes, user_data):
+async def callback_asignar_etiqueta(query, datos, partes, user_data, context):
     if len(partes) < 2:
         await query.edit_message_text("No se pudo identificar el entrenamiento seleccionado.")
         return
@@ -154,7 +154,7 @@ async def callback_asignar_etiqueta(query, datos, partes, user_data):
     user_data.pop("etiqueta_resultados", None)
 
 
-async def callback_editar_etiqueta(query, datos, partes, user_data):
+async def callback_editar_etiqueta(query, datos, partes, user_data, context):
     if len(partes) < 2:
         await query.edit_message_text("No se pudo identificar el entrenamiento seleccionado.")
         return

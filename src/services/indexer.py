@@ -72,9 +72,15 @@ def _cargar_indice_sync() -> list:
 
 
 def _guardar_indice_sync(datos: list) -> None:
+    datos_a_guardar = []
+    for item in datos:
+        if isinstance(item, dict) and "archivo" in item:
+            item = dict(item)
+            item["archivo"] = os.path.basename(item["archivo"])
+        datos_a_guardar.append(item)
     with _get_lock():
         with open(config.RUTA_JSON, "w", encoding="utf-8") as f:
-            json.dump(datos, f, indent=4, ensure_ascii=False)
+            json.dump(datos_a_guardar, f, indent=4, ensure_ascii=False)
 
 
 async def cargar_indice() -> list:
