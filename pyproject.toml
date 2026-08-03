@@ -8,13 +8,19 @@ dependencies = [
     "python-dotenv==1.0.1",
     "pypdfium2==4.30.0",
     "Pillow==10.4.0",
-    "thefuzz==0.22.1",
+    "rapidfuzz==3.14.5",
     "filelock==3.32.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
 ]
 
 [build-system]
 requires = ["setuptools>=64"]
-build-backend = "setuptools.backends._legacy:_Backend"
+build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["."]

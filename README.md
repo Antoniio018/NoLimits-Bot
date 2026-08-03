@@ -9,8 +9,11 @@ Bot de Telegram para distribuir planes de entrenamiento en PDF. Los PDFs se orga
 | `/start` | Usuarios autorizados | Mensaje de bienvenida + teclado persistente |
 | `/buscar [palabra]` | Usuarios autorizados | Navegar por tipo/subtipo, o buscar por texto con fuzzy matching |
 | `/actualizar` | Solo admin | Reescaneo diferencial de la carpeta `Entrenamientos_PDF/` |
-| `/etiquetas [palabra] [tags...]` | Usuarios autorizados | Asignar/editar etiquetas a los entrenamientos |
+| `/etiquetas [palabra] [tags...]` | Usuarios autorizados | Asignar etiquetas, o editarlas interactivamente seleccionando un entrenamiento (conversación con cancelación) |
 | `/descripcion` | Usuarios autorizados | Alias de `/etiquetas` |
+
+> El menú de comandos (`/actualizar`) solo se muestra al admin (`USUARIOS_ADMIN`)
+> mediante `BotCommandScopeChat`; el resto ve un menú global sin `/actualizar`.
 
 ## Estructura del proyecto
 
@@ -34,7 +37,7 @@ NoLimitsBot/
 │   │
 │   ├── services/               # Capa de negocio (sin dependencia directa de Telegram)
 │   │   ├── indexer.py          #   Escaneo de PDFs, índice JSON, lock y caché
-│   │   ├── searcher.py         #   Búsqueda difusa (wrapper de thefuzz)
+│   │   ├── searcher.py         #   Búsqueda difusa (rapidfuzz)
 │   │   └── preview.py          #   Renderizado de PDF a PNG (pypdfium2 + Pillow)
 │   │
 │   └── utils/                  # Utilidades transversales
@@ -45,13 +48,19 @@ NoLimitsBot/
 ├── tests/                      # Tests (pytest + pytest-asyncio)
 │   ├── conftest.py             #   Fixtures compartidas
 │   ├── test_services/          #   Tests de servicios
-│   │   └── test_indexer.py     #     Indexación, parseo, migración, etiquetas
-│   └── test_handlers/          #   Tests de handlers
-│       └── test_handlers.py    #     Comandos y callbacks con mocks
+│   │   ├── test_indexer.py     #     Indexación, parseo, migración, etiquetas
+│   │   └── test_searcher.py    #     Búsqueda difusa con rapidfuzz
+│   ├── test_handlers/          #   Tests de handlers
+│   │   ├── test_handlers.py    #     Comandos y callbacks con mocks
+│   │   ├── test_on_callback.py #     Dispatch global de callbacks
+│   │   └── test_etiquetas_conversacion.py  # Flujo de edición con ConversationHandler
+│   └── test_utils/             #   Tests de utilidades
+│       └── test_telegram_retry.py  #     Reintentos y menús por scope
 │
 ├── Entrenamientos_PDF/         # Carpeta con los PDFs (convenio: tipo_subtipo_descripcion.pdf)
-└── data/                       # Estado persistente (índice y caché de previews)
+└── data/                       # Estado persistente (índice, caché y estado de usuarios)
     ├── datos.json              # Índice generado automáticamente
+    ├── bot_data.pickle         # Estado persistente de usuarios (PicklePersistence)
     └── cache/                  # Caché de previsualizaciones PNG
 ```
 
@@ -104,7 +113,7 @@ USUARIOS_ADMIN=987654321
 ## Desarrollo
 
 ```bash
-pip install -e .
+pip install -e ".[dev]"
 python main.py
 ```
 
@@ -122,8 +131,8 @@ docker compose up --build
 ```
 
 > Al arrancar, el entrypoint del contenedor ajusta automáticamente el propietario
-> de la carpeta `data/` (estado persistente) al usuario del bot (uid 1000) y baja
-> privilegios antes de ejecutar la aplicación.
+> de la carpeta `data/` (estado persistente: índice, caché y `bot_data.pickle`)
+> al usuario del bot (uid 1000) y baja privilegios antes de ejecutar la aplicación.
 >
 > **Fallback** (solo si tu NAS no permite `chown` desde el contenedor, p. ej. un
 > volumen SMB/CIFS): ejecuta en el host `mkdir -p data && chown -R 1000:1000 data`

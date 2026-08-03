@@ -36,6 +36,7 @@ RUTA_CARPETA_PDF = os.path.join(BASE_DIR, "Entrenamientos_PDF")
 RUTA_JSON = os.path.join(RUTA_DATA, "datos.json")
 RUTA_CACHE = os.path.join(RUTA_DATA, "cache")
 RUTA_JSON_LEGACY = os.path.join(BASE_DIR, "datos.json")
+RUTA_PERSISTENCIA = os.path.join(RUTA_DATA, "bot_data.pickle")
 LOG_DIR = os.path.join(BASE_DIR, "logs")
 
 _log_configured = False

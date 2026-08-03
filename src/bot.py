@@ -10,8 +10,10 @@ from telegram.ext import (
     CommandHandler,
     ContextTypes,
     MessageHandler,
+    PicklePersistence,
     filters,
 )
+from telegram.ext._basepersistence import PersistenceInput
 
 from src import config
 from src.handlers.actualizar import cmd_actualizar
@@ -27,9 +29,9 @@ from src.handlers.buscar import (
 )
 from src.handlers.etiquetas import (
     callback_asignar_etiqueta,
-    callback_editar_etiqueta,
     cmd_etiquetas,
     cmd_text_message,
+    construir_conversacion_etiquetas,
 )
 from src.handlers.start import cmd_start
 from src.utils.auth import usuario_autorizado
@@ -46,7 +48,6 @@ _CALLBACK_DISPATCH = {
     "confirmar_entrenamiento": callback_confirmar,
     "pagina": callback_pagina,
     "etiqueta": callback_asignar_etiqueta,
-    "editar_etiqueta": callback_editar_etiqueta,
 }
 
 
@@ -96,6 +97,10 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             pass
 
 
+def on_persistence_flush(_: PicklePersistence) -> None:
+    logger.debug("Datos de usuario persistidos en %s", config.RUTA_PERSISTENCIA)
+
+
 async def arrancar_app() -> None:
     config.configurar_logging()
 
@@ -112,12 +117,29 @@ async def arrancar_app() -> None:
         os.replace(config.RUTA_JSON_LEGACY, config.RUTA_JSON)
         logger.info("Índice migrado de %s a %s", config.RUTA_JSON_LEGACY, config.RUTA_JSON)
 
-    app = Application.builder().token(config.TOKEN).concurrent_updates(8).build()
+    persistence = PicklePersistence(
+        filepath=config.RUTA_PERSISTENCIA,
+        store_data=PersistenceInput(
+            bot_data=False,
+            chat_data=False,
+            user_data=True,
+            callback_data=False,
+        ),
+        on_flush=on_persistence_flush,
+    )
+    app = (
+        Application.builder()
+        .token(config.TOKEN)
+        .concurrent_updates(8)
+        .persistence(persistence)
+        .build()
+    )
     app.add_handler(CommandHandler("start", cmd_start))
     app.add_handler(CommandHandler("buscar", cmd_buscar))
     app.add_handler(CommandHandler("actualizar", cmd_actualizar))
     app.add_handler(CommandHandler("etiquetas", cmd_etiquetas))
     app.add_handler(CommandHandler("descripcion", cmd_etiquetas))
+    app.add_handler(construir_conversacion_etiquetas())
     app.add_handler(CallbackQueryHandler(on_callback))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, cmd_text_message))
 

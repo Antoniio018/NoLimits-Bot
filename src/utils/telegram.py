@@ -58,21 +58,47 @@ def construir_teclado_principal() -> ReplyKeyboardMarkup:
 async def responder_con_teclado(update: Update, text: str, **kwargs) -> None:
     reply_markup = kwargs.pop("reply_markup", construir_teclado_principal())
     try:
-        await update.message.reply_text(text, reply_markup=reply_markup, **kwargs)
+        await api_call_with_retry(
+            lambda: update.message.reply_text(text, reply_markup=reply_markup, **kwargs)
+        )
     except TypeError as exc:
         if "reply_markup" not in str(exc):
             raise
-        await update.message.reply_text(text, **kwargs)
+        await api_call_with_retry(
+            lambda: update.message.reply_text(text, **kwargs)
+        )
 
 
 async def configurar_menu_comandos(application: Application) -> None:
-    comandos = [
-        ("start", "Iniciar el bot y mostrar acciones rápidas"),
-        ("buscar", "Buscar entrenamientos por texto o navegar por tipos"),
-        ("actualizar", "Actualizar el índice desde la carpeta de PDFs"),
-        ("etiquetas", "Gestionar etiquetas de los entrenamientos"),
+    from telegram import BotCommand, BotCommandScopeAllPrivateChats, BotCommandScopeChat
+
+    comandos_base = [
+        BotCommand("start", "Iniciar el bot y mostrar acciones rápidas"),
+        BotCommand("buscar", "Buscar entrenamientos por texto o navegar por tipos"),
+        BotCommand("etiquetas", "Gestionar etiquetas de los entrenamientos"),
     ]
-    await application.bot.set_my_commands(comandos)
+    comandos_admin = comandos_base + [
+        BotCommand("actualizar", "Actualizar el índice desde la carpeta de PDFs"),
+    ]
+
+    try:
+        await api_call_with_retry(
+            lambda: application.bot.set_my_commands(
+                comandos_base, scope=BotCommandScopeAllPrivateChats()
+            )
+        )
+    except Exception:
+        logger.exception("No se pudo configurar el menú de comandos global")
+
+    for user_id in config.USUARIOS_ADMIN:
+        try:
+            await api_call_with_retry(
+                lambda uid=user_id: application.bot.set_my_commands(
+                    comandos_admin, scope=BotCommandScopeChat(chat_id=uid)
+                )
+            )
+        except Exception:
+            logger.exception("No se pudo configurar el menú de comandos para el admin %s", user_id)
 
 
 def crear_teclado_paginado(

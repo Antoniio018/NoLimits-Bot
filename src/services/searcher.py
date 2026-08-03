@@ -1,4 +1,4 @@
-from thefuzz import fuzz
+from rapidfuzz import fuzz
 
 
 def buscar_entrenamientos(datos: list, termino: str, umbral: int = 65) -> list:

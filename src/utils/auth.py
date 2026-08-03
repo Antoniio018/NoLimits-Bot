@@ -3,6 +3,7 @@ import logging
 from telegram import Update
 
 from src import config
+from src.utils.telegram import api_call_with_retry
 
 logger = logging.getLogger(__name__)
 
@@ -24,8 +25,10 @@ def usuario_admin(update: Update) -> bool:
 async def rechazar_si_no_autorizado(update: Update) -> bool:
     if not usuario_autorizado(update):
         if update.effective_message:
-            await update.effective_message.reply_text(
-                "Acceso denegado. No tienes permisos para usar este bot."
+            await api_call_with_retry(
+                lambda: update.effective_message.reply_text(
+                    "Acceso denegado. No tienes permisos para usar este bot."
+                )
             )
         logger.info(
             "Intento de acceso no autorizado de user_id=%s",
@@ -38,8 +41,10 @@ async def rechazar_si_no_autorizado(update: Update) -> bool:
 async def rechazar_si_no_admin(update: Update) -> bool:
     if not usuario_admin(update):
         if update.effective_message:
-            await update.effective_message.reply_text(
-                "Acceso denegado. Solo administradores pueden usar este comando."
+            await api_call_with_retry(
+                lambda: update.effective_message.reply_text(
+                    "Acceso denegado. Solo administradores pueden usar este comando."
+                )
             )
         logger.info(
             "Intento de acceso admin no autorizado de user_id=%s",
