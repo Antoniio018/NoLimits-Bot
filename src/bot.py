@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import signal
 
 from telegram import Update
 from telegram.ext import (
@@ -49,6 +50,21 @@ _CALLBACK_DISPATCH = {
 }
 
 
+def verificar_escritura_datos() -> None:
+    try:
+        probe = os.path.join(config.RUTA_DATA, ".write_test")
+        with open(probe, "w", encoding="utf-8") as f:
+            f.write("ok")
+        os.remove(probe)
+    except OSError as exc:
+        logger.error(
+            "La carpeta de datos (%s) no es escribible. En el host ejecuta: "
+            "mkdir -p data && chown -R 1000:1000 data. (%s)",
+            config.RUTA_DATA,
+            exc,
+        )
+
+
 async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if not usuario_autorizado(update):
@@ -88,7 +104,13 @@ async def arrancar_app() -> None:
             "Configura TELEGRAM_BOT_TOKEN como variable de entorno o edita TOKEN en el script."
         )
 
+    os.makedirs(config.RUTA_DATA, exist_ok=True)
     os.makedirs(config.RUTA_CACHE, exist_ok=True)
+    verificar_escritura_datos()
+
+    if os.path.exists(config.RUTA_JSON_LEGACY) and not os.path.exists(config.RUTA_JSON):
+        os.replace(config.RUTA_JSON_LEGACY, config.RUTA_JSON)
+        logger.info("Índice migrado de %s a %s", config.RUTA_JSON_LEGACY, config.RUTA_JSON)
 
     app = Application.builder().token(config.TOKEN).concurrent_updates(8).build()
     app.add_handler(CommandHandler("start", cmd_start))
@@ -111,8 +133,16 @@ async def arrancar_app() -> None:
     await app.start()
     await app.updater.start_polling(drop_pending_updates=True)
 
+    stop_event = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(sig, stop_event.set)
+        except (NotImplementedError, RuntimeError):
+            logger.debug("No se pudo registrar el manejador de señal %s", sig)
+
     try:
-        await asyncio.Event().wait()
+        await stop_event.wait()
     finally:
         try:
             await app.updater.stop()

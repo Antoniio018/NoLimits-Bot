@@ -78,9 +78,14 @@ def _guardar_indice_sync(datos: list) -> None:
             item = dict(item)
             item["archivo"] = os.path.basename(item["archivo"])
         datos_a_guardar.append(item)
+
+    serializado = json.dumps(datos_a_guardar, indent=4, ensure_ascii=False)
+    ruta_tmp = config.RUTA_JSON + ".tmp"
     with _get_lock():
-        with open(config.RUTA_JSON, "w", encoding="utf-8") as f:
-            json.dump(datos_a_guardar, f, indent=4, ensure_ascii=False)
+        os.makedirs(os.path.dirname(config.RUTA_JSON), exist_ok=True)
+        with open(ruta_tmp, "w", encoding="utf-8") as f:
+            f.write(serializado)
+        os.replace(ruta_tmp, config.RUTA_JSON)
 
 
 async def cargar_indice() -> list:
@@ -88,17 +93,28 @@ async def cargar_indice() -> list:
         mtime = await asyncio.to_thread(os.path.getmtime, config.RUTA_JSON)
     except OSError:
         return []
-    if mtime == _indice_cache["mtime"]:
-        return _indice_cache["datos"]
-    datos = await asyncio.to_thread(_cargar_indice_sync)
-    _indice_cache["mtime"] = mtime
-    _indice_cache["datos"] = datos
-    return datos
+    if mtime != _indice_cache["mtime"]:
+        datos = await asyncio.to_thread(_cargar_indice_sync)
+        _indice_cache["mtime"] = mtime
+        _indice_cache["datos"] = datos
+    return [dict(item) for item in _indice_cache["datos"]]
 
 
 async def guardar_indice(datos: list) -> None:
     _invalidar_cache()
     await asyncio.to_thread(_guardar_indice_sync, datos)
+
+
+_lock_edicion = asyncio.Lock()
+
+
+async def editar_etiquetas(archivo: str, nuevas_tags: list) -> bool:
+    async with _lock_edicion:
+        datos = await cargar_indice()
+        if not asignar_tags(datos, archivo, nuevas_tags):
+            return False
+        await guardar_indice(datos)
+        return True
 
 
 def parsear_nombre_pdf(archivo: str) -> dict | None:

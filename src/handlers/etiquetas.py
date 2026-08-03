@@ -9,10 +9,9 @@ from telegram import (
 from telegram.ext import ContextTypes
 
 from src.services.indexer import (
-    asignar_tags,
     cargar_indice,
+    editar_etiquetas,
     etiqueta_entrenamiento,
-    guardar_indice,
 )
 from src.services.searcher import buscar_entrenamientos
 from src.utils.auth import rechazar_si_no_autorizado
@@ -77,8 +76,7 @@ async def cmd_etiquetas(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         if len(resultados) == 1:
             entrenamiento = resultados[0]
-            if asignar_tags(datos, entrenamiento["archivo"], nuevas_tags):
-                await guardar_indice(datos)
+            if await editar_etiquetas(entrenamiento["archivo"], nuevas_tags):
                 await responder_con_teclado(
                     update,
                     f"Etiquetas actualizadas para {os.path.basename(entrenamiento['archivo'])}:\n"
@@ -142,11 +140,17 @@ async def callback_asignar_etiqueta(query, datos, partes, user_data, context):
         await query.edit_message_text("El entrenamiento seleccionado ya no está disponible.")
         return
     nuevas_tags = [t.strip() for t in nuevas_tags_str.split() if t.strip()]
-    if asignar_tags(datos, entrenamiento["archivo"], nuevas_tags):
-        await guardar_indice(datos)
-        await query.edit_message_text(
-            f"Etiquetas asignadas a {etiqueta_entrenamiento(entrenamiento)}"
+    if await editar_etiquetas(archivo_seleccionado, nuevas_tags):
+        datos = await cargar_indice()
+        actualizado = next(
+            (d for d in datos if d["archivo"] == archivo_seleccionado), None
         )
+        nombre = (
+            etiqueta_entrenamiento(actualizado)
+            if actualizado
+            else os.path.basename(archivo_seleccionado)
+        )
+        await query.edit_message_text(f"Etiquetas asignadas a {nombre}")
     else:
         await query.edit_message_text("No se pudieron asignar las etiquetas.")
     user_data.pop("etiqueta_pendiente", None)
@@ -220,11 +224,17 @@ async def cmd_text_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.user_data.pop("etiqueta_editar_archivo", None)
             return
 
-        if asignar_tags(datos, archivo, nuevas_tags):
-            await guardar_indice(datos)
+        if await editar_etiquetas(archivo, nuevas_tags):
+            datos = await cargar_indice()
+            actualizado = next((d for d in datos if d["archivo"] == archivo), None)
+            nombre = (
+                etiqueta_entrenamiento(actualizado)
+                if actualizado
+                else os.path.basename(archivo)
+            )
             await responder_con_teclado(
                 update,
-                f"Etiquetas actualizadas para {etiqueta_entrenamiento(entrenamiento)}:\n"
+                f"Etiquetas actualizadas para {nombre}:\n"
                 + " ".join(f"#{t}" for t in nuevas_tags),
             )
         else:

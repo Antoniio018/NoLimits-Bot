@@ -113,11 +113,11 @@ async def test_subtipo_muestra_botones_para_elegir_un_entrenamiento():
     ]
 
     msg = make_fake_message()
-    query = make_fake_query("subtipo::carrera::series", msg)
-    user_data = {}
+    query = make_fake_query("subtipo::0", msg)
+    user_data = {"nav_tipo": "carrera", "subtipos_pendientes": ["series"]}
     context = make_fake_context()
 
-    await callback_subtipo(query, datos, ["subtipo", "carrera", "series"], user_data, context)
+    await callback_subtipo(query, datos, ["subtipo", "0"], user_data, context)
 
     assert query.answered or True  # answer is called in on_callback, not in the handler itself
     assert msg.texts

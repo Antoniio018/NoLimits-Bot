@@ -31,9 +31,11 @@ for valor in raw_admins.split(","):
     except ValueError:
         logging.getLogger(__name__).warning("ID de admin inválido ignorado: %s", valor)
 
+RUTA_DATA = os.path.join(BASE_DIR, "data")
 RUTA_CARPETA_PDF = os.path.join(BASE_DIR, "Entrenamientos_PDF")
-RUTA_JSON = os.path.join(BASE_DIR, "datos.json")
-RUTA_CACHE = os.path.join(BASE_DIR, "cache")
+RUTA_JSON = os.path.join(RUTA_DATA, "datos.json")
+RUTA_CACHE = os.path.join(RUTA_DATA, "cache")
+RUTA_JSON_LEGACY = os.path.join(BASE_DIR, "datos.json")
 LOG_DIR = os.path.join(BASE_DIR, "logs")
 
 _log_configured = False

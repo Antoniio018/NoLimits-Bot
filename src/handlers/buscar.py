@@ -139,9 +139,11 @@ async def callback_tipo(query, datos, partes, user_data, context):
     if not subtipos:
         await query.edit_message_text(f"No hay entrenamientos disponibles para '{tipo}'.")
         return
+    user_data["nav_tipo"] = tipo
+    user_data["subtipos_pendientes"] = subtipos
     botones = [
-        InlineKeyboardButton(s.capitalize(), callback_data=f"subtipo::{tipo}::{s}")
-        for s in subtipos
+        InlineKeyboardButton(s.capitalize(), callback_data=f"subtipo::{i}")
+        for i, s in enumerate(subtipos)
     ]
     filas = [botones[i : i + 2] for i in range(0, len(botones), 2)]
     filas.append([InlineKeyboardButton("⬅️ Atrás", callback_data="_back::tipo")])
@@ -152,7 +154,22 @@ async def callback_tipo(query, datos, partes, user_data, context):
 
 
 async def callback_subtipo(query, datos, partes, user_data, context):
-    tipo, subtipo = partes[1], partes[2]
+    if len(partes) < 2:
+        await query.edit_message_text("No se pudo identificar el subtipo seleccionado.")
+        return
+    try:
+        indice = int(partes[1])
+    except ValueError:
+        await query.edit_message_text("No se pudo identificar el subtipo seleccionado.")
+        return
+    tipo = user_data.get("nav_tipo", "")
+    subtipos = user_data.get("subtipos_pendientes", [])
+    if not tipo or not 0 <= indice < len(subtipos):
+        await query.edit_message_text(
+            "La selección ya no está disponible. Vuelve a usar /buscar."
+        )
+        return
+    subtipo = subtipos[indice]
     coincidencias = [d for d in datos if d["tipo"] == tipo and d["subtipo"] == subtipo]
     if not coincidencias:
         await query.edit_message_text("No se encontraron archivos.")
@@ -281,9 +298,10 @@ async def callback_back(query, datos, partes, user_data, context):
         if not subtipos:
             await query.edit_message_text(f"No hay entrenamientos disponibles para '{tipo}'.")
             return
+        user_data["subtipos_pendientes"] = subtipos
         botones = [
-            InlineKeyboardButton(s.capitalize(), callback_data=f"subtipo::{tipo}::{s}")
-            for s in subtipos
+            InlineKeyboardButton(s.capitalize(), callback_data=f"subtipo::{i}")
+            for i, s in enumerate(subtipos)
         ]
         filas = [botones[i : i + 2] for i in range(0, len(botones), 2)]
         filas.append([InlineKeyboardButton("⬅️ Atrás", callback_data="_back::tipo")])

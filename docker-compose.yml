@@ -9,8 +9,7 @@ services:
       - .env
     volumes:
       - ./Entrenamientos_PDF:/app/Entrenamientos_PDF:ro
-      - ./datos.json:/app/datos.json
-      - ./cache:/app/cache
+      - ./data:/app/data
     logging:
       driver: "json-file"
       options:

@@ -10,7 +10,7 @@ from telegram import (
     Update,
     InputFile,
 )
-from telegram.error import RetryAfter, TimedOut
+from telegram.error import NetworkError, RetryAfter, TimedOut
 from telegram.ext import Application, ContextTypes
 
 from src import config
@@ -30,11 +30,14 @@ async def api_call_with_retry(coro_factory, max_retries=3):
                 e.retry_after, attempt + 1, max_retries,
             )
             await asyncio.sleep(e.retry_after)
-        except TimedOut:
+        except (TimedOut, NetworkError):
             if attempt == max_retries - 1:
                 raise
-            logger.warning("Timeout en llamada a Telegram (intento %d/%d)", attempt + 1, max_retries)
-            await asyncio.sleep(2 ** attempt)
+            logger.warning(
+                "Timeout o error de red en llamada a Telegram (intento %d/%d)",
+                attempt + 1, max_retries,
+            )
+            await asyncio.sleep(min(2 ** attempt, 8))
 
 
 def construir_teclado_principal() -> ReplyKeyboardMarkup:

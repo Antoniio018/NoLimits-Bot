@@ -50,8 +50,9 @@ NoLimitsBot/
 │       └── test_handlers.py    #     Comandos y callbacks con mocks
 │
 ├── Entrenamientos_PDF/         # Carpeta con los PDFs (convenio: tipo_subtipo_descripcion.pdf)
-├── cache/                      # Caché de previsualizaciones PNG
-└── datos.json                  # Índice generado automáticamente
+└── data/                       # Estado persistente (índice y caché de previews)
+    ├── datos.json              # Índice generado automáticamente
+    └── cache/                  # Caché de previsualizaciones PNG
 ```
 
 ## Arquitectura por capas
@@ -119,3 +120,11 @@ python -m pytest tests/ -v
 ```bash
 docker compose up --build
 ```
+
+> Al arrancar, el entrypoint del contenedor ajusta automáticamente el propietario
+> de la carpeta `data/` (estado persistente) al usuario del bot (uid 1000) y baja
+> privilegios antes de ejecutar la aplicación.
+>
+> **Fallback** (solo si tu NAS no permite `chown` desde el contenedor, p. ej. un
+> volumen SMB/CIFS): ejecuta en el host `mkdir -p data && chown -R 1000:1000 data`
+> una vez. El bot avisa en los logs si `data/` no es escribible.
