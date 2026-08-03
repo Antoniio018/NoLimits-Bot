@@ -16,9 +16,10 @@ from telegram.ext import (
 )
 
 from src.services.indexer import (
+    anadir_etiquetas,
+    borrar_etiquetas,
     cargar_indice,
-    editar_etiquetas,
-    etiqueta_entrenamiento,
+    nombre_entrenamiento,
 )
 from src.services.searcher import buscar_entrenamientos
 from src.utils.auth import rechazar_si_no_autorizado, usuario_autorizado
@@ -26,7 +27,45 @@ from src.utils.telegram import responder_con_teclado
 
 logger = logging.getLogger(__name__)
 
-ESTADO_ETIQUETAS = 1
+MENU_ACCION = 1
+AWAIT_ETIQUETA = 2
+BORRAR = 3
+
+
+# ---------------------------------------------------------------------------
+# Utilidades internas
+# ---------------------------------------------------------------------------
+
+def _texto_etiquetas_actuales(tags: list) -> str:
+    if tags:
+        return " ".join(f"#{t}" for t in tags)
+    return "(sin etiquetas)"
+
+
+def _botones_menu_accion() -> InlineKeyboardMarkup:
+    botones = [
+        [InlineKeyboardButton("➕ Añadir etiqueta", callback_data="etiqueta_accion::anadir")],
+        [InlineKeyboardButton("🗑️ Borrar etiqueta", callback_data="etiqueta_accion::borrar")],
+        [InlineKeyboardButton("✅ Listo", callback_data="etiqueta_accion::listo")],
+        [InlineKeyboardButton("Cancelar", callback_data="cancelar_edicion")],
+    ]
+    return InlineKeyboardMarkup(botones)
+
+
+def _botones_menu_borrar(tags: list) -> InlineKeyboardMarkup:
+    botones = [
+        [InlineKeyboardButton(f"🗑️ #{t}", callback_data=f"borrar_etiqueta::{i}")]
+        for i, t in enumerate(tags)
+    ]
+    botones.append([InlineKeyboardButton("➕ Añadir etiqueta", callback_data="etiqueta_accion::anadir")])
+    botones.append([InlineKeyboardButton("✅ Listo", callback_data="etiqueta_accion::listo")])
+    botones.append([InlineKeyboardButton("Cancelar", callback_data="cancelar_edicion")])
+    return InlineKeyboardMarkup(botones)
+
+
+async def _cargar_entrenamiento_actual(archivo: str) -> dict | None:
+    datos = await cargar_indice()
+    return next((d for d in datos if d["archivo"] == archivo), None)
 
 
 async def cmd_etiquetas(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -45,12 +84,10 @@ async def cmd_etiquetas(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
             botones = []
             for index, entrenamiento in enumerate(datos):
-                tags_actuales = " ".join(f"#{t}" for t in entrenamiento.get("tags", []))
-                if not tags_actuales:
-                    tags_actuales = "(sin etiquetas)"
+                tags_actuales = _texto_etiquetas_actuales(entrenamiento.get("tags", []))
                 botones.append(
                     InlineKeyboardButton(
-                        f"{etiqueta_entrenamiento(entrenamiento)} - {tags_actuales}",
+                        f"{nombre_entrenamiento(entrenamiento)} - {tags_actuales}",
                         callback_data=f"editar_etiqueta::{index}",
                     )
                 )
@@ -85,14 +122,24 @@ async def cmd_etiquetas(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         if len(resultados) == 1:
             entrenamiento = resultados[0]
-            if await editar_etiquetas(entrenamiento["archivo"], nuevas_tags):
-                await responder_con_teclado(
-                    update,
-                    f"Etiquetas actualizadas para {os.path.basename(entrenamiento['archivo'])}:\n"
-                    + " ".join(f"#{t}" for t in nuevas_tags),
-                )
+            resultado = await anadir_etiquetas(entrenamiento["archivo"], nuevas_tags)
+            if resultado is None:
+                await responder_con_teclado(update, "No se pudieron añadir las etiquetas.")
             else:
-                await responder_con_teclado(update, "No se pudieron actualizar las etiquetas.")
+                resultante, anadidas = resultado
+                nombre = nombre_entrenamiento(entrenamiento)
+                if not anadidas:
+                    await responder_con_teclado(
+                        update,
+                        f"{nombre} ya tiene esas etiquetas: {_texto_etiquetas_actuales(resultante)}",
+                    )
+                else:
+                    await responder_con_teclado(
+                        update,
+                        f"Etiquetas añadidas a {nombre}: "
+                        + " ".join(f"#{t}" for t in anadidas)
+                        + f"\nAhora tiene: {_texto_etiquetas_actuales(resultante)}",
+                    )
             return
 
         context.user_data["etiqueta_pendiente"] = " ".join(nuevas_tags)
@@ -101,7 +148,7 @@ async def cmd_etiquetas(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         botones = [
             InlineKeyboardButton(
-                etiqueta_entrenamiento(entrenamiento),
+                nombre_entrenamiento(entrenamiento),
                 callback_data=f"etiqueta::{index}",
             )
             for index, entrenamiento in enumerate(resultados)
@@ -111,7 +158,7 @@ async def cmd_etiquetas(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await responder_con_teclado(
             update,
             f"Se encontraron {len(resultados)} entrenamientos para '{termino}'. "
-            "Selecciona uno para asignarle las etiquetas:",
+            "Selecciona uno para añadirle las etiquetas:",
             reply_markup=InlineKeyboardMarkup(filas),
         )
     except Exception:
@@ -149,19 +196,20 @@ async def callback_asignar_etiqueta(query, datos, partes, user_data, context):
         await query.edit_message_text("El entrenamiento seleccionado ya no está disponible.")
         return
     nuevas_tags = [t.strip() for t in nuevas_tags_str.split() if t.strip()]
-    if await editar_etiquetas(archivo_seleccionado, nuevas_tags):
-        datos = await cargar_indice()
-        actualizado = next(
-            (d for d in datos if d["archivo"] == archivo_seleccionado), None
-        )
-        nombre = (
-            etiqueta_entrenamiento(actualizado)
-            if actualizado
-            else os.path.basename(archivo_seleccionado)
-        )
-        await query.edit_message_text(f"Etiquetas asignadas a {nombre}")
+    resultado = await anadir_etiquetas(archivo_seleccionado, nuevas_tags)
+    if resultado is None:
+        await query.edit_message_text("No se pudieron añadir las etiquetas.")
     else:
-        await query.edit_message_text("No se pudieron asignar las etiquetas.")
+        resultante, anadidas = resultado
+        nombre = nombre_entrenamiento(entrenamiento)
+        if not anadidas:
+            await query.edit_message_text(
+                f"{nombre} ya tiene esas etiquetas: {_texto_etiquetas_actuales(resultante)}"
+            )
+        else:
+            await query.edit_message_text(
+                f"Etiquetas añadidas a {nombre}: " + " ".join(f"#{t}" for t in anadidas)
+            )
     user_data.pop("etiqueta_pendiente", None)
     user_data.pop("etiqueta_termino", None)
     user_data.pop("etiqueta_resultados", None)
@@ -190,25 +238,41 @@ async def entrada_editar_etiqueta(update: Update, context: ContextTypes.DEFAULT_
         return ConversationHandler.END
 
     archivo_seleccionado = archivos[indice]
-    datos = await cargar_indice()
-    entrenamiento = next((d for d in datos if d["archivo"] == archivo_seleccionado), None)
+    entrenamiento = await _cargar_entrenamiento_actual(archivo_seleccionado)
     if entrenamiento is None:
         await query.edit_message_text("El entrenamiento seleccionado ya no está disponible.")
         return ConversationHandler.END
 
     context.user_data["etiqueta_editar_archivo"] = archivo_seleccionado
-    tags_actuales = " ".join(entrenamiento.get("tags", []))
-    botones = [[InlineKeyboardButton("Cancelar", callback_data="cancelar_edicion")]]
     await query.edit_message_text(
-        f"Envía las nuevas etiquetas para {etiqueta_entrenamiento(entrenamiento)}.\n"
-        f"Actuales: {tags_actuales or '(ninguna)'}\n"
-        "Usa /cancel para cancelar.",
-        reply_markup=InlineKeyboardMarkup(botones),
+        f"🏷️ {nombre_entrenamiento(entrenamiento)}\n"
+        f"Etiquetas actuales: {_texto_etiquetas_actuales(entrenamiento.get('tags', []))}\n\n"
+        "¿Qué quieres hacer?",
+        reply_markup=_botones_menu_accion(),
     )
-    return ESTADO_ETIQUETAS
+    return MENU_ACCION
 
 
-async def recibir_tags(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+async def accion_anadir(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    query = update.callback_query
+    if not usuario_autorizado(update):
+        await query.answer("Acceso denegado.", show_alert=True)
+        return ConversationHandler.END
+    await query.answer()
+
+    if not context.user_data.get("etiqueta_editar_archivo"):
+        await query.edit_message_text("No hay ninguna edición en curso.")
+        return ConversationHandler.END
+
+    await responder_con_teclado(
+        update,
+        "Envía la etiqueta que quieras añadir (pueden ser varias, separadas por espacios).\n"
+        "Usa /cancel para cancelar.",
+    )
+    return AWAIT_ETIQUETA
+
+
+async def recibir_etiqueta(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if await rechazar_si_no_autorizado(update):
         return ConversationHandler.END
 
@@ -223,42 +287,156 @@ async def recibir_tags(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
         await cmd_etiquetas(update, context)
         return ConversationHandler.END
 
-    nuevas_tags = [t.strip() for t in texto.split() if t.strip()]
-    if not nuevas_tags:
-        await responder_con_teclado(
-            update,
-            "Las etiquetas no pueden estar vacías. Envía al menos una etiqueta.",
-        )
-        return ESTADO_ETIQUETAS
-
     archivo = context.user_data.get("etiqueta_editar_archivo")
     if not archivo:
         await responder_con_teclado(update, "No hay ninguna edición en curso.")
         return ConversationHandler.END
 
+    nuevas_tags = [t.strip() for t in texto.split() if t.strip()]
+    if not nuevas_tags:
+        await responder_con_teclado(
+            update,
+            "La etiqueta no puede estar vacía. Envía la etiqueta que quieras añadir.",
+        )
+        return AWAIT_ETIQUETA
+
     try:
-        if await editar_etiquetas(archivo, nuevas_tags):
-            datos = await cargar_indice()
-            actualizado = next((d for d in datos if d["archivo"] == archivo), None)
-            nombre = (
-                etiqueta_entrenamiento(actualizado)
-                if actualizado
-                else os.path.basename(archivo)
-            )
+        resultado = await anadir_etiquetas(archivo, nuevas_tags)
+        if resultado is None:
             await responder_con_teclado(
                 update,
-                f"Etiquetas actualizadas para {nombre}:\n"
-                + " ".join(f"#{t}" for t in nuevas_tags),
+                "El entrenamiento seleccionado ya no está disponible. Vuelve a intentar con /etiquetas.",
             )
-        else:
-            await responder_con_teclado(update, "No se pudieron actualizar las etiquetas.")
+            return ConversationHandler.END
+
+        resultante, anadidas = resultado
+        entrenamiento = await _cargar_entrenamiento_actual(archivo)
+        nombre = nombre_entrenamiento(entrenamiento or {"archivo": archivo})
+
+        if not anadidas:
+            await responder_con_teclado(
+                update,
+                f"La etiqueta {' '.join(f'#{t}' for t in nuevas_tags)} ya existía.\n"
+                f"Etiquetas actuales de {nombre}: {_texto_etiquetas_actuales(resultante)}\n\n"
+                "Envía otra etiqueta o usa /cancel.",
+            )
+            return AWAIT_ETIQUETA
+
+        await responder_con_teclado(
+            update,
+            f"✅ Etiquetas añadidas a {nombre}: {' '.join(f'#{t}' for t in anadidas)}\n"
+            f"Ahora tiene: {_texto_etiquetas_actuales(resultante)}\n\n"
+            "¿Qué quieres hacer?",
+            reply_markup=_botones_menu_accion(),
+        )
+        return MENU_ACCION
     except Exception:
-        logger.exception("Error al editar etiquetas desde mensaje de texto")
+        logger.exception("Error al añadir etiquetas desde mensaje de texto")
         await responder_con_teclado(
             update,
             "Ocurrió un error al guardar las etiquetas. Por favor, intenta de nuevo.",
         )
+        return ConversationHandler.END
+
+
+async def accion_borrar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    query = update.callback_query
+    if not usuario_autorizado(update):
+        await query.answer("Acceso denegado.", show_alert=True)
+        return ConversationHandler.END
+    await query.answer()
+
+    archivo = context.user_data.get("etiqueta_editar_archivo")
+    entrenamiento = await _cargar_entrenamiento_actual(archivo) if archivo else None
+    if entrenamiento is None:
+        await query.edit_message_text("El entrenamiento ya no está disponible.")
+        return ConversationHandler.END
+
+    tags = entrenamiento.get("tags", [])
+    if not tags:
+        await query.edit_message_text(
+            f"🏷️ {nombre_entrenamiento(entrenamiento)}\n"
+            "No hay etiquetas que borrar. Puedes añadir nuevas etiquetas con ➕ Añadir etiqueta.",
+            reply_markup=_botones_menu_accion(),
+        )
+        return MENU_ACCION
+
+    await query.edit_message_text(
+        f"🏷️ {nombre_entrenamiento(entrenamiento)}\n"
+        f"Etiquetas actuales: {_texto_etiquetas_actuales(tags)}\n\n"
+        "Toca una etiqueta para borrarla:",
+        reply_markup=_botones_menu_borrar(tags),
+    )
+    return BORRAR
+
+
+async def borrar_etiqueta_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    query = update.callback_query
+    if not usuario_autorizado(update):
+        await query.answer("Acceso denegado.", show_alert=True)
+        return ConversationHandler.END
+    await query.answer()
+
+    partes = query.data.split("::")
+    if len(partes) < 2:
+        await query.edit_message_text("No se pudo identificar la etiqueta.")
+        return BORRAR
+    try:
+        indice = int(partes[1])
+    except ValueError:
+        await query.edit_message_text("No se pudo identificar la etiqueta.")
+        return BORRAR
+
+    archivo = context.user_data.get("etiqueta_editar_archivo")
+    if not archivo:
+        await query.edit_message_text("No hay ninguna edición en curso.")
+        return ConversationHandler.END
+
+    entrenamiento = await _cargar_entrenamiento_actual(archivo)
+    if entrenamiento is None:
+        await query.edit_message_text("El entrenamiento ya no está disponible.")
+        return ConversationHandler.END
+
+    tags = entrenamiento.get("tags", [])
+    if not 0 <= indice < len(tags):
+        await query.edit_message_text("La etiqueta ya no está disponible.")
+        return BORRAR
+
+    etiqueta = tags[indice]
+    try:
+        resultante = await borrar_etiquetas(archivo, [etiqueta])
+        if resultante is None:
+            await query.edit_message_text("El entrenamiento ya no está disponible.")
+            return ConversationHandler.END
+        await query.edit_message_text(
+            f"🗑️ Etiqueta #{etiqueta} borrada.\n"
+            f"Etiquetas actuales: {_texto_etiquetas_actuales(resultante)}\n\n"
+            "Toca una etiqueta para borrarla:",
+            reply_markup=_botones_menu_borrar(resultante),
+        )
+        return BORRAR
+    except Exception:
+        logger.exception("Error al borrar etiqueta")
+        await query.edit_message_text("Ocurrió un error al borrar la etiqueta. Inténtalo de nuevo.")
+        return BORRAR
+
+
+async def accion_listo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    query = update.callback_query
+    if not usuario_autorizado(update):
+        await query.answer("Acceso denegado.", show_alert=True)
+        return ConversationHandler.END
+    await query.answer()
+
+    archivo = context.user_data.get("etiqueta_editar_archivo")
+    entrenamiento = await _cargar_entrenamiento_actual(archivo) if archivo else None
+    nombre = (
+        nombre_entrenamiento(entrenamiento or {"archivo": archivo})
+        if archivo
+        else ""
+    )
     context.user_data.pop("etiqueta_editar_archivo", None)
+    await query.edit_message_text(f"✅ Cambios guardados en {nombre}")
     return ConversationHandler.END
 
 
@@ -287,8 +465,20 @@ def construir_conversacion_etiquetas() -> ConversationHandler:
             CallbackQueryHandler(entrada_editar_etiqueta, pattern=r"^editar_etiqueta::\d+$"),
         ],
         states={
-            ESTADO_ETIQUETAS: [
-                MessageHandler(filters.TEXT & ~filters.COMMAND, recibir_tags),
+            MENU_ACCION: [
+                CallbackQueryHandler(accion_anadir, pattern=r"^etiqueta_accion::anadir$"),
+                CallbackQueryHandler(accion_borrar, pattern=r"^etiqueta_accion::borrar$"),
+                CallbackQueryHandler(accion_listo, pattern=r"^etiqueta_accion::listo$"),
+                CallbackQueryHandler(cancelar_edicion_callback, pattern=r"^cancelar_edicion$"),
+            ],
+            AWAIT_ETIQUETA: [
+                MessageHandler(filters.TEXT & ~filters.COMMAND, recibir_etiqueta),
+            ],
+            BORRAR: [
+                CallbackQueryHandler(borrar_etiqueta_callback, pattern=r"^borrar_etiqueta::\d+$"),
+                CallbackQueryHandler(accion_anadir, pattern=r"^etiqueta_accion::anadir$"),
+                CallbackQueryHandler(accion_listo, pattern=r"^etiqueta_accion::listo$"),
+                CallbackQueryHandler(cancelar_edicion_callback, pattern=r"^cancelar_edicion$"),
             ],
         },
         fallbacks=[

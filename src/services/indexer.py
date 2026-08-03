@@ -196,14 +196,22 @@ def etiqueta_entrenamiento(entrenamiento: dict) -> str:
     tags = entrenamiento.get("tags", [])
     if tags:
         return " ".join(f"#{t}" for t in tags)
+    return nombre_entrenamiento(entrenamiento)
+
+
+def nombre_entrenamiento(entrenamiento: dict) -> str:
     nombre = (entrenamiento.get("nombre") or "").strip()
     if nombre:
         return nombre
     return os.path.splitext(os.path.basename(entrenamiento["archivo"]))[0]
 
 
+def _sanear_etiquetas(etiquetas: list) -> list:
+    return [re.sub(r'[<>\*`_]', '', t).strip()[:50] for t in etiquetas if t.strip()]
+
+
 def asignar_tags(datos: list, archivo: str, nuevos_tags: list) -> bool:
-    nuevos_tags = [re.sub(r'[<>\*`_]', '', t).strip()[:50] for t in nuevos_tags if t.strip()]
+    nuevos_tags = _sanear_etiquetas(nuevos_tags)
     if not nuevos_tags:
         return False
     for entrenamiento in datos:
@@ -212,3 +220,35 @@ def asignar_tags(datos: list, archivo: str, nuevos_tags: list) -> bool:
             entrenamiento["descripcion"] = " ".join(nuevos_tags)
             return True
     return False
+
+
+async def anadir_etiquetas(archivo: str, nuevas_tags: list) -> tuple[list, list] | None:
+    nuevas_tags = _sanear_etiquetas(nuevas_tags)
+    if not nuevas_tags:
+        return None
+    async with _lock_edicion:
+        datos = await cargar_indice()
+        for entrenamiento in datos:
+            if entrenamiento.get("archivo") == archivo:
+                existentes = entrenamiento.get("tags", [])
+                anadidas = [t for t in nuevas_tags if t not in existentes]
+                resultado = existentes + anadidas
+                entrenamiento["tags"] = resultado
+                entrenamiento["descripcion"] = " ".join(resultado)
+                await guardar_indice(datos)
+                return resultado, anadidas
+        return None
+
+
+async def borrar_etiquetas(archivo: str, etiquetas_a_borrar: list) -> list | None:
+    async with _lock_edicion:
+        datos = await cargar_indice()
+        for entrenamiento in datos:
+            if entrenamiento.get("archivo") == archivo:
+                existentes = entrenamiento.get("tags", [])
+                resultado = [t for t in existentes if t not in etiquetas_a_borrar]
+                entrenamiento["tags"] = resultado
+                entrenamiento["descripcion"] = " ".join(resultado)
+                await guardar_indice(datos)
+                return resultado
+        return None

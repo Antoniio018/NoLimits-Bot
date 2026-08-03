@@ -9,7 +9,7 @@ Bot de Telegram para distribuir planes de entrenamiento en PDF. Los PDFs se orga
 | `/start` | Usuarios autorizados | Mensaje de bienvenida + teclado persistente |
 | `/buscar [palabra]` | Usuarios autorizados | Navegar por tipo/subtipo, o buscar por texto con fuzzy matching |
 | `/actualizar` | Solo admin | Reescaneo diferencial de la carpeta `Entrenamientos_PDF/` |
-| `/etiquetas [palabra] [tags...]` | Usuarios autorizados | Asignar etiquetas, o editarlas interactivamente seleccionando un entrenamiento (conversación con cancelación) |
+| `/etiquetas [palabra] [tags...]` | Usuarios autorizados | Añadir etiquetas a los entrenamientos, o gestionarlas interactivamente (añadir varias y borrar desde un menú). El nombre del archivo nunca cambia |
 | `/descripcion` | Usuarios autorizados | Alias de `/etiquetas` |
 
 > El menú de comandos (`/actualizar`) solo se muestra al admin (`USUARIOS_ADMIN`)

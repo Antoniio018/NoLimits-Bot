@@ -59,13 +59,13 @@ async def responder_con_teclado(update: Update, text: str, **kwargs) -> None:
     reply_markup = kwargs.pop("reply_markup", construir_teclado_principal())
     try:
         await api_call_with_retry(
-            lambda: update.message.reply_text(text, reply_markup=reply_markup, **kwargs)
+            lambda: update.effective_message.reply_text(text, reply_markup=reply_markup, **kwargs)
         )
     except TypeError as exc:
         if "reply_markup" not in str(exc):
             raise
         await api_call_with_retry(
-            lambda: update.message.reply_text(text, **kwargs)
+            lambda: update.effective_message.reply_text(text, **kwargs)
         )
 
 

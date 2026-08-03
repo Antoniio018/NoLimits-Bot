@@ -8,7 +8,7 @@ from telegram import (
 )
 from telegram.ext import ContextTypes
 
-from src.services.indexer import cargar_indice, etiqueta_entrenamiento
+from src.services.indexer import cargar_indice, nombre_entrenamiento
 from src.services.preview import previsualizar_pdf
 from src.services.searcher import buscar_entrenamientos
 from src.utils.auth import rechazar_si_no_autorizado
@@ -30,7 +30,7 @@ async def _preguntar_confirmacion_envio(
     ruta = entrenamiento["archivo"]
     if not os.path.exists(ruta):
         await query.edit_message_text(
-            f"No se encontró el archivo para {etiqueta_entrenamiento(entrenamiento)}."
+            f"No se encontró el archivo para {nombre_entrenamiento(entrenamiento)}."
         )
         return
 
@@ -56,7 +56,7 @@ async def _preguntar_confirmacion_envio(
         [InlineKeyboardButton("⬅️ Atrás", callback_data="_back::lista")],
     ]
     texto = (
-        f"¿Quieres descargar el PDF de este entrenamiento?\n{etiqueta_entrenamiento(entrenamiento)}"
+        f"¿Quieres descargar el PDF de este entrenamiento?\n{nombre_entrenamiento(entrenamiento)}"
         + ("" if preview_ok else "\n\n⚠️ No se pudo generar la vista previa, pero puedes descargar el PDF igualmente.")
     )
     await query.edit_message_text(
@@ -94,7 +94,7 @@ async def cmd_buscar(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.user_data["busqueda_termino"] = termino
 
             elementos = [
-                {"etiqueta": etiqueta_entrenamiento(ent), "archivo": ent["archivo"]}
+                {"etiqueta": nombre_entrenamiento(ent), "archivo": ent["archivo"]}
                 for ent in resultados
             ]
             context.user_data["elementos_busqueda_resultados"] = elementos
@@ -178,7 +178,7 @@ async def callback_subtipo(query, datos, partes, user_data, context):
     user_data["nav_tipo"] = tipo
     user_data["nav_subtipo"] = subtipo
     elementos = [
-        {"etiqueta": etiqueta_entrenamiento(ent), "archivo": ent["archivo"]}
+        {"etiqueta": nombre_entrenamiento(ent), "archivo": ent["archivo"]}
         for ent in coincidencias
     ]
     user_data["elementos_entrenamiento_lista"] = elementos
@@ -247,11 +247,11 @@ async def callback_confirmar(query, datos, partes, user_data, context):
     if partes[1].lower() == "si":
         await enviar_entrenamiento(context, query.message.chat_id, entrenamiento)
         await query.edit_message_text(
-            f"Entrenamiento enviado: {etiqueta_entrenamiento(entrenamiento)}"
+            f"Entrenamiento enviado: {nombre_entrenamiento(entrenamiento)}"
         )
     else:
         await query.edit_message_text(
-            f"No se enviará el entrenamiento: {etiqueta_entrenamiento(entrenamiento)}"
+            f"No se enviará el entrenamiento: {nombre_entrenamiento(entrenamiento)}"
         )
     user_data.pop("entrenamiento_pendiente", None)
 

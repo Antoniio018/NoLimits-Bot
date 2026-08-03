@@ -11,7 +11,10 @@ from src.services.indexer import (
     parsear_nombre_pdf,
     migrar_entrada,
     etiqueta_entrenamiento,
+    nombre_entrenamiento,
     asignar_tags,
+    anadir_etiquetas,
+    borrar_etiquetas,
 )
 
 
@@ -139,3 +142,78 @@ class TestAsignarTags:
         datos = [{"archivo": "ruta.pdf", "tags": [], "descripcion": ""}]
         resultado = asignar_tags(datos, "ruta.pdf", [])
         assert resultado is False
+
+
+class TestNombreEntrenamiento:
+    def test_siempre_devuelve_el_nombre_aunque_haya_tags(self):
+        ent = {"tags": ["running", "cardio"], "nombre": "Piramidal", "archivo": "x.pdf"}
+        assert nombre_entrenamiento(ent) == "Piramidal"
+
+    def test_usa_basename_si_no_hay_nombre(self):
+        ent = {"tags": ["running"], "nombre": "", "archivo": "carrera_series_test.pdf"}
+        assert nombre_entrenamiento(ent) == "carrera_series_test"
+
+    def test_no_cambia_al_anadir_tags(self):
+        ent = {"tags": [], "nombre": "Piramidal", "archivo": "x.pdf"}
+        assert nombre_entrenamiento(ent) == "Piramidal"
+        ent["tags"] = ["vo2max", "series"]
+        assert nombre_entrenamiento(ent) == "Piramidal"
+
+
+class TestAnadirEtiquetas:
+    @pytest.mark.asyncio
+    async def test_anade_a_las_existentes(self):
+        _guardar_indice_sync([
+            {"archivo": "ruta.pdf", "tags": ["a"], "descripcion": "a"}
+        ])
+        resultante, anadidas = await anadir_etiquetas("ruta.pdf", ["b", "c"])
+        assert anadidas == ["b", "c"]
+        assert resultante == ["a", "b", "c"]
+        guardado = _cargar_indice_sync()
+        assert guardado[0]["tags"] == ["a", "b", "c"]
+        assert guardado[0]["descripcion"] == "a b c"
+
+    @pytest.mark.asyncio
+    async def test_no_duplica_existentes(self):
+        _guardar_indice_sync([
+            {"archivo": "ruta.pdf", "tags": ["a"], "descripcion": "a"}
+        ])
+        resultante, anadidas = await anadir_etiquetas("ruta.pdf", ["a", "b"])
+        assert anadidas == ["b"]
+        assert resultante == ["a", "b"]
+
+    @pytest.mark.asyncio
+    async def test_devuelve_none_si_no_existe(self):
+        _guardar_indice_sync([])
+        resultado = await anadir_etiquetas("no.pdf", ["a"])
+        assert resultado is None
+
+
+class TestBorrarEtiquetas:
+    @pytest.mark.asyncio
+    async def test_borra_una(self):
+        _guardar_indice_sync([
+            {"archivo": "ruta.pdf", "tags": ["a", "b", "c"], "descripcion": "a b c"}
+        ])
+        resultante = await borrar_etiquetas("ruta.pdf", ["b"])
+        assert resultante == ["a", "c"]
+        guardado = _cargar_indice_sync()
+        assert guardado[0]["tags"] == ["a", "c"]
+        assert guardado[0]["descripcion"] == "a c"
+
+    @pytest.mark.asyncio
+    async def test_puede_vaciar_todas(self):
+        _guardar_indice_sync([
+            {"archivo": "ruta.pdf", "tags": ["a"], "descripcion": "a"}
+        ])
+        resultante = await borrar_etiquetas("ruta.pdf", ["a"])
+        assert resultante == []
+        guardado = _cargar_indice_sync()
+        assert guardado[0]["tags"] == []
+        assert guardado[0]["descripcion"] == ""
+
+    @pytest.mark.asyncio
+    async def test_devuelve_none_si_no_existe(self):
+        _guardar_indice_sync([])
+        resultado = await borrar_etiquetas("no.pdf", ["a"])
+        assert resultado is None
