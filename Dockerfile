@@ -28,6 +28,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY main.py .
+COPY src/ ./src/
 COPY Entrenamientos_PDF/ ./Entrenamientos_PDF/
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
