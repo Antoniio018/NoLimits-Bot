@@ -137,3 +137,33 @@ docker compose up --build
 > **Fallback** (solo si tu NAS no permite `chown` desde el contenedor, p. ej. un
 > volumen SMB/CIFS): ejecuta en el host `mkdir -p data && chown -R 1000:1000 data`
 > una vez. El bot avisa en los logs si `data/` no es escribible.
+
+### Despliegue en NAS UGREEN (UGOS Pro)
+
+El flujo recomendado para un NAS UGREEN es usar una **imagen precompilada**: un
+workflow de GitHub Actions (`.github/workflows/docker.yml`) construye la imagen en
+cada `git push` a `main` y la publica en `ghcr.io/antoniio018/nolimits-bot:latest`.
+El NAS solo descarga la imagen, sin necesitar Git ni Docker para construir.
+
+**Despliegue inicial:**
+
+1. En la app **Docker** del NAS: **Proyecto → Crear** → nombre `nolimits-bot`.
+   La GUI crea la carpeta `docker/nolimits-bot` en la carpeta compartida.
+2. Pega el contenido de `docker-compose.nas.yml` y pulsa **Implementar**.
+3. En esa carpeta (app **Archivos**) añade:
+   - `.env` con el token y los IDs (`TELEGRAM_BOT_TOKEN`, `USUARIOS_AUTORIZADOS`, `USUARIOS_ADMIN`).
+   - `Entrenamientos_PDF/` con tus PDFs.
+   - `data/` (vacía; el bot crea el índice y el caché).
+4. Si no arrancó, vuelve a pulsar **Implementar** en el proyecto.
+
+**Actualizar a una nueva versión:**
+
+1. Haz `git push` de los cambios: GitHub compila y publica la imagen nueva.
+2. En el NAS: **Docker → Proyecto → `nolimits-bot` → ··· → Actualizar**.
+   El estado (`data/`) y los PDFs se conservan porque son volúmenes.
+
+**Añadir PDFs nuevos:** solo hay que copiarlos a `Entrenamientos_PDF/` y ejecutar
+`/actualizar` en Telegram; no requiere reconstruir nada.
+
+> El bot solo hace llamadas salientes a Telegram (no abre puertos), por lo que
+> no hace falta exponer red ni mapear puertos en el NAS.
