@@ -29,13 +29,14 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY main.py .
 COPY src/ ./src/
+COPY assets/ ./assets/
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 RUN mkdir -p /app/Entrenamientos_PDF
 
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
-RUN mkdir -p data/cache
+RUN mkdir -p data/cache data/assets/exercises
 
 RUN useradd -m -u 1000 botuser && chown -R botuser:botuser /app
 

@@ -8,6 +8,8 @@ services:
     volumes:
       - ./Entrenamientos_PDF:/app/Entrenamientos_PDF:ro
       - ./data:/app/data
+      # Opcional: monta una librería externa de ejercicios del NAS si no usas data/assets/exercises
+      # - /ruta/nas/ejercicios:/app/data/assets/exercises
     logging:
       driver: "json-file"
       options:

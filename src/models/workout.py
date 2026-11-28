@@ -1,0 +1,72 @@
+"""Modelos de datos intermedios para entrenamientos generados por prompt."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import List, Optional
+
+
+@dataclass
+class Exercise:
+    name: str
+    sets: Optional[str] = None
+    reps: Optional[str] = None
+    duration: Optional[str] = None
+    distance: Optional[str] = None
+    rest: Optional[str] = None
+    notes: Optional[str] = None
+
+    def summary_parts(self) -> List[str]:
+        parts: List[str] = []
+        if self.sets and self.reps:
+            parts.append(f"{self.sets} x {self.reps}")
+        elif self.sets:
+            parts.append(f"{self.sets} series")
+        elif self.reps:
+            parts.append(f"{self.reps} reps")
+        if self.duration:
+            parts.append(self.duration)
+        if self.distance:
+            parts.append(self.distance)
+        if self.rest:
+            parts.append(f"descanso {self.rest}")
+        if self.notes:
+            parts.append(self.notes)
+        return parts
+
+    def to_telegram_line(self) -> str:
+        details = self.summary_parts()
+        if details:
+            return f"- {self.name} ({'; '.join(details)})"
+        return f"- {self.name}"
+
+
+@dataclass
+class WorkoutBlock:
+    name: str
+    exercises: List[Exercise] = field(default_factory=list)
+    notes: Optional[str] = None
+
+
+@dataclass
+class Workout:
+    title: str
+    source_prompt: str
+    blocks: List[WorkoutBlock] = field(default_factory=list)
+    notes: List[str] = field(default_factory=list)
+
+    def to_telegram_text(self) -> str:
+        lines: List[str] = [f"🏋️ {self.title}"]
+        for block in self.blocks:
+            lines.append("")
+            lines.append(f"{block.name}:")
+            if block.notes:
+                lines.append(f"  Nota: {block.notes}")
+            for exercise in block.exercises:
+                lines.append(f"  {exercise.to_telegram_line()}")
+        if self.notes:
+            lines.append("")
+            lines.append("Notas:")
+            for note in self.notes:
+                lines.append(f"- {note}")
+        return "\n".join(lines).strip()

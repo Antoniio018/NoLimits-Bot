@@ -17,6 +17,7 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "Bienvenido. Comandos disponibles:\n"
         "/buscar - buscar un entrenamiento por tipo y subtipo\n"
         "/buscar <palabra> - buscar por texto en nombres de PDF\n"
+        "/entreno <prompt> - generar entrenamiento e imagen desde texto\n"
         "/actualizar - regenerar el índice de PDFs (solo administradores)\n"
         "/etiquetas - gestionar etiquetas de los entrenamientos",
     )

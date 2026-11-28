@@ -27,6 +27,7 @@ from src.handlers.buscar import (
     callback_tipo,
     cmd_buscar,
 )
+from src.handlers.entreno import cmd_entreno
 from src.handlers.etiquetas import (
     callback_asignar_etiqueta,
     cmd_etiquetas,
@@ -111,6 +112,7 @@ async def arrancar_app() -> None:
 
     os.makedirs(config.RUTA_DATA, exist_ok=True)
     os.makedirs(config.RUTA_CACHE, exist_ok=True)
+    os.makedirs(config.RUTA_EJERCICIOS_ASSETS, exist_ok=True)
     verificar_escritura_datos()
 
     if os.path.exists(config.RUTA_JSON_LEGACY) and not os.path.exists(config.RUTA_JSON):
@@ -136,6 +138,7 @@ async def arrancar_app() -> None:
     )
     app.add_handler(CommandHandler("start", cmd_start))
     app.add_handler(CommandHandler("buscar", cmd_buscar))
+    app.add_handler(CommandHandler("entreno", cmd_entreno))
     app.add_handler(CommandHandler("actualizar", cmd_actualizar))
     app.add_handler(CommandHandler("etiquetas", cmd_etiquetas))
     app.add_handler(CommandHandler("descripcion", cmd_etiquetas))

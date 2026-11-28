@@ -75,6 +75,7 @@ async def configurar_menu_comandos(application: Application) -> None:
     comandos_base = [
         BotCommand("start", "Iniciar el bot y mostrar acciones rápidas"),
         BotCommand("buscar", "Buscar entrenamientos por texto o navegar por tipos"),
+        BotCommand("entreno", "Generar un entrenamiento e imagen desde un prompt"),
         BotCommand("etiquetas", "Gestionar etiquetas de los entrenamientos"),
     ]
     comandos_admin = comandos_base + [
