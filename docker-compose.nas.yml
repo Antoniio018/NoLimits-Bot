@@ -1,6 +1,6 @@
 services:
   bot:
-    image: ghcr.io/antoniio018/nolimits-bot:latest
+    image: ghcr.io/antoniio018/nolimits-bot:5e6087ad4f96be3fb5d9149376c717fe9455defd
     container_name: nolimits-bot
     restart: unless-stopped
     env_file:
