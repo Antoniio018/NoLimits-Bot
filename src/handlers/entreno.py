@@ -28,7 +28,13 @@ from src.services.workout_images import (
 from src.services.workout_parser import parse_workout_prompt
 from src.services.workout_renderer import render_assignment_preview, render_workout_image
 from src.utils.auth import rechazar_si_no_autorizado, usuario_autorizado
-from src.utils.telegram import api_call_with_retry, responder_con_teclado
+from src.utils.telegram import (
+    api_call_with_retry,
+    dividir_texto,
+    responder_con_teclado,
+    safe_answer,
+    safe_edit,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +43,7 @@ ELEGIR_EJERCICIO = 2
 BUSCAR_ALTERNATIVAS = 3
 
 _SESIONES = "entreno_sesiones"
+TAMANO_PAGINA_EJERCICIOS = 8
 
 
 def _chat_id(update: Update) -> int:
@@ -76,7 +83,7 @@ async def _rechazar_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
         return False
     query = update.callback_query
     if query:
-        await query.answer("Acceso denegado.", show_alert=True)
+        await safe_answer(query, "Acceso denegado.", show_alert=True)
     _limpiar_sesion(update, context)
     return True
 
@@ -88,13 +95,24 @@ async def _editar_o_responder(
     query=None,
 ) -> None:
     if query is not None:
-        await api_call_with_retry(
-            lambda: query.edit_message_text(texto, reply_markup=reply_markup)
+        partes = dividir_texto(texto)
+        await safe_edit(
+            query,
+            partes[0],
+            reply_markup if len(partes) == 1 else None,
         )
+        if len(partes) > 1:
+            message = getattr(query, "message", None) or update.effective_message
+            if message is None:
+                logger.warning("No hay mensaje para enviar los bloques restantes")
+                return
+            for indice, parte in enumerate(partes[1:], start=2):
+                markup = reply_markup if indice == len(partes) else None
+                await api_call_with_retry(
+                    lambda p=parte, m=markup: message.reply_text(p, reply_markup=m)
+                )
         return
-    await api_call_with_retry(
-        lambda: update.effective_message.reply_text(texto, reply_markup=reply_markup)
-    )
+    await responder_con_teclado(update, texto, reply_markup=reply_markup)
 
 
 def _teclado_confirmacion(sesion: dict[str, Any]) -> InlineKeyboardMarkup:
@@ -112,11 +130,37 @@ def _teclado_confirmacion(sesion: dict[str, Any]) -> InlineKeyboardMarkup:
     ])
 
 
-def _teclado_ejercicios(assignments: list[ExerciseImageAssignment]) -> InlineKeyboardMarkup:
+def _total_paginas(total: int, tamano: int = TAMANO_PAGINA_EJERCICIOS) -> int:
+    return max(1, (total + tamano - 1) // tamano)
+
+
+def _teclado_ejercicios(
+    assignments: list[ExerciseImageAssignment], page: int = 0
+) -> InlineKeyboardMarkup:
+    total_paginas = _total_paginas(len(assignments))
+    page = max(0, min(page, total_paginas - 1))
+    inicio = page * TAMANO_PAGINA_EJERCICIOS
+    fin = min(inicio + TAMANO_PAGINA_EJERCICIOS, len(assignments))
     botones = [
-        [InlineKeyboardButton(f"{indice}. {a.exercise_name}", callback_data=f"ent::ej::{indice}")]
-        for indice, a in enumerate(assignments)
+        [
+            InlineKeyboardButton(
+                f"{indice}. {assignments[indice].exercise_name}",
+                callback_data=f"ent::ej::{indice}",
+            )
+        ]
+        for indice in range(inicio, fin)
     ]
+    navegacion = []
+    if page > 0:
+        navegacion.append(
+            InlineKeyboardButton("◀ Anterior", callback_data=f"ent::pag::{page - 1}")
+        )
+    if page + 1 < total_paginas:
+        navegacion.append(
+            InlineKeyboardButton("Siguiente ▶", callback_data=f"ent::pag::{page + 1}")
+        )
+    if navegacion:
+        botones.append(navegacion)
     botones.append([InlineKeyboardButton("Volver", callback_data="ent::volver")])
     return InlineKeyboardMarkup(botones)
 
@@ -131,9 +175,19 @@ def _teclado_opciones(opciones) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(botones)
 
 
-def _texto_ejercicios(assignments: list[ExerciseImageAssignment]) -> str:
-    lineas = ["Elige el ejercicio cuya imagen quieres corregir:"]
-    for indice, asignacion in enumerate(assignments):
+def _texto_ejercicios(
+    assignments: list[ExerciseImageAssignment], page: int = 0
+) -> str:
+    total_paginas = _total_paginas(len(assignments))
+    page = max(0, min(page, total_paginas - 1))
+    inicio = page * TAMANO_PAGINA_EJERCICIOS
+    fin = min(inicio + TAMANO_PAGINA_EJERCICIOS, len(assignments))
+    lineas = [
+        f"Elige el ejercicio cuya imagen quieres corregir "
+        f"(página {page + 1}/{total_paginas}):"
+    ]
+    for indice in range(inicio, fin):
+        asignacion = assignments[indice]
         lineas.append(f"{indice}. {asignacion.exercise_name} → {asignacion.label}")
     return "\n".join(lineas)
 
@@ -223,6 +277,7 @@ async def cmd_entreno(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
         "opciones": [],
         "objetivo": None,
         "envio_fallido": False,
+        "pagina_ejercicios": 0,
     }
     _obtener_sesiones(context)[chat_id] = sesion
 
@@ -295,10 +350,10 @@ async def confirmar_entreno(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     query = update.callback_query
     if sesion is None:
         if query:
-            await query.answer("La sesión ya no está activa. Usa /entreno de nuevo.", show_alert=True)
+            await safe_answer(query, "La sesión ya no está activa. Usa /entreno de nuevo.", show_alert=True)
         return ConversationHandler.END
     if query:
-        await query.answer()
+        await safe_answer(query)
     return await _montar_y_enviar(update, context, sesion, query)
 
 
@@ -310,11 +365,11 @@ async def reintentar_envio(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     query = update.callback_query
     if sesion is None:
         if query:
-            await query.answer("La sesión ya no está activa. Usa /entreno de nuevo.", show_alert=True)
+            await safe_answer(query, "La sesión ya no está activa. Usa /entreno de nuevo.", show_alert=True)
         return ConversationHandler.END
     sesion["envio_fallido"] = False
     if query:
-        await query.answer()
+        await safe_answer(query)
     return await _montar_y_enviar(update, context, sesion, query)
 
 
@@ -326,13 +381,14 @@ async def pedir_corregir(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     query = update.callback_query
     if sesion is None:
         if query:
-            await query.answer("La sesión ya no está activa. Usa /entreno de nuevo.", show_alert=True)
+            await safe_answer(query, "La sesión ya no está activa. Usa /entreno de nuevo.", show_alert=True)
         return ConversationHandler.END
-    await query.answer()
+    await safe_answer(query)
+    sesion["pagina_ejercicios"] = 0
     await _editar_o_responder(
         update,
-        _texto_ejercicios(sesion["assignments"]),
-        _teclado_ejercicios(sesion["assignments"]),
+        _texto_ejercicios(sesion["assignments"], 0),
+        _teclado_ejercicios(sesion["assignments"], 0),
         query,
     )
     return ELEGIR_EJERCICIO
@@ -346,14 +402,15 @@ async def elegir_ejercicio(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     query = update.callback_query
     if sesion is None:
         if query:
-            await query.answer("La sesión ya no está activa. Usa /entreno de nuevo.", show_alert=True)
+            await safe_answer(query, "La sesión ya no está activa. Usa /entreno de nuevo.", show_alert=True)
         return ConversationHandler.END
 
     indice = _indice_de(query.data or "", "ent::ej::")
-    if indice is None or indice >= len(sesion["assignments"]):
-        await query.answer("Esa opción ya no está disponible.", show_alert=True)
+    if indice is None or not 0 <= indice < len(sesion["assignments"]):
+        await safe_answer(query, "Esa opción ya no está disponible.", show_alert=True)
         return ELEGIR_EJERCICIO
 
+    sesion["pagina_ejercicios"] = indice // TAMANO_PAGINA_EJERCICIOS
     asignacion = sesion["assignments"][indice]
     sesion["objetivo"] = asignacion.key
     try:
@@ -363,7 +420,7 @@ async def elegir_ejercicio(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         opciones = []
     sesion["opciones"] = opciones
 
-    await query.answer()
+    await safe_answer(query)
     await _editar_o_responder(
         update,
         _texto_opciones(asignacion, opciones),
@@ -373,16 +430,53 @@ async def elegir_ejercicio(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     return BUSCAR_ALTERNATIVAS
 
 
+async def cambiar_pagina_ejercicios(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> int:
+    """Cambia la página del listado de ejercicios sin perder la sesión."""
+    if await _rechazar_callback(update, context):
+        return ConversationHandler.END
+    sesion = _obtener_sesion(update, context)
+    query = update.callback_query
+    if sesion is None:
+        if query:
+            await safe_answer(
+                query,
+                "La sesión ya no está activa. Usa /entreno de nuevo.",
+                show_alert=True,
+            )
+        return ConversationHandler.END
+
+    page = _indice_de(query.data or "", "ent::pag::")
+    if page is None:
+        await safe_answer(query, "Esa página ya no está disponible.", show_alert=True)
+        return ELEGIR_EJERCICIO
+
+    total_paginas = _total_paginas(len(sesion["assignments"]))
+    page = max(0, min(page, total_paginas - 1))
+    sesion["pagina_ejercicios"] = page
+    await safe_answer(query)
+    await _editar_o_responder(
+        update,
+        _texto_ejercicios(sesion["assignments"], page),
+        _teclado_ejercicios(sesion["assignments"], page),
+        query,
+    )
+    return ELEGIR_EJERCICIO
+
+
 async def solicitar_busqueda(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Pide al usuario el texto libre con el que buscar alternativas."""
     if await _rechazar_callback(update, context):
         return ConversationHandler.END
     if _obtener_sesion(update, context) is None:
-        await update.callback_query.answer(
-            "La sesión ya no está activa. Usa /entreno de nuevo.", show_alert=True
+        await safe_answer(
+            update.callback_query,
+            "La sesión ya no está activa. Usa /entreno de nuevo.",
+            show_alert=True,
         )
         return ConversationHandler.END
-    await update.callback_query.answer("Escribe el texto a buscar en la caché.")
+    await safe_answer(update.callback_query, "Escribe el texto a buscar en la caché.")
     return BUSCAR_ALTERNATIVAS
 
 
@@ -402,10 +496,11 @@ async def recibir_busqueda(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 
     asignacion = _asignacion_objetivo(sesion)
     if asignacion is None:
+        page = sesion.get("pagina_ejercicios", 0)
         await responder_con_teclado(
             update,
-            _texto_ejercicios(sesion["assignments"]),
-            reply_markup=_teclado_ejercicios(sesion["assignments"]),
+            _texto_ejercicios(sesion["assignments"], page),
+            reply_markup=_teclado_ejercicios(sesion["assignments"], page),
         )
         return ELEGIR_EJERCICIO
 
@@ -431,27 +526,27 @@ async def elegir_alternativa(update: Update, context: ContextTypes.DEFAULT_TYPE)
     query = update.callback_query
     if sesion is None:
         if query:
-            await query.answer("La sesión ya no está activa. Usa /entreno de nuevo.", show_alert=True)
+            await safe_answer(query, "La sesión ya no está activa. Usa /entreno de nuevo.", show_alert=True)
         return ConversationHandler.END
 
     indice = _indice_de(query.data or "", "ent::alt::")
     opciones = sesion.get("opciones") or []
     objetivo = sesion.get("objetivo")
     if indice is None or indice >= len(opciones) or not objetivo:
-        await query.answer("Esa opción ya no está disponible.", show_alert=True)
+        await safe_answer(query, "Esa opción ya no está disponible.", show_alert=True)
         return BUSCAR_ALTERNATIVAS
 
     try:
         asignaciones = aplicar_reemplazo(sesion["assignments"], objetivo, opciones[indice])
     except ValueError:
-        await query.answer("Esa opción ya no está disponible.", show_alert=True)
+        await safe_answer(query, "Esa opción ya no está disponible.", show_alert=True)
         return BUSCAR_ALTERNATIVAS
 
     sesion["assignments"] = asignaciones
     sesion["opciones"] = []
     sesion["objetivo"] = None
     sesion["envio_fallido"] = False
-    await query.answer()
+    await safe_answer(query)
 
     try:
         await _enviar_preview(context, _chat_id(update), asignaciones)
@@ -475,17 +570,18 @@ async def volver(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     query = update.callback_query
     if sesion is None:
         if query:
-            await query.answer("La sesión ya no está activa. Usa /entreno de nuevo.", show_alert=True)
+            await safe_answer(query, "La sesión ya no está activa. Usa /entreno de nuevo.", show_alert=True)
         return ConversationHandler.END
 
-    await query.answer()
+    await safe_answer(query)
     if sesion.get("objetivo"):
         sesion["objetivo"] = None
         sesion["opciones"] = []
+        page = sesion.get("pagina_ejercicios", 0)
         await _editar_o_responder(
             update,
-            _texto_ejercicios(sesion["assignments"]),
-            _teclado_ejercicios(sesion["assignments"]),
+            _texto_ejercicios(sesion["assignments"], page),
+            _teclado_ejercicios(sesion["assignments"], page),
             query,
         )
         return ELEGIR_EJERCICIO
@@ -504,37 +600,54 @@ async def cancelar_entreno(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     query = update.callback_query
     if query:
         if not usuario_autorizado(update):
-            await query.answer("Acceso denegado.", show_alert=True)
+            await safe_answer(query, "Acceso denegado.", show_alert=True)
             return ConversationHandler.END
     elif await rechazar_si_no_autorizado(update):
         return ConversationHandler.END
 
     _limpiar_sesion(update, context)
     if query:
-        await query.answer()
+        await safe_answer(query)
         await _editar_o_responder(update, "Descartado.", None, query)
     else:
         await responder_con_teclado(update, "Descartado.")
     return ConversationHandler.END
 
 
-async def timeout_entreno(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+async def timeout_entreno(update: Update | None, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Limpia una sesión expirada y avisa al usuario."""
-    _limpiar_sesion(update, context)
+    if update is not None:
+        _limpiar_sesion(update, context)
+    else:
+        context.user_data.pop(_SESIONES, None)
+
     texto = "La sesión de /entreno caducó. Vuelve a generar el entrenamiento si quieres continuar."
-    query = update.callback_query
-    if query:
-        await query.answer("Sesión caducada.", show_alert=True)
-        await _editar_o_responder(update, texto, None, query)
-    elif update.effective_message:
-        await api_call_with_retry(lambda: update.effective_message.reply_text(texto))
+    query = getattr(update, "callback_query", None) if update else None
+    if query is not None:
+        try:
+            await safe_answer(query, "Sesión caducada.", show_alert=True)
+        except Exception:
+            logger.debug("No se pudo responder al callback de timeout", exc_info=True)
+        try:
+            await _editar_o_responder(update, texto, None, query)
+        except Exception:
+            logger.debug("No se pudo editar el mensaje de timeout", exc_info=True)
+    else:
+        message = getattr(update, "effective_message", None) if update else None
+        if message is not None:
+            try:
+                await api_call_with_retry(lambda: message.reply_text(texto))
+            except Exception:
+                logger.debug("No se pudo avisar del timeout", exc_info=True)
     return ConversationHandler.END
 
 
 def construir_conversacion_entreno() -> ConversationHandler:
     """Conversación de confirmación/corrección de imágenes para /entreno."""
     return ConversationHandler(
-        entry_points=[CommandHandler("entreno", cmd_entreno)],
+        entry_points=[
+            CommandHandler("entreno", cmd_entreno, filters=filters.ChatType.PRIVATE)
+        ],
         states={
             CONFIRMAR: [
                 CallbackQueryHandler(confirmar_entreno, pattern=r"^ent::confirmar$"),
@@ -544,6 +657,9 @@ def construir_conversacion_entreno() -> ConversationHandler:
                 CallbackQueryHandler(volver, pattern=r"^ent::volver$"),
             ],
             ELEGIR_EJERCICIO: [
+                CallbackQueryHandler(
+                    cambiar_pagina_ejercicios, pattern=r"^ent::pag::\d+$"
+                ),
                 CallbackQueryHandler(elegir_ejercicio, pattern=r"^ent::ej::\d+$"),
                 CallbackQueryHandler(volver, pattern=r"^ent::volver$"),
                 CallbackQueryHandler(cancelar_entreno, pattern=r"^ent::cancelar$"),

@@ -2,7 +2,9 @@ import asyncio
 import logging
 import os
 import signal
+import time
 
+from telegram import Update
 from telegram.ext import (
     Application,
     CommandHandler,
@@ -22,11 +24,16 @@ logger = logging.getLogger(__name__)
 
 
 def registrar_handlers(app: Application) -> None:
-    app.add_handler(CommandHandler("start", cmd_start))
-    app.add_handler(CommandHandler("help", cmd_help))
+    app.add_handler(CommandHandler("start", cmd_start, filters=filters.ChatType.PRIVATE))
+    app.add_handler(CommandHandler("help", cmd_help, filters=filters.ChatType.PRIVATE))
     app.add_handler(construir_conversacion_entreno())
     app.add_handler(construir_conversacion_admin())
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, cmd_text_message))
+    app.add_handler(
+        MessageHandler(
+            filters.TEXT & ~filters.COMMAND & filters.ChatType.PRIVATE,
+            cmd_text_message,
+        )
+    )
 
 
 def verificar_escritura_datos() -> None:
@@ -42,6 +49,50 @@ def verificar_escritura_datos() -> None:
             config.RUTA_DATA,
             exc,
         )
+        raise RuntimeError(
+            f"La carpeta de datos {config.RUTA_DATA} no es escribible."
+        ) from exc
+
+
+def escribir_latido() -> None:
+    try:
+        with open(config.RUTA_LATIDO, "w", encoding="utf-8") as archivo:
+            archivo.write(str(time.time()))
+    except OSError:
+        logger.warning("No se pudo actualizar el heartbeat", exc_info=True)
+
+
+async def actualizar_latido(context) -> None:
+    escribir_latido()
+
+
+async def manejar_error(update: Update | None, context) -> None:
+    """Registra errores no controlados y avisa al usuario sin romper el polling."""
+    error = context.error
+    logger.error(
+        "Error no controlado (update_id=%s, user_id=%s, chat_id=%s)",
+        getattr(update, "update_id", None),
+        getattr(getattr(update, "effective_user", None), "id", None),
+        getattr(getattr(update, "effective_chat", None), "id", None),
+        exc_info=error,
+    )
+    if update is None:
+        return
+
+    query = getattr(update, "callback_query", None)
+    if query is not None:
+        try:
+            await query.answer("Error interno. Inténtalo de nuevo.", show_alert=True)
+        except Exception:
+            logger.debug("No se pudo responder al callback tras un error", exc_info=True)
+        return
+
+    message = getattr(update, "effective_message", None)
+    if message is not None:
+        try:
+            await message.reply_text("Se produjo un error inesperado. Inténtalo de nuevo.")
+        except Exception:
+            logger.debug("No se pudo avisar al usuario tras un error", exc_info=True)
 
 
 async def arrancar_app() -> None:
@@ -51,6 +102,8 @@ async def arrancar_app() -> None:
         raise RuntimeError(
             "Configura TELEGRAM_BOT_TOKEN como variable de entorno o edita TOKEN en el script."
         )
+
+    config.validar_configuracion()
 
     os.makedirs(config.RUTA_DATA, exist_ok=True)
     os.makedirs(config.RUTA_EJERCICIOS_ASSETS, exist_ok=True)
@@ -75,7 +128,13 @@ async def arrancar_app() -> None:
         .persistence(persistence)
         .build()
     )
+    if app.job_queue is None:
+        raise RuntimeError(
+            "JobQueue no está disponible. Instala python-telegram-bot[job-queue] "
+            "para que los timeouts de las conversaciones funcionen."
+        )
     registrar_handlers(app)
+    app.add_error_handler(manejar_error)
 
     await app.initialize()
     await configurar_menu_comandos(app)
@@ -85,8 +144,12 @@ async def arrancar_app() -> None:
     except Exception:
         logger.debug("No se pudo limpiar el webhook previo", exc_info=True)
 
+    escribir_latido()
     logger.info("Bot arrancado. Escuchando actualizaciones...")
     await app.start()
+    app.job_queue.run_repeating(
+        actualizar_latido, interval=60, first=0, name="heartbeat"
+    )
     await app.updater.start_polling(drop_pending_updates=True)
 
     stop_event = asyncio.Event()

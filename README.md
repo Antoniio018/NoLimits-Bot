@@ -12,6 +12,8 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `/admin` | Solo administradores | Estado del bot, listado de imágenes y regeneración de la caché de ejercicios |
 
 > El menú de comandos global (`start`, `help`, `entreno`) se configura con `BotCommandScopeAllPrivateChats`. Los administradores ven además `/admin` mediante `BotCommandScopeChat`.
+>
+> **El bot solo opera en chats privados.** Los comandos, botones y callbacks se ignoran fuera de un chat privado, aunque el usuario esté autorizado. Esto evita que los entrenamientos y el panel de administración se usen en grupos o supergrupos.
 
 ## Uso
 
@@ -47,6 +49,7 @@ NoLimitsBot/
 │   ├── config.py               # Token, usuarios, rutas y variables de imágenes
 │   ├── club_palette.py         # Paleta HEX y estilo de renderizado
 │   ├── bot.py                  # Bootstrap, registro de handlers y polling
+│   ├── health.py               # Healthcheck local basado en el heartbeat
 │   ├── models/
 │   │   └── workout.py          # Workout / WorkoutBlock / Exercise
 │   ├── handlers/
@@ -105,7 +108,9 @@ CLUB_PALETTE=yellow_accent      # yellow_accent | black_dominant | yellow_black_
 CLUB_LOGO_PATH=assets/branding/icono.png
 ```
 
-`USUARIOS_ADMIN` controla quién puede usar `/admin`; esos IDs también están autorizados para `/entreno`.
+`USUARIOS_ADMIN` controla quién puede usar `/admin`; esos IDs también están autorizados para `/entreno`. El bot valida la configuración al arrancar (listas no vacías, modo de imágenes, umbral y paleta) y aborta con un error legible si es inválida.
+
+Los timeouts de las conversaciones requieren `python-telegram-bot[job-queue]`; la dependencia ya está fijada en `requirements.txt` y `pyproject.toml`.
 
 ### Paleta y logo del club
 
@@ -159,3 +164,5 @@ El flujo recomendado es usar la imagen precompilada que publica `.github/workflo
 Para actualizar: haz `git push` y después **Docker → Proyecto → `nolimits-bot` → ··· → Actualizar**. El estado en `data/` se conserva porque es un volumen.
 
 > El bot solo hace llamadas salientes a Telegram (no abre puertos), por lo que no hace falta exponer red ni mapear puertos en el NAS.
+>
+> El healthcheck de Docker usa un **heartbeat local** (`data/heartbeat`, actualizado cada 60 s por el bot): `python -m src.health` devuelve error si el archivo no existe o tiene más de 120 s. Así se detecta un polling colgado, no solo que la API de Telegram responda.

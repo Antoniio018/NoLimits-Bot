@@ -17,6 +17,6 @@ RUN mkdir -p data/assets/exercises
 RUN useradd -m -u 1000 botuser && chown -R botuser:botuser /app
 
 HEALTHCHECK --interval=60s --timeout=15s --start-period=30s --retries=3 \
-    CMD python -c "import urllib.request, os; token=os.getenv('TELEGRAM_BOT_TOKEN',''); urllib.request.urlopen(f'https://api.telegram.org/bot{token}/getMe', timeout=10)"
+    CMD python -m src.health
 
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

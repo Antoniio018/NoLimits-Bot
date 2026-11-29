@@ -142,6 +142,83 @@ async def test_admin_listar_muestra_nombres_planos():
 
 
 @pytest.mark.asyncio
+async def test_admin_listar_pagina_resultados():
+    assets = config.RUTA_EJERCICIOS_ASSETS
+    os.makedirs(assets, exist_ok=True)
+    for indice in range(35):
+        with open(os.path.join(assets, f"ejercicio_{indice:02d}.png"), "wb") as f:
+            f.write(b"png")
+
+    msg = make_fake_message()
+    query = make_fake_query("admin::listar", msg)
+    update = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query)
+    assert await admin_module.admin_listar(update, make_fake_context()) == admin_module.MENU_ADMIN
+
+    texto = msg.texts[-1]
+    assert "página 1/2" in texto
+    assert "ejercicio_00.png" in texto
+    assert "ejercicio_29.png" in texto
+    assert "ejercicio_30.png" not in texto
+    datos = [b.callback_data for fila in msg.reply_markup.inline_keyboard for b in fila]
+    assert "admin::listar::1" in datos
+
+    query_segunda = make_fake_query("admin::listar::1", msg)
+    update_segunda = make_fake_update(
+        msg=msg, user=make_fake_user(), callback_query=query_segunda
+    )
+    assert await admin_module.admin_listar(update_segunda, make_fake_context()) == admin_module.MENU_ADMIN
+
+    texto = msg.texts[-1]
+    assert "página 2/2" in texto
+    assert "ejercicio_30.png" in texto
+    assert "ejercicio_29.png" not in texto
+    datos = [b.callback_data for fila in msg.reply_markup.inline_keyboard for b in fila]
+    assert "admin::listar::0" in datos
+
+
+@pytest.mark.asyncio
+async def test_admin_estado_muestra_tamano_en_kb():
+    msg = make_fake_message()
+    query = make_fake_query("admin::estado", msg)
+    update = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query)
+
+    await admin_module.admin_estado(update, make_fake_context())
+
+    assert "KB" in msg.texts[-1]
+
+
+@pytest.mark.asyncio
+async def test_timeout_admin_avisa_y_cierra():
+    msg = make_fake_message()
+    query = make_fake_query("admin::estado", msg)
+    update = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query)
+
+    estado = await admin_module.timeout_admin(update, make_fake_context())
+
+    assert estado == ConversationHandler.END
+    assert query.answered
+    assert "caducó" in " ".join(msg.texts)
+
+
+@pytest.mark.asyncio
+async def test_timeout_admin_sin_callback_avisa():
+    msg = make_fake_message()
+    update = make_fake_update(msg=msg, user=make_fake_user())
+
+    estado = await admin_module.timeout_admin(update, make_fake_context())
+
+    assert estado == ConversationHandler.END
+    assert "caducó" in " ".join(msg.texts)
+
+
+def test_conversacion_admin_incluye_timeout_y_reentrada():
+    conversacion = admin_module.construir_conversacion_admin()
+
+    assert ConversationHandler.TIMEOUT in conversacion.states
+    assert conversacion.allow_reentry is True
+
+
+@pytest.mark.asyncio
 async def test_admin_regenera_imagen_plana():
     assets = config.RUTA_EJERCICIOS_ASSETS
     os.makedirs(assets, exist_ok=True)

@@ -231,6 +231,83 @@ async def test_cancelarytimeout_limpian_el_estado(tmp_path, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_timeout_entreno_sin_callback_avisa(tmp_path, monkeypatch):
+    from src import config
+    from src.handlers.entreno import cmd_entreno, timeout_entreno
+
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+
+    msg = make_fake_message()
+    context = make_fake_context()
+    context.args = ["Principal: 4x8 sentadilla"]
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    await cmd_entreno(update, context)
+
+    estado = await timeout_entreno(update, context)
+
+    assert estado == ConversationHandler.END
+    assert "entreno_sesiones" not in context.user_data
+    assert any("caducó" in texto for texto in msg.texts)
+
+
+@pytest.mark.asyncio
+async def test_paginacion_de_ejercicios_en_correccion():
+    from src.handlers.entreno import (
+        ELEGIR_EJERCICIO,
+        cambiar_pagina_ejercicios,
+        pedir_corregir,
+    )
+    from src.services.workout_images import ExerciseImageAssignment
+
+    assignments = [
+        ExerciseImageAssignment(
+            key=f"0:{indice}",
+            exercise_name=f"ejercicio {indice}",
+            asset=None,
+            source="sin imagen",
+        )
+        for indice in range(12)
+    ]
+    msg = make_fake_message()
+    context = make_fake_context()
+    context.user_data["entreno_sesiones"] = {
+        1: {
+            "workout": None,
+            "assignments": assignments,
+            "opciones": [],
+            "objetivo": None,
+            "envio_fallido": False,
+            "pagina_ejercicios": 0,
+        }
+    }
+
+    query = make_fake_query("ent::corregir", msg)
+    update = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query)
+    assert await pedir_corregir(update, context) == ELEGIR_EJERCICIO
+
+    datos = [b.callback_data for fila in msg.reply_markup.inline_keyboard for b in fila]
+    assert "ent::ej::0" in datos
+    assert "ent::ej::7" in datos
+    assert "ent::ej::8" not in datos
+    assert "ent::pag::1" in datos
+
+    query_pagina = make_fake_query("ent::pag::1", msg)
+    update_pagina = make_fake_update(
+        msg=msg, user=make_fake_user(), callback_query=query_pagina
+    )
+    assert await cambiar_pagina_ejercicios(update_pagina, context) == ELEGIR_EJERCICIO
+
+    assert context.user_data["entreno_sesiones"][1]["pagina_ejercicios"] == 1
+    datos = [b.callback_data for fila in msg.reply_markup.inline_keyboard for b in fila]
+    assert "ent::ej::8" in datos
+    assert "ent::ej::11" in datos
+    assert "ent::ej::7" not in datos
+    assert "ent::pag::0" in datos
+
+
+@pytest.mark.asyncio
 async def test_reentrada_reemplaza_la_sesion_anterior(tmp_path, monkeypatch):
     from src import config
     from src.handlers.entreno import cmd_entreno
