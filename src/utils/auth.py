@@ -1,6 +1,7 @@
 import logging
 
 from telegram import Update
+from telegram.constants import ChatType
 
 from src import config
 from src.utils.telegram import api_call_with_retry
@@ -8,7 +9,14 @@ from src.utils.telegram import api_call_with_retry
 logger = logging.getLogger(__name__)
 
 
+def chat_privado(update: Update) -> bool:
+    chat = update.effective_chat
+    return chat is not None and chat.type == ChatType.PRIVATE
+
+
 def usuario_autorizado(update: Update) -> bool:
+    if not chat_privado(update):
+        return False
     user = update.effective_user
     if user is None:
         return False
@@ -16,6 +24,8 @@ def usuario_autorizado(update: Update) -> bool:
 
 
 def usuario_admin(update: Update) -> bool:
+    if not chat_privado(update):
+        return False
     user = update.effective_user
     if user is None:
         return False

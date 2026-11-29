@@ -33,6 +33,7 @@ for valor in raw_admins.split(","):
 
 RUTA_DATA = os.path.join(BASE_DIR, "data")
 RUTA_PERSISTENCIA = os.path.join(RUTA_DATA, "bot_data.pickle")
+RUTA_LATIDO = os.path.join(RUTA_DATA, "heartbeat")
 LOG_DIR = os.path.join(BASE_DIR, "logs")
 
 # Generación de entrenamientos e imágenes de ejercicios.
@@ -64,10 +65,42 @@ RUTA_LOGO_CLUB = (
 _log_configured = False
 
 
+def validar_configuracion() -> None:
+    """Falla rápido ante una configuración que dejaría el bot inservible."""
+    errores: list[str] = []
+
+    if not USUARIOS_AUTORIZADOS and not USUARIOS_ADMIN:
+        errores.append("USUARIOS_AUTORIZADOS y USUARIOS_ADMIN están vacíos")
+    if IMAGE_PROVIDER_MODE not in {"mock", "cache_only", "ai"}:
+        errores.append(f"IMAGE_PROVIDER_MODE desconocido: {IMAGE_PROVIDER_MODE!r}")
+    if not 0 <= IMAGE_FUZZY_MIN_SCORE <= 100:
+        errores.append(
+            f"IMAGE_FUZZY_MIN_SCORE debe estar entre 0 y 100: {IMAGE_FUZZY_MIN_SCORE}"
+        )
+
+    from src.club_palette import PALETTES
+
+    if CLUB_PALETTE not in PALETTES:
+        errores.append(f"CLUB_PALETTE desconocida: {CLUB_PALETTE!r}")
+
+    if errores:
+        raise RuntimeError("Configuración inválida: " + "; ".join(errores))
+    if IMAGE_PROVIDER_MODE == "ai":
+        logging.getLogger(__name__).warning(
+            "IMAGE_PROVIDER_MODE=ai está configurado, pero el proveedor IA no está implementado."
+        )
+
+
 def configurar_logging() -> None:
     global _log_configured
     if _log_configured:
         return
+    try:
+        os.makedirs(LOG_DIR, exist_ok=True)
+    except OSError:
+        logging.getLogger(__name__).warning(
+            "No se pudo crear el directorio de logs %s", LOG_DIR, exc_info=True
+        )
     if os.path.isdir(LOG_DIR):
         logging.basicConfig(
             format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",

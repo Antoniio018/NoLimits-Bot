@@ -1,6 +1,7 @@
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from telegram.constants import ChatType
 
 
 def make_fake_user(user_id: int = 123456789) -> MagicMock:
@@ -28,6 +29,7 @@ def make_fake_update(msg: MagicMock = None, user: MagicMock = None, callback_que
     update = MagicMock()
     chat = MagicMock()
     chat.id = 1
+    chat.type = ChatType.PRIVATE
     update.effective_chat = chat
     update.effective_message = msg
     update.message = msg
