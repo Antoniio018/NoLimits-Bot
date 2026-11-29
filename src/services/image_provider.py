@@ -105,8 +105,15 @@ def _lock_for(asset_path: str) -> FileLock:
 def _atomic_save(image: Image.Image, path: str) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp_path = f"{path}.{os.getpid()}.tmp"
-    image.save(tmp_path, format="PNG")
-    os.replace(tmp_path, path)
+    try:
+        image.save(tmp_path, format="PNG")
+        os.replace(tmp_path, path)
+    finally:
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                logger.debug("No se pudo borrar el temporal %s", tmp_path, exc_info=True)
 
 
 def _parse_stem(stem: str) -> tuple[str, str, str]:
@@ -129,10 +136,14 @@ def listar_imagenes(grupo: str | None = None) -> list[ImageAsset]:
 
     with os.scandir(root) as entradas:
         for entrada in entradas:
+            try:
+                es_archivo = entrada.is_file()
+            except OSError:
+                continue
             if (
                 entrada.name.startswith(".")
                 or entrada.name == _ARCHIVO_WEBP
-                or not entrada.is_file()
+                or not es_archivo
             ):
                 continue
             stem, extension = os.path.splitext(entrada.name)
@@ -350,15 +361,18 @@ def regenerar_imagen(exercise_name: str) -> ImageResult:
         destino = _ruta_para_nuevo_asset(exercise_name)
 
     with _lock_for(destino):
+        _atomic_save(generate_mock_exercise_image(exercise_name), destino)
         if (
             imagen is not None
             and os.path.abspath(imagen.path) != os.path.abspath(destino)
             and os.path.exists(imagen.path)
         ):
-            os.remove(imagen.path)
-        if os.path.exists(destino):
-            os.remove(destino)
-        _atomic_save(generate_mock_exercise_image(exercise_name), destino)
+            try:
+                os.remove(imagen.path)
+            except OSError:
+                logger.warning(
+                    "No se pudo borrar la imagen anterior %s", imagen.path, exc_info=True
+                )
     return ImageResult(path=destino, source="mock", exercise_name=exercise_name)
 
 

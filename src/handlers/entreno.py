@@ -44,6 +44,7 @@ BUSCAR_ALTERNATIVAS = 3
 
 _SESIONES = "entreno_sesiones"
 TAMANO_PAGINA_EJERCICIOS = 8
+LIMITE_ETIQUETA_BOTON = 60
 
 
 def _chat_id(update: Update) -> int:
@@ -76,6 +77,13 @@ def _indice_de(data: str, prefijo: str) -> int | None:
         return int(data[len(prefijo):])
     except ValueError:
         return None
+
+
+def _etiqueta_boton(texto: str) -> str:
+    texto = " ".join((texto or "").split())
+    if len(texto) <= LIMITE_ETIQUETA_BOTON:
+        return texto
+    return texto[: LIMITE_ETIQUETA_BOTON - 1] + "…"
 
 
 async def _rechazar_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> bool:
@@ -144,7 +152,7 @@ def _teclado_ejercicios(
     botones = [
         [
             InlineKeyboardButton(
-                f"{indice}. {assignments[indice].exercise_name}",
+                _etiqueta_boton(f"{indice}. {assignments[indice].exercise_name}"),
                 callback_data=f"ent::ej::{indice}",
             )
         ]
@@ -167,7 +175,12 @@ def _teclado_ejercicios(
 
 def _teclado_opciones(opciones) -> InlineKeyboardMarkup:
     botones = [
-        [InlineKeyboardButton(f"{indice}. {op.relative}", callback_data=f"ent::alt::{indice}")]
+        [
+            InlineKeyboardButton(
+                _etiqueta_boton(f"{indice}. {op.relative}"),
+                callback_data=f"ent::alt::{indice}",
+            )
+        ]
         for indice, op in enumerate(opciones)
     ]
     botones.append([InlineKeyboardButton("Buscar otra", callback_data="ent::buscar")])

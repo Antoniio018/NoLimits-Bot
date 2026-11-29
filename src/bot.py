@@ -36,22 +36,34 @@ def registrar_handlers(app: Application) -> None:
     )
 
 
-def verificar_escritura_datos() -> None:
+def _verificar_directorio_escribible(ruta: str, nombre: str) -> None:
     try:
-        probe = os.path.join(config.RUTA_DATA, ".write_test")
+        probe = os.path.join(ruta, ".write_test")
         with open(probe, "w", encoding="utf-8") as f:
             f.write("ok")
         os.remove(probe)
     except OSError as exc:
         logger.error(
-            "La carpeta de datos (%s) no es escribible. En el host ejecuta: "
-            "mkdir -p data && chown -R 1000:1000 data. (%s)",
-            config.RUTA_DATA,
+            "La carpeta de %s (%s) no es escribible. En el host ejecuta: "
+            "mkdir -p '%s' && chown -R 1000:1000 '%s'. (%s)",
+            nombre,
+            ruta,
+            ruta,
+            ruta,
             exc,
         )
         raise RuntimeError(
-            f"La carpeta de datos {config.RUTA_DATA} no es escribible."
+            f"La carpeta de {nombre} {ruta} no es escribible."
         ) from exc
+
+
+def verificar_escritura_datos() -> None:
+    _verificar_directorio_escribible(config.RUTA_DATA, "datos")
+
+
+def verificar_escritura_assets() -> None:
+    if config.IMAGE_PROVIDER_MODE == "mock":
+        _verificar_directorio_escribible(config.RUTA_EJERCICIOS_ASSETS, "imágenes")
 
 
 def escribir_latido() -> None:
@@ -60,6 +72,15 @@ def escribir_latido() -> None:
             archivo.write(str(time.time()))
     except OSError:
         logger.warning("No se pudo actualizar el heartbeat", exc_info=True)
+
+
+def eliminar_latido() -> None:
+    try:
+        os.remove(config.RUTA_LATIDO)
+    except FileNotFoundError:
+        pass
+    except OSError:
+        logger.debug("No se pudo eliminar el heartbeat", exc_info=True)
 
 
 async def actualizar_latido(context) -> None:
@@ -108,6 +129,7 @@ async def arrancar_app() -> None:
     os.makedirs(config.RUTA_DATA, exist_ok=True)
     os.makedirs(config.RUTA_EJERCICIOS_ASSETS, exist_ok=True)
     verificar_escritura_datos()
+    verificar_escritura_assets()
 
     persistence = PicklePersistence(
         filepath=config.RUTA_PERSISTENCIA,
@@ -136,49 +158,60 @@ async def arrancar_app() -> None:
     registrar_handlers(app)
     app.add_error_handler(manejar_error)
 
-    await app.initialize()
-    await configurar_menu_comandos(app)
-
     try:
-        await app.bot.delete_webhook(drop_pending_updates=True)
-    except Exception:
-        logger.debug("No se pudo limpiar el webhook previo", exc_info=True)
+        await app.initialize()
+        await configurar_menu_comandos(app)
 
-    escribir_latido()
-    logger.info("Bot arrancado. Escuchando actualizaciones...")
-    await app.start()
-    app.job_queue.run_repeating(
-        actualizar_latido, interval=60, first=0, name="heartbeat"
-    )
-    await app.updater.start_polling(drop_pending_updates=True)
-
-    stop_event = asyncio.Event()
-    loop = asyncio.get_running_loop()
-    for sig in (signal.SIGINT, signal.SIGTERM):
         try:
-            loop.add_signal_handler(sig, stop_event.set)
-        except (NotImplementedError, RuntimeError):
-            logger.debug("No se pudo registrar el manejador de señal %s", sig)
+            await app.bot.delete_webhook(drop_pending_updates=True)
+        except Exception:
+            logger.debug("No se pudo limpiar el webhook previo", exc_info=True)
 
-    try:
+        escribir_latido()
+        logger.info("Bot arrancado. Escuchando actualizaciones...")
+        await app.start()
+        app.job_queue.run_repeating(
+            actualizar_latido, interval=60, first=0, name="heartbeat"
+        )
+        await app.updater.start_polling(drop_pending_updates=True)
+
+        stop_event = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            try:
+                loop.add_signal_handler(sig, stop_event.set)
+            except (NotImplementedError, RuntimeError):
+                logger.debug("No se pudo registrar el manejador de señal %s", sig)
+
         await stop_event.wait()
     finally:
         try:
             await app.updater.stop()
         except Exception:
             logger.debug("No se pudo detener el updater limpiamente", exc_info=True)
-        await app.stop()
-        await app.shutdown()
+        try:
+            await app.stop()
+        except Exception:
+            logger.debug("No se pudo detener la aplicación limpiamente", exc_info=True)
+        try:
+            await app.shutdown()
+        except Exception:
+            logger.debug("No se pudo cerrar la aplicación limpiamente", exc_info=True)
+        finally:
+            eliminar_latido()
 
 
-def main() -> None:
+def main() -> int:
     try:
         asyncio.run(arrancar_app())
     except KeyboardInterrupt:
         logger.info("Bot detenido por el usuario.")
+        return 0
     except Exception:
         logger.exception("Error inesperado al arrancar el bot.")
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

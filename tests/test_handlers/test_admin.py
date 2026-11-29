@@ -244,3 +244,41 @@ async def test_admin_regenera_imagen_plana():
     assert os.path.exists(original)
     with open(original, "rb") as f:
         assert f.read() != b"png"
+
+
+@pytest.mark.asyncio
+async def test_admin_listar_recorta_nombres_largos():
+    nombre = "ejercicio_" + ("a" * 120) + ".png"
+    ruta = os.path.join(config.RUTA_EJERCICIOS_ASSETS, nombre)
+    os.makedirs(config.RUTA_EJERCICIOS_ASSETS, exist_ok=True)
+    with open(ruta, "wb") as f:
+        f.write(b"png")
+
+    msg = make_fake_message()
+    query = make_fake_query("admin::listar", msg)
+    update = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query)
+
+    await admin_module.admin_listar(update, make_fake_context())
+
+    texto = msg.texts[-1]
+    assert nombre not in texto
+    assert "…" in texto
+    assert all(len(linea) <= 100 for linea in texto.splitlines())
+
+
+@pytest.mark.asyncio
+async def test_admin_rechaza_nombre_de_ejercicio_demasiado_largo():
+    msg = make_fake_message()
+    query = make_fake_query("admin::regenerar", msg)
+    update = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query)
+    context = make_fake_context()
+
+    assert await admin_module.pedir_regenerar(update, context) == admin_module.ESPERANDO_EJERCICIO
+
+    msg.text = "x" * (admin_module.LIMITE_NOMBRE_EJERCICIO + 1)
+    estado = await admin_module.recibir_ejercicio(
+        make_fake_update(msg=msg, user=make_fake_user()), context
+    )
+
+    assert estado == admin_module.ESPERANDO_EJERCICIO
+    assert "demasiado largo" in msg.texts[-1]

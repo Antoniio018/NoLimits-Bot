@@ -156,6 +156,18 @@ async def test_safe_edit_cae_a_mensaje_nuevo_si_no_puede_editar():
 
 
 @pytest.mark.asyncio
+async def test_safe_edit_no_envia_mensaje_si_no_hay_cambios():
+    query = MagicMock()
+    query.edit_message_text = AsyncMock(side_effect=BadRequest("Message is not modified"))
+    query.message = MagicMock()
+    query.message.reply_text = AsyncMock()
+
+    await safe_edit(query, "texto")
+
+    query.message.reply_text.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_menu_global_y_admin_solo_con_generacion_y_admin():
     import src.config as config_module
 

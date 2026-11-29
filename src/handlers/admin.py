@@ -33,6 +33,8 @@ logger = logging.getLogger(__name__)
 MENU_ADMIN = 1
 ESPERANDO_EJERCICIO = 2
 TAMANO_PAGINA = 30
+LIMITE_NOMBRE_LISTA = 80
+LIMITE_NOMBRE_EJERCICIO = 120
 
 
 def _teclado_admin() -> InlineKeyboardMarkup:
@@ -46,6 +48,12 @@ def _teclado_admin() -> InlineKeyboardMarkup:
 
 def _ruta_relativa(path: str) -> str:
     return os.path.relpath(path, config.RUTA_EJERCICIOS_ASSETS).replace(os.sep, "/")
+
+
+def _nombre_para_lista(relative: str) -> str:
+    if len(relative) <= LIMITE_NOMBRE_LISTA:
+        return relative
+    return relative[: LIMITE_NOMBRE_LISTA - 1] + "…"
 
 
 def _pagina_de(data: str, prefijo: str) -> int | None:
@@ -138,7 +146,7 @@ async def admin_listar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
         texto = (
             f"Imágenes en caché (página {page + 1}/{total_paginas}, "
             f"{len(imagenes)} en total):\n"
-            + "\n".join(f"- {imagen.relative}" for imagen in visibles)
+            + "\n".join(f"- {_nombre_para_lista(imagen.relative)}" for imagen in visibles)
         )
         reply_markup = _teclado_lista(page, total_paginas)
     await safe_edit(query, texto, reply_markup)
@@ -184,6 +192,12 @@ async def recibir_ejercicio(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     nombre = (update.message.text or "").strip()
     if not nombre:
         await responder_con_teclado(update, "No recibí un nombre de ejercicio. Inténtalo de nuevo.")
+        return ESPERANDO_EJERCICIO
+    if len(nombre) > LIMITE_NOMBRE_EJERCICIO:
+        await responder_con_teclado(
+            update,
+            f"El nombre es demasiado largo (máximo {LIMITE_NOMBRE_EJERCICIO} caracteres).",
+        )
         return ESPERANDO_EJERCICIO
 
     try:

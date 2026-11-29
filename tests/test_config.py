@@ -48,3 +48,14 @@ def test_configuracion_con_paleta_desconocida_falla(monkeypatch):
 
     with pytest.raises(RuntimeError, match="CLUB_PALETTE"):
         config.validar_configuracion()
+
+
+def test_configurar_logging_tolera_directorio_de_logs_invalido(tmp_path, monkeypatch):
+    ruta = tmp_path / "logs"
+    ruta.write_text("no es una carpeta", encoding="utf-8")
+    monkeypatch.setattr(config, "_log_configured", False)
+    monkeypatch.setattr(config, "LOG_DIR", str(ruta))
+
+    config.configurar_logging()
+
+    assert config._log_configured is True

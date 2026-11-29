@@ -209,3 +209,60 @@ def test_regenerar_imagen_mantiene_nombre_plano(tmp_path, monkeypatch):
     assert original.exists()
     assert original.read_bytes() != b"viejo"
     assert not list(assets.glob("*.webp"))
+
+
+def test_regenerar_imagen_fallida_conserva_la_original(tmp_path, monkeypatch):
+    assets = tmp_path / "assets"
+    assets.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(assets))
+
+    original = assets / "pecho__press_banca.png"
+    original.write_bytes(b"viejo")
+
+    def fallar(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(image_provider, "generate_mock_exercise_image", fallar)
+
+    with pytest.raises(RuntimeError, match="boom"):
+        regenerar_imagen("Pecho Press Banca")
+
+    assert original.read_bytes() == b"viejo"
+
+
+def test_atomic_save_limpia_temporal_si_falla(tmp_path):
+    destino = tmp_path / "destino.png"
+
+    class ImagenQueFalla:
+        def save(self, ruta, format=None):
+            with open(ruta, "wb") as archivo:
+                archivo.write(b"parcial")
+            raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError, match="boom"):
+        image_provider._atomic_save(ImagenQueFalla(), str(destino))
+
+    assert not destino.exists()
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_listar_imagenes_ignora_entradas_inaccesibles(tmp_path, monkeypatch):
+    from contextlib import nullcontext
+
+    assets = tmp_path / "assets"
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(assets))
+
+    class EntradaInaccesible:
+        name = "roto.png"
+        path = str(assets / "roto.png")
+
+        def is_file(self):
+            raise OSError("boom")
+
+    monkeypatch.setattr(
+        image_provider.os,
+        "scandir",
+        lambda root: nullcontext([EntradaInaccesible()]),
+    )
+
+    assert listar_imagenes() == []

@@ -31,3 +31,13 @@ def test_main_usa_ruta_configurada(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "RUTA_LATIDO", str(ruta))
 
     assert main() == 0
+
+
+def test_main_devuelve_error_si_latido_es_antiguo(tmp_path, monkeypatch):
+    ruta = tmp_path / "heartbeat"
+    ruta.write_text(str(time.time()), encoding="utf-8")
+    antiguo = time.time() - 300
+    os.utime(ruta, (antiguo, antiguo))
+    monkeypatch.setattr(config, "RUTA_LATIDO", str(ruta))
+
+    assert main() == 1

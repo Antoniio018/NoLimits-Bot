@@ -327,3 +327,23 @@ async def test_reentrada_reemplaza_la_sesion_anterior(tmp_path, monkeypatch):
     sesiones = context.user_data["entreno_sesiones"]
     assert list(sesiones) == [1]
     assert [a.key for a in sesiones[1]["assignments"]] == ["0:0", "0:1"]
+
+
+def test_teclado_ejercicios_recorta_etiquetas_largas():
+    from src.handlers.entreno import LIMITE_ETIQUETA_BOTON, _teclado_ejercicios
+    from src.services.workout_images import ExerciseImageAssignment
+
+    assignments = [
+        ExerciseImageAssignment(
+            key="0:0",
+            exercise_name="x" * 200,
+            asset=None,
+            source="sin imagen",
+        )
+    ]
+
+    boton = _teclado_ejercicios(assignments).inline_keyboard[0][0]
+
+    assert len(boton.text) <= LIMITE_ETIQUETA_BOTON
+    assert boton.text.endswith("…")
+    assert boton.callback_data == "ent::ej::0"

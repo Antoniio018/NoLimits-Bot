@@ -108,7 +108,7 @@ CLUB_PALETTE=yellow_accent      # yellow_accent | black_dominant | yellow_black_
 CLUB_LOGO_PATH=assets/branding/icono.png
 ```
 
-`USUARIOS_ADMIN` controla quién puede usar `/admin`; esos IDs también están autorizados para `/entreno`. El bot valida la configuración al arrancar (listas no vacías, modo de imágenes, umbral y paleta) y aborta con un error legible si es inválida.
+`USUARIOS_ADMIN` controla quién puede usar `/admin`; esos IDs también están autorizados para `/entreno`. El bot valida la configuración al arrancar (listas no vacías, modo de imágenes, umbral y paleta), comprueba que `data/` sea escribible y que la carpeta de imágenes también lo sea cuando se usa `mock`; aborta con un error legible si algo falla.
 
 Los timeouts de las conversaciones requieren `python-telegram-bot[job-queue]`; la dependencia ya está fijada en `requirements.txt` y `pyproject.toml`.
 

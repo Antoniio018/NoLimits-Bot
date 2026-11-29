@@ -101,18 +101,20 @@ def configurar_logging() -> None:
         logging.getLogger(__name__).warning(
             "No se pudo crear el directorio de logs %s", LOG_DIR, exc_info=True
         )
+    handlers: list[logging.Handler] = [logging.StreamHandler()]
     if os.path.isdir(LOG_DIR):
-        logging.basicConfig(
-            format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-            level=logging.INFO,
-            handlers=[
+        try:
+            handlers.insert(
+                0,
                 logging.FileHandler(os.path.join(LOG_DIR, "bot.log"), encoding="utf-8"),
-                logging.StreamHandler(),
-            ],
-        )
-    else:
-        logging.basicConfig(
-            format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-            level=logging.INFO,
-        )
+            )
+        except OSError:
+            logging.getLogger(__name__).warning(
+                "No se pudo abrir el archivo de log en %s", LOG_DIR, exc_info=True
+            )
+    logging.basicConfig(
+        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+        level=logging.INFO,
+        handlers=handlers,
+    )
     _log_configured = True

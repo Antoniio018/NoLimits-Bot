@@ -101,6 +101,8 @@ async def safe_edit(query, texto: str, reply_markup=None) -> None:
         )
         return
     except BadRequest as exc:
+        if "not modified" in str(exc).lower():
+            return
         logger.debug("No se pudo editar el mensaje del callback: %s", exc)
     except Exception:
         logger.warning("Error inesperado editando el mensaje del callback", exc_info=True)

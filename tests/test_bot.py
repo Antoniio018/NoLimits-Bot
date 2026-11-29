@@ -1,11 +1,15 @@
 import pytest
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ConversationHandler, MessageHandler
 
+from src import bot as bot_module
 from src import config
 from src.bot import (
+    eliminar_latido,
     escribir_latido,
+    main,
     manejar_error,
     registrar_handlers,
+    verificar_escritura_assets,
     verificar_escritura_datos,
 )
 from tests.conftest import make_fake_context, make_fake_message, make_fake_query, make_fake_update, make_fake_user
@@ -42,6 +46,25 @@ def test_verificar_escritura_datos_falla_si_no_es_escribible(tmp_path, monkeypat
         verificar_escritura_datos()
 
 
+def test_verificar_escritura_assets_falla_si_no_es_escribible(tmp_path, monkeypatch):
+    archivo = tmp_path / "archivo"
+    archivo.write_text("x", encoding="utf-8")
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(archivo))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+
+    with pytest.raises(RuntimeError, match="imágenes"):
+        verificar_escritura_assets()
+
+
+def test_verificar_escritura_assets_se_omite_si_no_hay_generacion(tmp_path, monkeypatch):
+    archivo = tmp_path / "archivo"
+    archivo.write_text("x", encoding="utf-8")
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(archivo))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "cache_only")
+
+    verificar_escritura_assets()
+
+
 def test_escribir_latido_crea_archivo(tmp_path, monkeypatch):
     ruta = tmp_path / "heartbeat"
     monkeypatch.setattr(config, "RUTA_LATIDO", str(ruta))
@@ -76,3 +99,47 @@ async def test_manejar_error_responde_al_callback():
     await manejar_error(update, context)
 
     assert query.answered
+
+
+def test_eliminar_latido_borra_archivo(tmp_path, monkeypatch):
+    ruta = tmp_path / "heartbeat"
+    ruta.write_text("123", encoding="utf-8")
+    monkeypatch.setattr(config, "RUTA_LATIDO", str(ruta))
+
+    eliminar_latido()
+
+    assert not ruta.exists()
+
+
+def test_eliminar_latido_ignora_archivo_ausente(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "RUTA_LATIDO", str(tmp_path / "no-existe"))
+
+    eliminar_latido()
+
+
+def test_main_devuelve_cero_si_arranca_correctamente(monkeypatch):
+    def fake_run(coro):
+        coro.close()
+        return None
+
+    monkeypatch.setattr(bot_module.asyncio, "run", fake_run)
+
+    assert main() == 0
+
+
+def test_main_devuelve_uno_si_falla_el_arranque(monkeypatch):
+    async def fallar():
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(bot_module, "arrancar_app", fallar)
+
+    assert main() == 1
+
+
+def test_main_devuelve_cero_si_interrumpen(monkeypatch):
+    async def interrumpir():
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(bot_module, "arrancar_app", interrumpir)
+
+    assert main() == 0
