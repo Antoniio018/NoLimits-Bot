@@ -1,6 +1,10 @@
+import os
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+
+os.environ.setdefault("PTB_TIMEDELTA", "true")
+
 from telegram.constants import ChatType
 
 

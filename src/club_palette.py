@@ -2,12 +2,11 @@
 
 El logo del club es amarillo con detalles negros y letras blancas. Los colores
 base y variantes usan amarillo/negro/blanco para mantener identidad de marca.
-Ajusta ACTIVE_PALETTE_NAME o CLUB_PALETTE en .env para probar variantes.
+Ajusta CLUB_PALETTE en .env para probar variantes.
 """
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 from typing import Dict, Tuple
 
@@ -147,7 +146,9 @@ PALETTES: Dict[str, ClubPalette] = {
 
 
 def get_palette(name: str | None = None) -> ClubPalette:
-    selected = (name or os.getenv("CLUB_PALETTE", "yellow_accent")).strip().lower()
+    from src import config
+
+    selected = (name or getattr(config, "CLUB_PALETTE", "yellow_accent")).strip().lower()
     return PALETTES.get(selected, PALETTES["yellow_accent"])
 
 

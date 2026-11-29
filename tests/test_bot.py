@@ -37,6 +37,14 @@ def test_bot_registra_solo_comandos_de_generacion_y_admin():
     assert sum(isinstance(handler, MessageHandler) for handler in handlers) == 1
 
 
+def test_conversaciones_declaran_per_message_false():
+    from src.handlers.admin import construir_conversacion_admin
+    from src.handlers.entreno import construir_conversacion_entreno
+
+    assert construir_conversacion_admin().per_message is False
+    assert construir_conversacion_entreno().per_message is False
+
+
 def test_verificar_escritura_datos_falla_si_no_es_escribible(tmp_path, monkeypatch):
     archivo = tmp_path / "archivo"
     archivo.write_text("x", encoding="utf-8")

@@ -42,3 +42,9 @@ async def cmd_text_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await cmd_entreno(update, context)
     elif texto == "❓ Ayuda":
         await cmd_help(update, context)
+    else:
+        await responder_con_teclado(
+            update,
+            "No reconocí ese texto. Usa /help para ver las acciones disponibles "
+            "o /entreno <descripción> para generar un entrenamiento.",
+        )

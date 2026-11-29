@@ -256,9 +256,11 @@ async def test_timeout_entreno_sin_callback_avisa(tmp_path, monkeypatch):
 async def test_paginacion_de_ejercicios_en_correccion():
     from src.handlers.entreno import (
         ELEGIR_EJERCICIO,
+        VERSION_SESION,
         cambiar_pagina_ejercicios,
         pedir_corregir,
     )
+    from src.models.workout import Workout
     from src.services.workout_images import ExerciseImageAssignment
 
     assignments = [
@@ -274,7 +276,8 @@ async def test_paginacion_de_ejercicios_en_correccion():
     context = make_fake_context()
     context.user_data["entreno_sesiones"] = {
         1: {
-            "workout": None,
+            "_version": VERSION_SESION,
+            "workout": Workout(title="Prueba", source_prompt="prueba"),
             "assignments": assignments,
             "opciones": [],
             "objetivo": None,
@@ -347,3 +350,119 @@ def test_teclado_ejercicios_recorta_etiquetas_largas():
     assert len(boton.text) <= LIMITE_ETIQUETA_BOTON
     assert boton.text.endswith("…")
     assert boton.callback_data == "ent::ej::0"
+
+
+@pytest.mark.asyncio
+async def test_cmd_entreno_rechaza_prompt_demasiado_largo():
+    from src.handlers.entreno import LIMITE_PROMPT, cmd_entreno
+
+    msg = make_fake_message()
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    context = make_fake_context()
+    context.args = ["x" * (LIMITE_PROMPT + 1)]
+
+    estado = await cmd_entreno(update, context)
+
+    assert estado == ConversationHandler.END
+    assert any(str(LIMITE_PROMPT) in texto for texto in msg.texts)
+    assert "entreno_sesiones" not in context.user_data
+
+
+@pytest.mark.asyncio
+async def test_cmd_entreno_rechaza_demasiados_bloques(monkeypatch):
+    from src.handlers import entreno as modulo
+    from src.models.workout import Workout, WorkoutBlock
+
+    def parse(_prompt):
+        return Workout(
+            title="Prueba",
+            source_prompt="muchos bloques",
+            blocks=[
+                WorkoutBlock(name=f"Bloque {i}")
+                for i in range(modulo.LIMITE_BLOQUES + 1)
+            ],
+        )
+
+    def no_resolver(_workout):
+        raise AssertionError("No debió resolver imágenes")
+
+    monkeypatch.setattr(modulo, "parse_workout_prompt", parse)
+    monkeypatch.setattr(modulo, "resolve_workout_images", no_resolver)
+
+    msg = make_fake_message()
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    context = make_fake_context()
+    context.args = ["Principal: 4x8 sentadilla"]
+
+    estado = await modulo.cmd_entreno(update, context)
+
+    assert estado == ConversationHandler.END
+    assert any("demasiados bloques" in texto for texto in msg.texts)
+
+
+@pytest.mark.asyncio
+async def test_cmd_entreno_rechaza_demasiados_ejercicios(monkeypatch):
+    from src.handlers import entreno as modulo
+    from src.models.workout import Exercise, Workout, WorkoutBlock
+
+    def parse(_prompt):
+        exercises = [
+            Exercise(name=f"ejercicio {i}")
+            for i in range(modulo.LIMITE_EJERCICIOS + 1)
+        ]
+        return Workout(
+            title="Prueba",
+            source_prompt="muchos ejercicios",
+            blocks=[WorkoutBlock(name="Principal", exercises=exercises)],
+        )
+
+    def no_resolver(_workout):
+        raise AssertionError("No debió resolver imágenes")
+
+    monkeypatch.setattr(modulo, "parse_workout_prompt", parse)
+    monkeypatch.setattr(modulo, "resolve_workout_images", no_resolver)
+
+    msg = make_fake_message()
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    context = make_fake_context()
+    context.args = ["Principal: 4x8 sentadilla"]
+
+    estado = await modulo.cmd_entreno(update, context)
+
+    assert estado == ConversationHandler.END
+    assert any("demasiados bloques" in texto for texto in msg.texts)
+
+
+@pytest.mark.asyncio
+async def test_recibir_busqueda_rechaza_texto_demasiado_largo():
+    from src.handlers.entreno import (
+        BUSCAR_ALTERNATIVAS,
+        LIMITE_BUSQUEDA,
+        VERSION_SESION,
+        recibir_busqueda,
+    )
+    from src.models.workout import Workout
+    from src.services.workout_images import ExerciseImageAssignment
+
+    msg = make_fake_message()
+    msg.text = "x" * (LIMITE_BUSQUEDA + 1)
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    context = make_fake_context()
+    context.user_data["entreno_sesiones"] = {
+        1: {
+            "_version": VERSION_SESION,
+            "workout": Workout(title="Prueba", source_prompt="prueba"),
+            "assignments": [
+                ExerciseImageAssignment("0:0", "sentadilla", None, "sin imagen")
+            ],
+            "opciones": [],
+            "objetivo": "0:0",
+            "envio_fallido": False,
+            "pagina_ejercicios": 0,
+        }
+    }
+
+    estado = await recibir_busqueda(update, context)
+
+    assert estado == BUSCAR_ALTERNATIVAS
+    assert any(str(LIMITE_BUSQUEDA) in texto for texto in msg.texts)

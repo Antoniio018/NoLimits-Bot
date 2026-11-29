@@ -471,8 +471,9 @@ class ConfiguredAIImageProvider:
     """Punto de extensión para una API de IA generativa real.
 
     No se integra con ningún proveedor de pago por defecto. Para activarlo en el
-    futuro, implementar la llamada HTTP usando IMAGE_API_URL/KEY/MODEL y guardar
-    el PNG resultante con ``_ruta_para_nuevo_asset``.
+    futuro, implementar la llamada HTTP usando IMAGE_API_URL/IMAGE_API_KEY/
+    IMAGE_MODEL (o IMAGE_API_MODEL como alias) y guardar el PNG resultante con
+    ``_ruta_para_nuevo_asset``.
     """
 
     mode = "ai"
@@ -482,15 +483,9 @@ class ConfiguredAIImageProvider:
         if imagen is not None:
             return ImageResult(path=imagen.path, source="cache", exercise_name=exercise_name)
 
-        if not config.IMAGE_API_URL:
-            raise ImageProviderError(
-                "IMAGE_PROVIDER_MODE=ai pero IMAGE_API_URL no está configurado. "
-                "Añade la integración del proveedor o usa IMAGE_PROVIDER_MODE=mock/cache_only."
-            )
-
         raise ImageProviderError(
-            "Proveedor IA no implementado. Configura la integración en "
-            "src/services/image_provider.py o usa IMAGE_PROVIDER_MODE=mock."
+            "IMAGE_PROVIDER_MODE=ai no tiene proveedor integrado; solo se sirven "
+            "imágenes en caché. Usa mock o cache_only, o implementa la integración."
         )
 
 

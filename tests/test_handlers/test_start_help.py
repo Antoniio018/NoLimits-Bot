@@ -49,3 +49,14 @@ async def test_boton_generar_entrenamiento_muestra_uso():
     await cmd_text_message(update, context)
 
     assert any("/entreno" in texto for texto in msg.texts)
+
+
+@pytest.mark.asyncio
+async def test_texto_no_reconocido_muestra_ayuda():
+    msg = make_fake_message()
+    msg.text = "texto cualquiera"
+    update = make_fake_update(msg=msg, user=make_fake_user())
+
+    await cmd_text_message(update, make_fake_context())
+
+    assert any("/help" in texto for texto in msg.texts)

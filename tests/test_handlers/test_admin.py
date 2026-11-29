@@ -59,6 +59,20 @@ async def test_admin_estado_muestra_modo_sin_secretos(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_admin_estado_marca_modo_ai_como_no_integrado(monkeypatch):
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "ai")
+    msg = make_fake_message()
+    query = make_fake_query("admin::estado", msg)
+    update = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query)
+
+    estado = await admin_module.admin_estado(update, make_fake_context())
+
+    texto = " ".join(msg.texts)
+    assert estado == admin_module.MENU_ADMIN
+    assert "ai (sin integrar; solo caché)" in texto
+
+
+@pytest.mark.asyncio
 async def test_admin_estado_rechaza_callback_no_admin(monkeypatch):
     monkeypatch.setattr(admin_module, "usuario_admin", lambda update: False)
     msg = make_fake_message()

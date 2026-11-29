@@ -43,8 +43,13 @@ ELEGIR_EJERCICIO = 2
 BUSCAR_ALTERNATIVAS = 3
 
 _SESIONES = "entreno_sesiones"
+VERSION_SESION = 1
 TAMANO_PAGINA_EJERCICIOS = 8
 LIMITE_ETIQUETA_BOTON = 60
+LIMITE_PROMPT = 1200
+LIMITE_BLOQUES = 6
+LIMITE_EJERCICIOS = 20
+LIMITE_BUSQUEDA = 120
 
 
 def _chat_id(update: Update) -> int:
@@ -53,12 +58,49 @@ def _chat_id(update: Update) -> int:
     return update.effective_user.id if update.effective_user else 0
 
 
+def _sesion_valida(sesion: Any) -> bool:
+    if not isinstance(sesion, dict) or sesion.get("_version") != VERSION_SESION:
+        return False
+    if not isinstance(sesion.get("workout"), Workout):
+        return False
+    assignments = sesion.get("assignments")
+    if not isinstance(assignments, list) or not all(
+        isinstance(item, ExerciseImageAssignment) for item in assignments
+    ):
+        return False
+    if not isinstance(sesion.get("opciones"), list):
+        return False
+    objetivo = sesion.get("objetivo")
+    if objetivo is not None and not isinstance(objetivo, str):
+        return False
+    if not isinstance(sesion.get("envio_fallido"), bool):
+        return False
+    pagina = sesion.get("pagina_ejercicios")
+    return isinstance(pagina, int) and pagina >= 0
+
+
 def _obtener_sesiones(context: ContextTypes.DEFAULT_TYPE) -> dict[int, dict[str, Any]]:
-    return context.user_data.setdefault(_SESIONES, {})
+    sesiones = context.user_data.get(_SESIONES)
+    if not isinstance(sesiones, dict):
+        if sesiones is not None:
+            logger.warning("Descartando entreno_sesiones con tipo inesperado")
+        sesiones = {}
+        context.user_data[_SESIONES] = sesiones
+    return sesiones
 
 
 def _obtener_sesion(update: Update, context: ContextTypes.DEFAULT_TYPE) -> dict[str, Any] | None:
-    return _obtener_sesiones(context).get(_chat_id(update))
+    chat_id = _chat_id(update)
+    sesion = _obtener_sesiones(context).get(chat_id)
+    if sesion is None:
+        return None
+    if not _sesion_valida(sesion):
+        logger.warning(
+            "Sesión de /entreno descartada por esquema incompatible (chat_id=%s)", chat_id
+        )
+        _limpiar_sesion(update, context)
+        return None
+    return sesion
 
 
 def _limpiar_sesion(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -270,11 +312,18 @@ async def cmd_entreno(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
         )
         return ConversationHandler.END
 
+    if len(prompt) > LIMITE_PROMPT:
+        await responder_con_teclado(
+            update,
+            f"El entrenamiento es demasiado largo (máximo {LIMITE_PROMPT} caracteres). "
+            "Resúmelo en menos bloques o divide la sesión en varias fichas.",
+        )
+        return ConversationHandler.END
+
     _limpiar_sesion(update, context)
     chat_id = _chat_id(update)
     try:
         workout = await asyncio.to_thread(parse_workout_prompt, prompt)
-        assignments = await asyncio.to_thread(resolve_workout_images, workout)
     except Exception:
         logger.exception("Error preparando el entrenamiento de /entreno")
         await responder_con_teclado(
@@ -284,7 +333,28 @@ async def cmd_entreno(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
         )
         return ConversationHandler.END
 
+    total_ejercicios = sum(len(bloque.exercises) for bloque in workout.blocks)
+    if len(workout.blocks) > LIMITE_BLOQUES or total_ejercicios > LIMITE_EJERCICIOS:
+        await responder_con_teclado(
+            update,
+            f"El entrenamiento tiene demasiados bloques o ejercicios "
+            f"(máximo {LIMITE_BLOQUES} bloques y {LIMITE_EJERCICIOS} ejercicios). "
+            "Agrupa los ejercicios o divide la sesión en varias fichas.",
+        )
+        return ConversationHandler.END
+
+    try:
+        assignments = await asyncio.to_thread(resolve_workout_images, workout)
+    except Exception:
+        logger.exception("Error resolviendo imágenes del entrenamiento de /entreno")
+        await responder_con_teclado(
+            update,
+            "No pude preparar las imágenes del entrenamiento. Inténtalo de nuevo.",
+        )
+        return ConversationHandler.END
+
     sesion: dict[str, Any] = {
+        "_version": VERSION_SESION,
         "workout": workout,
         "assignments": assignments,
         "opciones": [],
@@ -489,7 +559,10 @@ async def solicitar_busqueda(update: Update, context: ContextTypes.DEFAULT_TYPE)
             show_alert=True,
         )
         return ConversationHandler.END
-    await safe_answer(update.callback_query, "Escribe el texto a buscar en la caché.")
+    await safe_answer(
+        update.callback_query,
+        f"Escribe el texto a buscar en la caché (máximo {LIMITE_BUSQUEDA} caracteres).",
+    )
     return BUSCAR_ALTERNATIVAS
 
 
@@ -505,6 +578,13 @@ async def recibir_busqueda(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     texto = (update.message.text or "").strip()
     if not texto:
         await responder_con_teclado(update, "No recibí texto de búsqueda. Inténtalo de nuevo.")
+        return BUSCAR_ALTERNATIVAS
+    if len(texto) > LIMITE_BUSQUEDA:
+        await responder_con_teclado(
+            update,
+            f"La búsqueda es demasiado larga (máximo {LIMITE_BUSQUEDA} caracteres). "
+            "Escribe solo el nombre o el grupo del ejercicio.",
+        )
         return BUSCAR_ALTERNATIVAS
 
     asignacion = _asignacion_objetivo(sesion)
@@ -682,13 +762,17 @@ def construir_conversacion_entreno() -> ConversationHandler:
                 CallbackQueryHandler(solicitar_busqueda, pattern=r"^ent::buscar$"),
                 CallbackQueryHandler(volver, pattern=r"^ent::volver$"),
                 CallbackQueryHandler(cancelar_entreno, pattern=r"^ent::cancelar$"),
-                MessageHandler(filters.TEXT & ~filters.COMMAND, recibir_busqueda),
+                MessageHandler(
+                    filters.TEXT & ~filters.COMMAND & filters.ChatType.PRIVATE,
+                    recibir_busqueda,
+                ),
             ],
             ConversationHandler.TIMEOUT: [TypeHandler(Update, timeout_entreno)],
         },
         fallbacks=[CommandHandler("cancel", cancelar_entreno)],
         per_user=True,
         per_chat=True,
+        per_message=False,
         allow_reentry=True,
         name="entreno",
         conversation_timeout=300,

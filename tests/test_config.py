@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 
 from src import config
@@ -48,6 +50,30 @@ def test_configuracion_con_paleta_desconocida_falla(monkeypatch):
 
     with pytest.raises(RuntimeError, match="CLUB_PALETTE"):
         config.validar_configuracion()
+
+
+def test_configuracion_ai_avisa_de_solo_cache_sin_secretos(monkeypatch, caplog):
+    _config_valida(monkeypatch)
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "ai")
+    monkeypatch.setattr(config, "IMAGE_API_URL", "")
+    monkeypatch.setattr(config, "IMAGE_API_KEY", "clave-oculta")
+    monkeypatch.setattr(config, "IMAGE_MODEL", "")
+
+    with caplog.at_level(logging.WARNING):
+        config.validar_configuracion()
+
+    assert "solo imágenes en caché" in caplog.text
+    assert "IMAGE_API_URL" in caplog.text
+    assert "clave-oculta" not in caplog.text
+
+
+def test_palette_se_resuelve_desde_config_no_desde_entorno(monkeypatch):
+    from src import club_palette
+
+    monkeypatch.setattr(config, "CLUB_PALETTE", "black_dominant")
+    monkeypatch.setenv("CLUB_PALETTE", "yellow_accent")
+
+    assert club_palette.get_palette().name == "black_dominant"
 
 
 def test_configurar_logging_tolera_directorio_de_logs_invalido(tmp_path, monkeypatch):

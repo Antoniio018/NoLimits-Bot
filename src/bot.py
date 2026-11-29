@@ -9,10 +9,10 @@ from telegram.ext import (
     Application,
     CommandHandler,
     MessageHandler,
+    PersistenceInput,
     PicklePersistence,
     filters,
 )
-from telegram.ext._basepersistence import PersistenceInput
 
 from src import config
 from src.handlers.admin import construir_conversacion_admin
@@ -64,6 +64,47 @@ def verificar_escritura_datos() -> None:
 def verificar_escritura_assets() -> None:
     if config.IMAGE_PROVIDER_MODE == "mock":
         _verificar_directorio_escribible(config.RUTA_EJERCICIOS_ASSETS, "imágenes")
+
+
+def construir_app() -> Application:
+    persistence = PicklePersistence(
+        filepath=config.RUTA_PERSISTENCIA,
+        store_data=PersistenceInput(
+            bot_data=False,
+            chat_data=False,
+            user_data=True,
+            callback_data=False,
+        ),
+        on_flush=False,
+    )
+    app = (
+        Application.builder()
+        .token(config.TOKEN)
+        .concurrent_updates(1)
+        .persistence(persistence)
+        .build()
+    )
+    if app.job_queue is None:
+        raise RuntimeError(
+            "JobQueue no está disponible. Instala python-telegram-bot[job-queue] "
+            "para que los timeouts de las conversaciones funcionen."
+        )
+    registrar_handlers(app)
+    app.add_error_handler(manejar_error)
+    return app
+
+
+def _cuarentenar_persistencia_corrupt(exc: Exception) -> None:
+    ruta = config.RUTA_PERSISTENCIA
+    if not os.path.exists(ruta):
+        return
+    destino = f"{ruta}.corrupt-{int(time.time())}"
+    try:
+        os.replace(ruta, destino)
+    except OSError:
+        logger.exception("No se pudo mover la persistencia corrupta %s", ruta)
+        return
+    logger.error("Persistencia corrupta %s movida a %s", ruta, destino, exc_info=exc)
 
 
 def escribir_latido() -> None:
@@ -131,35 +172,19 @@ async def arrancar_app() -> None:
     verificar_escritura_datos()
     verificar_escritura_assets()
 
-    persistence = PicklePersistence(
-        filepath=config.RUTA_PERSISTENCIA,
-        store_data=PersistenceInput(
-            bot_data=False,
-            chat_data=False,
-            user_data=True,
-            callback_data=False,
-        ),
-        on_flush=lambda _: logger.debug(
-            "Datos de usuario persistidos en %s", config.RUTA_PERSISTENCIA
-        ),
-    )
-    app = (
-        Application.builder()
-        .token(config.TOKEN)
-        .concurrent_updates(1)
-        .persistence(persistence)
-        .build()
-    )
-    if app.job_queue is None:
-        raise RuntimeError(
-            "JobQueue no está disponible. Instala python-telegram-bot[job-queue] "
-            "para que los timeouts de las conversaciones funcionen."
-        )
-    registrar_handlers(app)
-    app.add_error_handler(manejar_error)
-
+    app = construir_app()
     try:
         await app.initialize()
+    except (TypeError, OSError) as exc:
+        logger.error(
+            "No se pudo leer la persistencia; se reintentará sin el archivo corrupto",
+            exc_info=exc,
+        )
+        _cuarentenar_persistencia_corrupt(exc)
+        app = construir_app()
+        await app.initialize()
+
+    try:
         await configurar_menu_comandos(app)
 
         try:

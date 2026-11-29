@@ -37,7 +37,9 @@ RUTA_LATIDO = os.path.join(RUTA_DATA, "heartbeat")
 LOG_DIR = os.path.join(BASE_DIR, "logs")
 
 # Generación de entrenamientos e imágenes de ejercicios.
-# IMAGE_PROVIDER_MODE: mock (default, Pillow local), ai (futuro), cache_only (solo caché local).
+# IMAGE_PROVIDER_MODE: mock (default, Pillow local), cache_only (solo caché local),
+# ai (solo caché; sin integración de API).
+MODOS_IMAGEN = frozenset({"mock", "cache_only", "ai"})
 IMAGE_PROVIDER_MODE = os.getenv("IMAGE_PROVIDER_MODE", "mock").strip().lower()
 try:
     IMAGE_FUZZY_MIN_SCORE = float(os.getenv("IMAGE_FUZZY_MIN_SCORE", "85"))
@@ -45,7 +47,7 @@ except ValueError:
     IMAGE_FUZZY_MIN_SCORE = 85.0
 IMAGE_API_URL = os.getenv("IMAGE_API_URL", "").strip()
 IMAGE_API_KEY = os.getenv("IMAGE_API_KEY", "").strip()
-IMAGE_MODEL = os.getenv("IMAGE_MODEL", "").strip()
+IMAGE_MODEL = os.getenv("IMAGE_MODEL", "").strip() or os.getenv("IMAGE_API_MODEL", "").strip()
 _EXERCISE_ASSETS_DIR_RAW = os.getenv("EXERCISE_ASSETS_DIR", "data/assets/exercises").strip()
 RUTA_EJERCICIOS_ASSETS = (
     _EXERCISE_ASSETS_DIR_RAW
@@ -71,7 +73,7 @@ def validar_configuracion() -> None:
 
     if not USUARIOS_AUTORIZADOS and not USUARIOS_ADMIN:
         errores.append("USUARIOS_AUTORIZADOS y USUARIOS_ADMIN están vacíos")
-    if IMAGE_PROVIDER_MODE not in {"mock", "cache_only", "ai"}:
+    if IMAGE_PROVIDER_MODE not in MODOS_IMAGEN:
         errores.append(f"IMAGE_PROVIDER_MODE desconocido: {IMAGE_PROVIDER_MODE!r}")
     if not 0 <= IMAGE_FUZZY_MIN_SCORE <= 100:
         errores.append(
@@ -86,8 +88,19 @@ def validar_configuracion() -> None:
     if errores:
         raise RuntimeError("Configuración inválida: " + "; ".join(errores))
     if IMAGE_PROVIDER_MODE == "ai":
+        faltan = [
+            nombre
+            for nombre, valor in (
+                ("IMAGE_API_URL", IMAGE_API_URL),
+                ("IMAGE_API_KEY", IMAGE_API_KEY),
+                ("IMAGE_MODEL/IMAGE_API_MODEL", IMAGE_MODEL),
+            )
+            if not valor
+        ]
         logging.getLogger(__name__).warning(
-            "IMAGE_PROVIDER_MODE=ai está configurado, pero el proveedor IA no está implementado."
+            "IMAGE_PROVIDER_MODE=ai sirve solo imágenes en caché: no hay API integrada. "
+            "Variables pendientes: %s",
+            ", ".join(faltan) if faltan else "ninguna; falta la integración",
         )
 
 

@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from datetime import timedelta
 
 from telegram import KeyboardButton, ReplyKeyboardMarkup, Update
 from telegram.error import BadRequest, Forbidden, NetworkError, RetryAfter, TimedOut
@@ -48,7 +49,7 @@ async def api_call_with_retry(coro_factory, max_retries: int = 3):
             retry_after = e.retry_after
             seconds = (
                 retry_after.total_seconds()
-                if hasattr(retry_after, "total_seconds")
+                if isinstance(retry_after, timedelta)
                 else float(retry_after)
             )
             if seconds > 60:

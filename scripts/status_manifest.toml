@@ -1,0 +1,556 @@
+[meta]
+version = 1
+highlights = [
+    "JobQueue y timeouts de 300 s en /admin y /entreno.",
+    "Bot limitado a chats privados con autorización por ID.",
+    "Error global, reintentos Telegram y helpers safe_answer y safe_edit.",
+    "Heartbeat local, healthcheck Docker y apagado que limpia el latido.",
+    "Paginación, asyncio.to_thread y límites de texto, botones y nombres.",
+    "Escritura atómica, filelock y regeneración segura de imágenes.",
+    "Validación de configuración y comprobación de directorios escribibles.",
+    "Persistencia versionada: sesiones incompatibles se descartan y pickle corrupto se cuarentena.",
+    "Límites de prompt, bloques y ejercicios en /entreno antes de renderizar.",
+    "Modo ai explícito como solo caché y paleta leída desde config validado.",
+    "Suite actual: 116 passed, 7 warnings informativos de PTB.",
+]
+global_pending = [
+    "Implementar proveedor AI real; ConfiguredAIImageProvider sigue sin API integrada.",
+    "Añadir lint y type-check a CI cuando existan herramientas configuradas.",
+    "Renormalizar finales de línea existentes con git add --renormalize . si se autoriza.",
+    "Ampliar tests: arrancar_app completo, volver, cerrar, cancelar y volver_menu, y fragmentación de texto.",
+]
+
+[files."README.md"]
+area = "Documentación"
+role = "Documentación de uso, configuración, despliegue y estado generado"
+status = "done"
+pending = []
+
+[files."main.py"]
+area = "Aplicación"
+role = "Entry point que delega en src.bot y propaga el código de salida"
+status = "done"
+pending = []
+
+[files."scripts/generate_readme_status.py"]
+area = "Infraestructura"
+role = "Generador del bloque de estado del README"
+status = "done"
+pending = []
+
+[files."scripts/generate_readme_status.py".symbols]
+read_manifest = { status = "done", note = "Carga el manifiesto TOML de estado." }
+discover_python_symbols = { status = "done", note = "Inventa funciones y clases mediante AST." }
+discover_files = { status = "done", note = "Descubre los archivos Python y de infraestructura incluidos." }
+validate_manifest = { status = "done", note = "Detecta entradas faltantes, obsoletas o con estado inválido." }
+build_report = { status = "done", note = "Genera el bloque Markdown de estado." }
+extract_block = { status = "done", note = "Extrae el contenido actual entre marcadores." }
+replace_block = { status = "done", note = "Reemplaza solo el contenido entre marcadores." }
+main = { status = "done", note = "Implementa los modos write y check del generador." }
+
+[files."scripts/status_manifest.toml"]
+area = "Infraestructura"
+role = "Fuente curada de estados, roles, hitos y pendientes"
+status = "done"
+pending = []
+
+[files."src/__init__.py"]
+area = "Aplicación"
+role = "Paquete Python sin lógica"
+status = "done"
+pending = []
+
+[files."src/bot.py"]
+area = "Aplicación"
+role = "Bootstrap, registro de handlers, heartbeat y apagado"
+status = "done"
+pending = [
+    "Añadir test de ciclo completo de arrancar_app.",
+]
+
+[files."src/bot.py".symbols]
+registrar_handlers = { status = "done", note = "Registra start, help, entreno, admin y el handler de texto privado." }
+_verificar_directorio_escribible = { status = "done", note = "Comprueba escritura con archivo temporal y error legible." }
+verificar_escritura_datos = { status = "done", note = "Valida data antes del arranque." }
+verificar_escritura_assets = { status = "done", note = "Valida la carpeta de imágenes solo en modo mock." }
+construir_app = { status = "done", note = "Construye la Application con persistencia on_flush=False." }
+_cuarentenar_persistencia_corrupt = { status = "done", note = "Mueve el pickle corrupto a un archivo .corrupt- antes de reintentar." }
+escribir_latido = { status = "done", note = "Escribe data/heartbeat para el healthcheck." }
+eliminar_latido = { status = "done", note = "Borra el heartbeat al apagar." }
+actualizar_latido = { status = "done", note = "Job que refresca el heartbeat cada 60 s." }
+manejar_error = { status = "done", note = "Error global con logging y aviso al usuario." }
+arrancar_app = { status = "done", note = "Arranca con persistencia saneada y gestiona señales y apagado." }
+main = { status = "done", note = "Devuelve 0 o 1 y captura KeyboardInterrupt." }
+
+[files."src/club_palette.py"]
+area = "Aplicación"
+role = "Paletas HEX y estilo visual del club"
+status = "done"
+pending = []
+
+[files."src/club_palette.py".symbols]
+hex_to_rgb = { status = "done", note = "Convierte HEX a tupla RGB." }
+ClubPalette = { status = "done", note = "Define los colores HEX de la paleta." }
+"ClubPalette.background_rgb" = { status = "done", note = "Expone el color de fondo en RGB." }
+"ClubPalette.primary_rgb" = { status = "done", note = "Expone el color primario en RGB." }
+"ClubPalette.secondary_rgb" = { status = "done", note = "Expone el color secundario en RGB." }
+"ClubPalette.text_primary_rgb" = { status = "done", note = "Expone el texto principal en RGB." }
+"ClubPalette.text_secondary_rgb" = { status = "done", note = "Expone el texto secundario en RGB." }
+"ClubPalette.text_on_primary_rgb" = { status = "done", note = "Expone el texto sobre primario en RGB." }
+"ClubPalette.border_rgb" = { status = "done", note = "Expone el borde en RGB." }
+"ClubPalette.surface_rgb" = { status = "done", note = "Expone la superficie en RGB." }
+"ClubPalette.warning_rgb" = { status = "done", note = "Expone el color de aviso en RGB." }
+ClubStyle = { status = "done", note = "Define estilos visuales derivados de la paleta." }
+get_palette = { status = "done", note = "Resuelve la paleta desde config.CLUB_PALETTE validado." }
+
+[files."src/config.py"]
+area = "Aplicación"
+role = "Variables de entorno, rutas, validación y logging"
+status = "done"
+pending = []
+
+[files."src/config.py".symbols]
+validar_configuracion = { status = "done", note = "Valida listas, modos, umbral, paleta y avisa de ai sin integrar." }
+configurar_logging = { status = "done", note = "Configura StreamHandler y FileHandler tolerante." }
+
+[files."src/handlers/__init__.py"]
+area = "Handlers"
+role = "Paquete Python sin lógica"
+status = "done"
+pending = []
+
+[files."src/handlers/admin.py"]
+area = "Handlers"
+role = "Panel de administración, estado, listado y regeneración"
+status = "done"
+pending = [
+    "Añadir tests de volver_menu_admin, cerrar_admin y cancelar_admin.",
+]
+
+[files."src/handlers/admin.py".symbols]
+_teclado_admin = { status = "done", note = "Construye el teclado del panel." }
+_ruta_relativa = { status = "done", note = "Convierte rutas absolutas a relativas para mostrar." }
+_nombre_para_lista = { status = "done", note = "Recorta nombres de lista a 80 caracteres." }
+_pagina_de = { status = "done", note = "Parsea el índice de paginación del callback." }
+_teclado_lista = { status = "done", note = "Construye paginación de 30 imágenes." }
+_imagenes_en_cache = { status = "done", note = "Lista imágenes en caché fuera del bucle de eventos." }
+cmd_admin = { status = "done", note = "Abre el panel para administradores." }
+admin_estado = { status = "done", note = "Muestra estado sin secretos y etiqueta ai como no integrado." }
+admin_listar = { status = "done", note = "Lista imágenes paginadas con nombres recortados." }
+volver_menu_admin = { status = "partial", note = "Implementado; sin test específico." }
+pedir_regenerar = { status = "done", note = "Pide el nombre del ejercicio a regenerar." }
+recibir_ejercicio = { status = "done", note = "Valida longitud máxima y regenera en un hilo." }
+cerrar_admin = { status = "partial", note = "Implementado; sin test específico." }
+cancelar_admin = { status = "partial", note = "Implementado; sin test específico." }
+timeout_admin = { status = "done", note = "Cierra la conversación por inactividad." }
+construir_conversacion_admin = { status = "done", note = "MessageHandler privado y per_message=False explícito." }
+
+[files."src/handlers/entreno.py"]
+area = "Handlers"
+role = "Flujo de generación, corrección y envío de entrenamientos"
+status = "done"
+pending = [
+    "Añadir tests de solicitar_busqueda y volver.",
+]
+
+[files."src/handlers/entreno.py".symbols]
+_chat_id = { status = "done", note = "Obtiene el chat id de la actualización." }
+_sesion_valida = { status = "done", note = "Valida versión y campos de la sesión persistida." }
+_obtener_sesiones = { status = "done", note = "Obtiene o reinicia el mapa de sesiones del usuario." }
+_obtener_sesion = { status = "done", note = "Descarta sesiones incompatibles y devuelve la activa." }
+_limpiar_sesion = { status = "done", note = "Elimina la sesión activa." }
+_indice_de = { status = "done", note = "Parsea índices de callback con prefijo." }
+_etiqueta_boton = { status = "done", note = "Recorta etiquetas de botón a 60 caracteres." }
+_rechazar_callback = { status = "done", note = "Rechaza callbacks de usuarios no autorizados." }
+_editar_o_responder = { status = "partial", note = "Fallback implementado; falta test de fragmentación de texto." }
+_teclado_confirmacion = { status = "done", note = "Construye el teclado de confirmación de la sesión." }
+_total_paginas = { status = "done", note = "Calcula páginas de ejercicios." }
+_teclado_ejercicios = { status = "done", note = "Paginación de 8 ejercicios con etiquetas limitadas." }
+_teclado_opciones = { status = "done", note = "Opciones alternativas con etiquetas limitadas." }
+_texto_ejercicios = { status = "done", note = "Renderiza el texto de la lista de ejercicios." }
+_texto_opciones = { status = "done", note = "Renderiza el texto de las alternativas." }
+_asignacion_objetivo = { status = "done", note = "Resuelve la asignación objetivo de un callback." }
+_enviar_preview = { status = "done", note = "Envía la imagen de vista previa." }
+cmd_entreno = { status = "done", note = "Valida límites, genera el entrenamiento y guarda la sesión versionada." }
+_montar_y_enviar = { status = "done", note = "Compone y envía el resultado, con reintento ante fallo." }
+confirmar_entreno = { status = "done", note = "Confirma la sesión y envía la ficha final." }
+reintentar_envio = { status = "done", note = "Reintenta el envío final tras un fallo." }
+pedir_corregir = { status = "done", note = "Inicia el flujo de corrección." }
+elegir_ejercicio = { status = "done", note = "Selecciona el ejercicio a corregir." }
+cambiar_pagina_ejercicios = { status = "done", note = "Cambia la página de ejercicios." }
+solicitar_busqueda = { status = "partial", note = "Implementado; sin test específico." }
+recibir_busqueda = { status = "done", note = "Valida la longitud de la búsqueda y aplica alternativas." }
+elegir_alternativa = { status = "done", note = "Reemplaza el ejercicio por una alternativa." }
+volver = { status = "partial", note = "Implementado; sin test específico." }
+cancelar_entreno = { status = "done", note = "Cancela la conversación y limpia la sesión." }
+timeout_entreno = { status = "done", note = "Cierra la conversación por inactividad." }
+construir_conversacion_entreno = { status = "done", note = "MessageHandler privado y per_message=False explícito." }
+
+[files."src/handlers/start.py"]
+area = "Handlers"
+role = "Comandos start y help y botones del teclado principal"
+status = "done"
+pending = []
+
+[files."src/handlers/start.py".symbols]
+_texto_acciones = { status = "done", note = "Construye el texto de acciones disponibles." }
+cmd_start = { status = "done", note = "Muestra la bienvenida y el teclado principal." }
+cmd_help = { status = "done", note = "Muestra la ayuda." }
+cmd_text_message = { status = "done", note = "Reconoce botones y responde ante texto no reconocido." }
+
+[files."src/health.py"]
+area = "Aplicación"
+role = "Healthcheck local basado en el heartbeat"
+status = "done"
+pending = []
+
+[files."src/health.py".symbols]
+latido_vigente = { status = "done", note = "Comprueba existencia y antigüedad del heartbeat." }
+main = { status = "done", note = "Devuelve 0 o 1 para Docker." }
+
+[files."src/models/__init__.py"]
+area = "Modelos"
+role = "Paquete Python sin lógica"
+status = "done"
+pending = []
+
+[files."src/models/workout.py"]
+area = "Modelos"
+role = "Modelos de ejercicio, bloque y entrenamiento"
+status = "done"
+pending = []
+
+[files."src/models/workout.py".symbols]
+exercise_key = { status = "done", note = "Genera la clave estable bloque e índice." }
+Exercise = { status = "done", note = "Modelo de ejercicio." }
+"Exercise.summary_parts" = { status = "done", note = "Construye partes del resumen del ejercicio." }
+"Exercise.to_telegram_line" = { status = "done", note = "Formatea una línea de Telegram." }
+WorkoutBlock = { status = "done", note = "Modelo de bloque de entrenamiento." }
+Workout = { status = "done", note = "Modelo de entrenamiento." }
+"Workout.to_telegram_text" = { status = "done", note = "Formatea el entrenamiento completo para Telegram." }
+
+[files."src/services/__init__.py"]
+area = "Servicios"
+role = "Paquete Python sin lógica"
+status = "done"
+pending = []
+
+[files."src/services/image_provider.py"]
+area = "Servicios"
+role = "Resolución de imágenes, caché plana, fuzzy, locks y proveedores"
+status = "done"
+pending = [
+    "Implementar API real en ConfiguredAIImageProvider.",
+]
+
+[files."src/services/image_provider.py".symbols]
+ImageProviderError = { status = "done", note = "Error específico del proveedor de imágenes." }
+ImageResult = { status = "done", note = "Resultado de resolución de una imagen." }
+ImageAsset = { status = "done", note = "Representa un PNG de la librería local." }
+ExerciseImageProvider = { status = "done", note = "Protocolo del proveedor de imágenes." }
+"ExerciseImageProvider.get_image" = { status = "done", note = "Contrato para obtener una imagen por ejercicio." }
+normalizar_slug = { status = "done", note = "Normaliza texto a slug sin acentos." }
+normalize_exercise_name = { status = "done", note = "Normaliza nombres de ejercicio." }
+normalizar_nombre_asset = { status = "done", note = "Normaliza el nombre de un asset." }
+asset_filename = { status = "done", note = "Genera el nombre canónico del PNG." }
+exercise_filename = { status = "done", note = "Genera el nombre de archivo de un ejercicio." }
+_ensure_dirs = { status = "done", note = "Asegura directorios de assets y locks." }
+_lock_for = { status = "done", note = "Crea un FileLock por ejercicio." }
+_atomic_save = { status = "done", note = "Escritura atómica con limpieza del temporal." }
+_parse_stem = { status = "done", note = "Separa grupo y ejercicio del nombre del archivo." }
+listar_imagenes = { status = "done", note = "Lista PNG de la raíz e ignora entradas no archivo." }
+_umbral_fuzzy = { status = "done", note = "Lee el umbral de matching difuso." }
+_dedupe = { status = "done", note = "Elimina imágenes duplicadas." }
+_extraer_grupo = { status = "done", note = "Extrae pista de grupo del texto." }
+_tokens = { status = "done", note = "Tokeniza un slug." }
+_score_keywords = { status = "done", note = "Puntúa coincidencias por palabras clave." }
+_score_fuzzy = { status = "done", note = "Puntúa coincidencias difusas con rapidfuzz." }
+_puntuar = { status = "done", note = "Combina grupo, keywords y fuzzy." }
+buscar_candidatos_imagen = { status = "done", note = "Busca candidatos en la librería local." }
+resolver_ruta_imagen = { status = "done", note = "Resuelve exacto, sufijo, keywords y fuzzy." }
+_ruta_para_nuevo_asset = { status = "done", note = "Calcula la ruta del nuevo PNG." }
+invalidar_cache_imagen = { status = "done", note = "Invalida solo coincidencias exactas." }
+regenerar_imagen = { status = "done", note = "Conserva la original hasta guardar la nueva imagen." }
+_load_font = { status = "done", note = "Carga la fuente Pillow disponible." }
+generate_mock_exercise_image = { status = "done", note = "Genera un PNG mock con la paleta del club." }
+LocalMockImageProvider = { status = "done", note = "Proveedor mock que genera imágenes locales." }
+"LocalMockImageProvider.get_image" = { status = "done", note = "Devuelve o genera la imagen mock." }
+CacheOnlyImageProvider = { status = "done", note = "Proveedor que solo usa la caché local." }
+"CacheOnlyImageProvider.get_image" = { status = "done", note = "Falla si no existe imagen en caché." }
+ConfiguredAIImageProvider = { status = "done", note = "Proveedor ai explícito: solo caché, sin API integrada." }
+"ConfiguredAIImageProvider.get_image" = { status = "done", note = "Sirve caché y lanza un error único de no integrado." }
+get_image_provider = { status = "done", note = "Selecciona el proveedor según configuración." }
+resolve_exercise_image = { status = "done", note = "Consulta siempre la caché local antes del proveedor." }
+
+[files."src/services/workout_images.py"]
+area = "Servicios"
+role = "Asignación de imágenes y alternativas a ejercicios"
+status = "done"
+pending = []
+
+[files."src/services/workout_images.py".symbols]
+ExerciseImageAssignment = { status = "done", note = "Representa un ejercicio con su imagen asignada." }
+"ExerciseImageAssignment.path" = { status = "done", note = "Propiedad de ruta de la imagen." }
+"ExerciseImageAssignment.group" = { status = "done", note = "Propiedad de grupo muscular." }
+"ExerciseImageAssignment.label" = { status = "done", note = "Propiedad de etiqueta del ejercicio." }
+_asset_desde_ruta = { status = "done", note = "Construye un ImageAsset desde una ruta." }
+resolve_workout_images = { status = "done", note = "Asigna imágenes a todos los ejercicios." }
+_sin_actual = { status = "done", note = "Filtra alternativas excluyendo la imagen actual." }
+buscar_alternativas = { status = "done", note = "Busca alternativas por grupo y fuzzy." }
+aplicar_reemplazo = { status = "done", note = "Reemplaza una asignación de forma inmutable." }
+rutas_confirmadas = { status = "done", note = "Devuelve las rutas finales confirmadas." }
+formatear_resumen = { status = "done", note = "Formatea el resumen de imágenes asignadas." }
+
+[files."src/services/workout_parser.py"]
+area = "Servicios"
+role = "Parseo del prompt en modelo Workout"
+status = "done"
+pending = []
+
+[files."src/services/workout_parser.py".symbols]
+_clean_line = { status = "done", note = "Limpia una línea del prompt." }
+_split_prompt = { status = "done", note = "Divide el prompt por bloques." }
+_normalize_token = { status = "done", note = "Normaliza tokens de series, reps y descanso." }
+_extract_exercise = { status = "done", note = "Extrae un ejercicio de una línea." }
+_looks_like_rest_only = { status = "done", note = "Detecta líneas que solo indican descanso." }
+_default_block_name = { status = "done", note = "Genera un nombre por defecto para bloques." }
+parse_workout_prompt = { status = "done", note = "Convierte el prompt en un Workout." }
+format_workout_text = { status = "done", note = "Formatea el texto del entrenamiento." }
+
+[files."src/services/workout_renderer.py"]
+area = "Servicios"
+role = "Renderizado Pillow de previews y fichas finales"
+status = "done"
+pending = []
+
+[files."src/services/workout_renderer.py".symbols]
+_load_font = { status = "done", note = "Carga la fuente Pillow disponible." }
+_wrap_text = { status = "done", note = "Ajusta texto al ancho disponible." }
+_text_height = { status = "done", note = "Calcula la altura del texto ajustado." }
+_draw_wrapped = { status = "done", note = "Dibuja texto ajustado en el canvas." }
+_logo_position = { status = "done", note = "Calcula la posición del logo." }
+_paste_logo = { status = "done", note = "Inserta el logo y avisa si falta." }
+render_assignment_preview = { status = "done", note = "Genera la vista previa de asignaciones." }
+render_workout_image = { status = "done", note = "Renderiza fichas con los límites validados en /entreno." }
+
+[files."src/utils/__init__.py"]
+area = "Utils"
+role = "Paquete Python sin lógica"
+status = "done"
+pending = []
+
+[files."src/utils/auth.py"]
+area = "Utils"
+role = "Autorización de usuarios y administradores"
+status = "done"
+pending = []
+
+[files."src/utils/auth.py".symbols]
+chat_privado = { status = "done", note = "Comprueba que la actualización venga de un chat privado." }
+usuario_autorizado = { status = "done", note = "Comprueba chat privado y lista de autorizados." }
+usuario_admin = { status = "done", note = "Comprueba chat privado y lista de administradores." }
+rechazar_si_no_autorizado = { status = "done", note = "Rechaza y registra accesos no autorizados." }
+rechazar_si_no_admin = { status = "done", note = "Rechaza y registra accesos admin no autorizados." }
+
+[files."src/utils/telegram.py"]
+area = "Utils"
+role = "Reintentos Telegram, teclados, menú y respuestas seguras"
+status = "done"
+pending = []
+
+[files."src/utils/telegram.py".symbols]
+dividir_texto = { status = "done", note = "Divide texto en fragmentos de 4000 caracteres." }
+api_call_with_retry = { status = "done", note = "Convierte RetryAfter con PTB_TIMEDELTA y reintenta sin avisos." }
+safe_answer = { status = "done", note = "Responde callbacks tolerando consultas caducadas." }
+safe_edit = { status = "done", note = "Ignora mensaje no modificado y cae a mensaje nuevo." }
+construir_teclado_principal = { status = "done", note = "Construye el teclado persistente." }
+responder_con_teclado = { status = "done", note = "Divide texto y envía con reintentos." }
+configurar_menu_comandos = { status = "done", note = "Configura comandos globales y por administrador." }
+
+[files."tests/__init__.py"]
+area = "Tests"
+role = "Paquete Python sin lógica"
+status = "done"
+pending = []
+
+[files."tests/conftest.py"]
+area = "Tests"
+role = "Fábricas y fixtures compartidas de Telegram"
+status = "done"
+pending = []
+
+[files."tests/test_bot.py"]
+area = "Tests"
+role = "Tests de handlers, escritura, heartbeat, errores y códigos de salida"
+status = "done"
+pending = []
+
+[files."tests/test_config.py"]
+area = "Tests"
+role = "Tests de validación de configuración y logging"
+status = "done"
+pending = []
+
+[files."tests/test_handlers/__init__.py"]
+area = "Tests"
+role = "Paquete Python sin lógica"
+status = "done"
+pending = []
+
+[files."tests/test_handlers/test_admin.py"]
+area = "Tests"
+role = "Tests del panel de administración"
+status = "done"
+pending = []
+
+[files."tests/test_handlers/test_entreno.py"]
+area = "Tests"
+role = "Tests del flujo de entrenamientos"
+status = "done"
+pending = []
+
+[files."tests/test_handlers/test_start_help.py"]
+area = "Tests"
+role = "Tests de start, help y teclado principal"
+status = "done"
+pending = []
+
+[files."tests/test_health.py"]
+area = "Tests"
+role = "Tests del healthcheck"
+status = "done"
+pending = []
+
+[files."tests/test_persistence.py"]
+area = "Tests"
+role = "Tests de versionado de sesiones, recuperación de pickle corrupto y reintento de arranque"
+status = "done"
+pending = []
+
+[files."tests/test_readme_status.py"]
+area = "Tests"
+role = "Tests de coherencia del bloque de estado del README"
+status = "done"
+pending = []
+
+[files."tests/test_services/__init__.py"]
+area = "Tests"
+role = "Paquete Python sin lógica"
+status = "done"
+pending = []
+
+[files."tests/test_services/test_image_provider.py"]
+area = "Tests"
+role = "Tests de caché, fuzzy, locks y regeneración de imágenes"
+status = "done"
+pending = []
+
+[files."tests/test_services/test_workout_images.py"]
+area = "Tests"
+role = "Tests de asignación y alternativas de imágenes"
+status = "done"
+pending = []
+
+[files."tests/test_services/test_workout_parser.py"]
+area = "Tests"
+role = "Tests del parseo de prompts"
+status = "done"
+pending = []
+
+[files."tests/test_services/test_workout_renderer.py"]
+area = "Tests"
+role = "Tests del renderizado de imágenes"
+status = "done"
+pending = []
+
+[files."tests/test_utils/__init__.py"]
+area = "Tests"
+role = "Paquete Python sin lógica"
+status = "done"
+pending = []
+
+[files."tests/test_utils/test_auth.py"]
+area = "Tests"
+role = "Tests de autorización real"
+status = "done"
+pending = []
+
+[files."tests/test_utils/test_telegram_retry.py"]
+area = "Tests"
+role = "Tests de reintentos y helpers seguros de Telegram"
+status = "done"
+pending = []
+
+[files.".dockerignore"]
+area = "Infraestructura"
+role = "Exclusiones del contexto Docker"
+status = "done"
+pending = []
+
+[files.".env.example"]
+area = "Infraestructura"
+role = "Plantilla de variables de entorno"
+status = "done"
+pending = []
+
+[files.".github/workflows/docker.yml"]
+area = "Infraestructura"
+role = "Workflow de tests, build y publicación de la imagen Docker"
+status = "done"
+pending = []
+
+[files.".gitattributes"]
+area = "Infraestructura"
+role = "Normalización de finales de línea y reglas binarias"
+status = "done"
+pending = []
+
+[files.".github/workflows/docs-status.yml"]
+area = "Infraestructura"
+role = "Workflow de verificación del bloque de estado y tests"
+status = "done"
+pending = []
+
+[files.".gitignore"]
+area = "Infraestructura"
+role = "Exclusiones de Git"
+status = "done"
+pending = []
+
+[files."Dockerfile"]
+area = "Infraestructura"
+role = "Imagen Python 3.13-slim con usuario uid 1000 y healthcheck"
+status = "done"
+pending = []
+
+[files."docker-compose.nas.yml"]
+area = "Infraestructura"
+role = "Orquestación para NAS UGREEN con imagen GHCR"
+status = "done"
+pending = []
+
+[files."docker-compose.yml"]
+area = "Infraestructura"
+role = "Orquestación local con volumen de datos y healthcheck"
+status = "done"
+pending = []
+
+[files."docker-entrypoint.sh"]
+area = "Infraestructura"
+role = "Ajusta propietario de data y baja privilegios"
+status = "done"
+pending = []
+
+[files."pyproject.toml"]
+area = "Infraestructura"
+role = "Metadatos, dependencias y extras de desarrollo"
+status = "partial"
+pending = [
+    "Añadir configuración de lint y type-check.",
+]
+
+[files."requirements.txt"]
+area = "Infraestructura"
+role = "Dependencias de ejecución fijadas"
+status = "done"
+pending = []

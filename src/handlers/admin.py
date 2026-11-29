@@ -110,10 +110,13 @@ async def admin_estado(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
         asyncio.to_thread(os.path.exists, config.RUTA_LOGO_CLUB),
         asyncio.to_thread(os.path.exists, config.RUTA_PERSISTENCIA),
     )
+    modo = (config.IMAGE_PROVIDER_MODE or "mock").strip().lower()
+    if modo == "ai":
+        modo = "ai (sin integrar; solo caché)"
 
     texto = (
         "📊 Estado del bot\n"
-        f"Proveedor de imágenes: {config.IMAGE_PROVIDER_MODE or 'mock'}\n"
+        f"Proveedor de imágenes: {modo}\n"
         f"Imágenes en caché: {len(imagenes)} ({total_kb} KB)\n"
         f"Paleta: {config.CLUB_PALETTE}\n"
         f"Logo del club: {'OK' if logo_existe else 'no encontrado'}\n"
@@ -266,12 +269,16 @@ def construir_conversacion_admin() -> ConversationHandler:
                 CallbackQueryHandler(cerrar_admin, pattern=r"^admin::cerrar$"),
             ],
             ESPERANDO_EJERCICIO: [
-                MessageHandler(filters.TEXT & ~filters.COMMAND, recibir_ejercicio),
+                MessageHandler(
+                    filters.TEXT & ~filters.COMMAND & filters.ChatType.PRIVATE,
+                    recibir_ejercicio,
+                ),
             ],
             ConversationHandler.TIMEOUT: [TypeHandler(Update, timeout_admin)],
         },
         fallbacks=[CommandHandler("cancel", cancelar_admin)],
         per_user=True,
+        per_message=False,
         allow_reentry=True,
         name="admin",
         conversation_timeout=300,

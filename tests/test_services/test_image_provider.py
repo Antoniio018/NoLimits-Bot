@@ -9,6 +9,7 @@ from src.services import image_provider
 from src.services.image_provider import (
     asset_filename,
     buscar_candidatos_imagen,
+    ImageProviderError,
     exercise_filename,
     invalidar_cache_imagen,
     listar_imagenes,
@@ -73,6 +74,23 @@ def test_cache_only_missing_raises(tmp_path, monkeypatch):
         resolve_exercise_image("Burpees")
 
     assert "cache_only" in str(exc.value).lower() or "caché" in str(exc.value).lower()
+
+
+def test_ai_provider_sirve_cache_y_rechaza_generacion(tmp_path, monkeypatch):
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(assets))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "ai")
+    monkeypatch.setattr(config, "IMAGE_API_URL", "https://ejemplo.invalid")
+    monkeypatch.setattr(config, "IMAGE_API_KEY", "clave-oculta")
+    monkeypatch.setattr(config, "IMAGE_MODEL", "modelo")
+    cached = assets / "pecho__sled_push.png"
+    Image.new("RGB", (10, 10), "white").save(cached)
+
+    assert resolve_exercise_image("Sled Push").source == "cache"
+
+    with pytest.raises(ImageProviderError, match="no tiene proveedor integrado"):
+        resolve_exercise_image("Burpees")
 
 
 def test_concurrent_mock_generation_creates_single_file(tmp_path, monkeypatch):

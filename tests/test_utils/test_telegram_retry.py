@@ -1,4 +1,5 @@
 import asyncio
+from datetime import timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -23,6 +24,25 @@ async def test_retry_after_espera_y_reintenta():
         llamadas += 1
         if llamadas == 1:
             raise RetryAfter(retry_after=0)
+        return "ok"
+
+    with patch("src.utils.telegram.asyncio.sleep", AsyncMock()) as mock_sleep:
+        resultado = await api_call_with_retry(llamada, max_retries=3)
+
+    assert resultado == "ok"
+    assert llamadas == 2
+    mock_sleep.assert_awaited_once_with(0)
+
+
+@pytest.mark.asyncio
+async def test_retry_after_timedelta_espera_y_reintenta():
+    llamadas = 0
+
+    async def llamada():
+        nonlocal llamadas
+        llamadas += 1
+        if llamadas == 1:
+            raise RetryAfter(retry_after=timedelta(seconds=0))
         return "ok"
 
     with patch("src.utils.telegram.asyncio.sleep", AsyncMock()) as mock_sleep:

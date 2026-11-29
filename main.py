@@ -1,4 +1,7 @@
+import os
 import sys
+
+os.environ.setdefault("PTB_TIMEDELTA", "true")
 
 from src.bot import main
 
