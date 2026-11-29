@@ -1,11 +1,17 @@
 import asyncio
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from telegram import BotCommandScopeAllPrivateChats, BotCommandScopeChat
-from telegram.error import NetworkError, RetryAfter, TimedOut
+from telegram.error import BadRequest, Forbidden, NetworkError, RetryAfter, TimedOut
 
-from src.utils.telegram import api_call_with_retry, configurar_menu_comandos
+from src.utils.telegram import (
+    api_call_with_retry,
+    configurar_menu_comandos,
+    dividir_texto,
+    safe_answer,
+    safe_edit,
+)
 
 
 @pytest.mark.asyncio
@@ -63,6 +69,90 @@ async def test_devuelve_primera_respuesta_exitosa():
 
     resultado = await api_call_with_retry(llamada, max_retries=3)
     assert resultado == "primer intento"
+
+
+@pytest.mark.asyncio
+async def test_bad_request_no_se_reintenta():
+    llamadas = 0
+
+    async def llamada():
+        nonlocal llamadas
+        llamadas += 1
+        raise BadRequest("message is too long")
+
+    with pytest.raises(BadRequest):
+        await api_call_with_retry(llamada, max_retries=3)
+
+    assert llamadas == 1
+
+
+@pytest.mark.asyncio
+async def test_forbidden_no_se_reintenta():
+    llamadas = 0
+
+    async def llamada():
+        nonlocal llamadas
+        llamadas += 1
+        raise Forbidden("bot was blocked by the user")
+
+    with pytest.raises(Forbidden):
+        await api_call_with_retry(llamada, max_retries=3)
+
+    assert llamadas == 1
+
+
+@pytest.mark.asyncio
+async def test_max_retries_invalido():
+    async def llamada():
+        return "ok"
+
+    with pytest.raises(ValueError):
+        await api_call_with_retry(llamada, max_retries=0)
+
+
+def test_dividir_texto_corto_no_cambia():
+    assert dividir_texto("hola", limite=10) == ["hola"]
+
+
+def test_dividir_texto_largo_por_lineas():
+    texto = "\n".join(f"linea {i}" for i in range(20))
+
+    partes = dividir_texto(texto, limite=30)
+
+    assert len(partes) > 1
+    assert all(len(parte) <= 30 for parte in partes)
+    assert "\n".join(partes) == texto
+
+
+def test_dividir_texto_linea_unica_gigante():
+    texto = "x" * 55
+
+    partes = dividir_texto(texto, limite=20)
+
+    assert [len(parte) for parte in partes] == [20, 20, 15]
+    assert "".join(partes) == texto
+
+
+@pytest.mark.asyncio
+async def test_safe_answer_ignora_query_caducada():
+    query = MagicMock()
+    query.answer = AsyncMock(side_effect=BadRequest("query is too old"))
+
+    await safe_answer(query, "hola")
+
+    query.answer.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_safe_edit_cae_a_mensaje_nuevo_si_no_puede_editar():
+    query = MagicMock()
+    query.edit_message_text = AsyncMock(side_effect=BadRequest("message to edit not found"))
+    query.message = MagicMock()
+    query.message.reply_text = AsyncMock()
+
+    await safe_edit(query, "texto")
+
+    query.message.reply_text.assert_awaited_once_with("texto", reply_markup=None)
 
 
 @pytest.mark.asyncio
