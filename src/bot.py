@@ -3,12 +3,9 @@ import logging
 import os
 import signal
 
-from telegram import Update
 from telegram.ext import (
     Application,
-    CallbackQueryHandler,
     CommandHandler,
-    ContextTypes,
     MessageHandler,
     PicklePersistence,
     filters,
@@ -16,40 +13,20 @@ from telegram.ext import (
 from telegram.ext._basepersistence import PersistenceInput
 
 from src import config
-from src.handlers.actualizar import cmd_actualizar
-from src.handlers.buscar import (
-    callback_back,
-    callback_confirmar,
-    callback_lista_entrenamiento,
-    callback_pagina,
-    callback_resultado_busqueda,
-    callback_subtipo,
-    callback_tipo,
-    cmd_buscar,
-)
-from src.handlers.entreno import cmd_entreno
-from src.handlers.etiquetas import (
-    callback_asignar_etiqueta,
-    cmd_etiquetas,
-    cmd_text_message,
-    construir_conversacion_etiquetas,
-)
-from src.handlers.start import cmd_start
-from src.utils.auth import usuario_autorizado
+from src.handlers.admin import construir_conversacion_admin
+from src.handlers.entreno import construir_conversacion_entreno
+from src.handlers.start import cmd_help, cmd_start, cmd_text_message
 from src.utils.telegram import configurar_menu_comandos
 
 logger = logging.getLogger(__name__)
 
-_CALLBACK_DISPATCH = {
-    "_back": callback_back,
-    "tipo": callback_tipo,
-    "subtipo": callback_subtipo,
-    "entrenamiento_lista": callback_lista_entrenamiento,
-    "resultado_busqueda": callback_resultado_busqueda,
-    "confirmar_entrenamiento": callback_confirmar,
-    "pagina": callback_pagina,
-    "etiqueta": callback_asignar_etiqueta,
-}
+
+def registrar_handlers(app: Application) -> None:
+    app.add_handler(CommandHandler("start", cmd_start))
+    app.add_handler(CommandHandler("help", cmd_help))
+    app.add_handler(construir_conversacion_entreno())
+    app.add_handler(construir_conversacion_admin())
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, cmd_text_message))
 
 
 def verificar_escritura_datos() -> None:
@@ -67,41 +44,6 @@ def verificar_escritura_datos() -> None:
         )
 
 
-async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
-    if not usuario_autorizado(update):
-        await query.answer("Acceso denegado.", show_alert=True)
-        return
-
-    await query.answer()
-
-    data = query.data
-    partes = data.split("::")
-    accion = partes[0]
-
-    try:
-        from src.services.indexer import cargar_indice
-        datos = await cargar_indice()
-        user_data = context.user_data
-
-        handler = _CALLBACK_DISPATCH.get(accion)
-        if handler is None:
-            await query.edit_message_text("Acción no reconocida.")
-            return
-
-        await handler(query, datos, partes, user_data, context)
-    except Exception:
-        logger.exception("Error en callback %s", data)
-        try:
-            await query.edit_message_text("Ocurrió un error inesperado. Por favor, intenta de nuevo.")
-        except Exception:
-            pass
-
-
-def on_persistence_flush(_: PicklePersistence) -> None:
-    logger.debug("Datos de usuario persistidos en %s", config.RUTA_PERSISTENCIA)
-
-
 async def arrancar_app() -> None:
     config.configurar_logging()
 
@@ -111,13 +53,8 @@ async def arrancar_app() -> None:
         )
 
     os.makedirs(config.RUTA_DATA, exist_ok=True)
-    os.makedirs(config.RUTA_CACHE, exist_ok=True)
     os.makedirs(config.RUTA_EJERCICIOS_ASSETS, exist_ok=True)
     verificar_escritura_datos()
-
-    if os.path.exists(config.RUTA_JSON_LEGACY) and not os.path.exists(config.RUTA_JSON):
-        os.replace(config.RUTA_JSON_LEGACY, config.RUTA_JSON)
-        logger.info("Índice migrado de %s a %s", config.RUTA_JSON_LEGACY, config.RUTA_JSON)
 
     persistence = PicklePersistence(
         filepath=config.RUTA_PERSISTENCIA,
@@ -127,24 +64,18 @@ async def arrancar_app() -> None:
             user_data=True,
             callback_data=False,
         ),
-        on_flush=on_persistence_flush,
+        on_flush=lambda _: logger.debug(
+            "Datos de usuario persistidos en %s", config.RUTA_PERSISTENCIA
+        ),
     )
     app = (
         Application.builder()
         .token(config.TOKEN)
-        .concurrent_updates(8)
+        .concurrent_updates(1)
         .persistence(persistence)
         .build()
     )
-    app.add_handler(CommandHandler("start", cmd_start))
-    app.add_handler(CommandHandler("buscar", cmd_buscar))
-    app.add_handler(CommandHandler("entreno", cmd_entreno))
-    app.add_handler(CommandHandler("actualizar", cmd_actualizar))
-    app.add_handler(CommandHandler("etiquetas", cmd_etiquetas))
-    app.add_handler(CommandHandler("descripcion", cmd_etiquetas))
-    app.add_handler(construir_conversacion_etiquetas())
-    app.add_handler(CallbackQueryHandler(on_callback))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, cmd_text_message))
+    registrar_handlers(app)
 
     await app.initialize()
     await configurar_menu_comandos(app)

@@ -1,8 +1,18 @@
-from unittest.mock import AsyncMock, patch
+import os
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from PIL import Image
+from telegram.error import TimedOut
+from telegram.ext import ConversationHandler
 
-from tests.conftest import make_fake_context, make_fake_message, make_fake_update, make_fake_user
+from tests.conftest import (
+    make_fake_context,
+    make_fake_message,
+    make_fake_query,
+    make_fake_update,
+    make_fake_user,
+)
 
 
 @pytest.mark.asyncio
@@ -14,26 +24,229 @@ async def test_cmd_entreno_sin_prompt_muestra_uso():
     context = make_fake_context()
     context.args = []
 
-    await cmd_entreno(update, context)
+    estado = await cmd_entreno(update, context)
 
+    assert estado == ConversationHandler.END
     assert msg.texts
     assert "/entreno" in msg.texts[0]
 
 
 @pytest.mark.asyncio
-async def test_cmd_entreno_genera_texto_y_envia_imagen(tmp_path, monkeypatch):
+async def test_cmd_entreno_previsualiza_y_pide_confirmacion_sin_render_final(tmp_path, monkeypatch):
+    from src import config
+    from src.handlers.entreno import CONFIRMAR, cmd_entreno
+
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+
+    msg = make_fake_message()
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    context = make_fake_context()
+    context.args = ["Principal: 4x8 sentadilla descanso 90s"]
+
+    estado = await cmd_entreno(update, context)
+
+    assert estado == CONFIRMAR
+    assert any("sentadilla" in texto.lower() for texto in msg.texts)
+    assert any("Imágenes asignadas" in texto for texto in msg.texts)
+    assert context.bot.send_photo.call_count == 1
+    captions = [llamada.kwargs.get("caption", "") for llamada in context.bot.send_photo.call_args_list]
+    assert any("Previsualización" in caption for caption in captions)
+    datos = [
+        boton.callback_data
+        for fila in msg.reply_markup.inline_keyboard
+        for boton in fila
+    ]
+    assert "ent::confirmar" in datos
+    assert "ent::corregir" in datos
+    sesion = context.user_data["entreno_sesiones"][1]
+    assert [a.key for a in sesion["assignments"]] == ["0:0"]
+
+
+@pytest.mark.asyncio
+async def test_flujo_corregir_sustituye_y_confirma_con_rutas_finales(tmp_path, monkeypatch):
+    from src import config
+    from src.handlers.entreno import (
+        BUSCAR_ALTERNATIVAS,
+        CONFIRMAR,
+        ELEGIR_EJERCICIO,
+        confirmar_entreno,
+        cmd_entreno,
+        elegir_alternativa,
+        elegir_ejercicio,
+        pedir_corregir,
+    )
+
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "cache_only")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+    os.makedirs(tmp_path / "assets", exist_ok=True)
+    Image.new("RGB", (12, 12)).save(tmp_path / "assets" / "pecho__press_banca.png")
+    Image.new("RGB", (12, 12)).save(tmp_path / "assets" / "pecho__press_inclinado.png")
+
+    msg = make_fake_message()
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    context = make_fake_context()
+    context.args = ["Principal: 3x10 press banca"]
+    await cmd_entreno(update, context)
+
+    query_corregir = make_fake_query("ent::corregir", msg=msg)
+    update_corregir = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_corregir)
+    assert await pedir_corregir(update_corregir, context) == ELEGIR_EJERCICIO
+    datos = [b.callback_data for fila in msg.reply_markup.inline_keyboard for b in fila]
+    assert "ent::ej::0" in datos
+
+    query_ejercicio = make_fake_query("ent::ej::0", msg=msg)
+    update_ejercicio = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_ejercicio)
+    assert await elegir_ejercicio(update_ejercicio, context) == BUSCAR_ALTERNATIVAS
+    sesion = context.user_data["entreno_sesiones"][1]
+    indice = next(
+        i for i, op in enumerate(sesion["opciones"]) if op.relative == "pecho__press_inclinado.png"
+    )
+
+    query_alternativa = make_fake_query(f"ent::alt::{indice}", msg=msg)
+    update_alternativa = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_alternativa)
+    assert await elegir_alternativa(update_alternativa, context) == CONFIRMAR
+    assert sesion["assignments"][0].asset.relative == "pecho__press_inclinado.png"
+    assert sesion["objetivo"] is None
+
+    render = MagicMock(return_value=b"PNG")
+    monkeypatch.setattr("src.handlers.entreno.render_workout_image", render)
+    query_confirmar = make_fake_query("ent::confirmar", msg=msg)
+    update_confirmar = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_confirmar)
+
+    estado = await confirmar_entreno(update_confirmar, context)
+
+    assert estado == ConversationHandler.END
+    render.assert_called_once()
+    rutas = render.call_args.args[1]
+    assert rutas["0:0"].endswith("pecho__press_inclinado.png")
+    finales = [
+        llamada for llamada in context.bot.send_photo.call_args_list
+        if str(llamada.kwargs.get("caption", "")).startswith("Ficha visual")
+    ]
+    assert len(finales) == 1
+    assert "entreno_sesiones" not in context.user_data
+
+
+@pytest.mark.asyncio
+async def test_confirmar_fallo_mantiene_sesion_y_reintento_usa_buffer_nuevo(tmp_path, monkeypatch):
+    from src import config
+    from src.handlers.entreno import (
+        CONFIRMAR,
+        confirmar_entreno,
+        cmd_entreno,
+        reintentar_envio,
+    )
+
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+    monkeypatch.setattr("src.utils.telegram.asyncio.sleep", AsyncMock())
+    monkeypatch.setattr("src.handlers.entreno.render_workout_image", MagicMock(return_value=b"PNG"))
+
+    msg = make_fake_message()
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    context = make_fake_context()
+    context.args = ["Principal: 4x8 sentadilla"]
+    await cmd_entreno(update, context)
+    context.bot.send_photo.side_effect = [TimedOut(), TimedOut(), TimedOut(), MagicMock()]
+
+    query = make_fake_query("ent::confirmar", msg=msg)
+    update_confirmar = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query)
+    estado = await confirmar_entreno(update_confirmar, context)
+
+    assert estado == CONFIRMAR
+    assert context.user_data["entreno_sesiones"][1]["envio_fallido"] is True
+    datos = [b.callback_data for fila in msg.reply_markup.inline_keyboard for b in fila]
+    assert "ent::reintentar" in datos
+
+    query_reintento = make_fake_query("ent::reintentar", msg=msg)
+    update_reintento = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_reintento)
+    estado = await reintentar_envio(update_reintento, context)
+
+    assert estado == ConversationHandler.END
+    finales = [
+        llamada for llamada in context.bot.send_photo.call_args_list
+        if str(llamada.kwargs.get("caption", "")).startswith("Ficha visual")
+    ]
+    assert len(finales) == 4
+    assert finales[0].kwargs["photo"] is not finales[-1].kwargs["photo"]
+    assert "entreno_sesiones" not in context.user_data
+
+
+@pytest.mark.asyncio
+async def test_indice_obsoleto_no_descarta_la_sesion(tmp_path, monkeypatch):
+    from src import config
+    from src.handlers.entreno import BUSCAR_ALTERNATIVAS, cmd_entreno, elegir_alternativa
+
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+
+    msg = make_fake_message()
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    context = make_fake_context()
+    context.args = ["Principal: 4x8 sentadilla"]
+    await cmd_entreno(update, context)
+    sesion = context.user_data["entreno_sesiones"][1]
+    sesion["objetivo"] = "0:0"
+    sesion["opciones"] = []
+
+    query = make_fake_query("ent::alt::99", msg=msg)
+    update_invalida = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query)
+
+    estado = await elegir_alternativa(update_invalida, context)
+
+    assert estado == BUSCAR_ALTERNATIVAS
+    assert query.answered
+    assert context.user_data["entreno_sesiones"][1] is sesion
+
+
+@pytest.mark.asyncio
+async def test_cancelarytimeout_limpian_el_estado(tmp_path, monkeypatch):
+    from src import config
+    from src.handlers.entreno import cancelar_entreno, cmd_entreno, timeout_entreno
+
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+
+    msg = make_fake_message()
+    context = make_fake_context()
+    context.args = ["Principal: 4x8 sentadilla"]
+
+    await cmd_entreno(make_fake_update(msg=msg, user=make_fake_user()), context)
+    query_cancelar = make_fake_query("ent::cancelar", msg=msg)
+    update_cancelar = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_cancelar)
+    assert await cancelar_entreno(update_cancelar, context) == ConversationHandler.END
+    assert "entreno_sesiones" not in context.user_data
+
+    await cmd_entreno(make_fake_update(msg=msg, user=make_fake_user()), context)
+    query_timeout = make_fake_query("ent::confirmar", msg=msg)
+    update_timeout = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_timeout)
+    assert await timeout_entreno(update_timeout, context) == ConversationHandler.END
+    assert "entreno_sesiones" not in context.user_data
+
+
+@pytest.mark.asyncio
+async def test_reentrada_reemplaza_la_sesion_anterior(tmp_path, monkeypatch):
     from src import config
     from src.handlers.entreno import cmd_entreno
 
     monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
     monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
 
     msg = make_fake_message()
-    update = make_fake_update(msg=msg, user=make_fake_user())
     context = make_fake_context()
-    context.args = ["Principal: 4x8 sentadilla descanso 90s; 3x10 press banca descanso 60s"]
-
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    context.args = ["Principal: 4x8 sentadilla"]
+    await cmd_entreno(update, context)
+    context.args = ["Principal: 4x8 sentadilla; 3x10 press banca"]
     await cmd_entreno(update, context)
 
-    assert any("sentadilla" in t.lower() for t in msg.texts)
-    context.bot.send_photo.assert_called_once()
+    sesiones = context.user_data["entreno_sesiones"]
+    assert list(sesiones) == [1]
+    assert [a.key for a in sesiones[1]["assignments"]] == ["0:0", "0:1"]

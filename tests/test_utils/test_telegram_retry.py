@@ -66,7 +66,7 @@ async def test_devuelve_primera_respuesta_exitosa():
 
 
 @pytest.mark.asyncio
-async def test_menu_global_sin_actualizar_y_admin_con_actualizar():
+async def test_menu_global_y_admin_solo_con_generacion_y_admin():
     import src.config as config_module
 
     app = AsyncMock()
@@ -79,11 +79,11 @@ async def test_menu_global_sin_actualizar_y_admin_con_actualizar():
     assert len(llamadas) == 2
 
     global_scope = llamadas[0].kwargs["scope"]
-    global_comandos = llamadas[0].args[0]
+    global_comandos = [c.command for c in llamadas[0].args[0]]
     assert isinstance(global_scope, BotCommandScopeAllPrivateChats)
-    assert not any(c.command == "actualizar" for c in global_comandos)
+    assert global_comandos == ["start", "help", "entreno"]
 
     admin_scope = llamadas[1].kwargs["scope"]
-    admin_comandos = llamadas[1].args[0]
+    admin_comandos = [c.command for c in llamadas[1].args[0]]
     assert isinstance(admin_scope, BotCommandScopeChat)
-    assert any(c.command == "actualizar" for c in admin_comandos)
+    assert admin_comandos == ["start", "help", "entreno", "admin"]

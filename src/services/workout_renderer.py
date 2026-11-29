@@ -5,14 +5,15 @@ from __future__ import annotations
 import io
 import logging
 import os
-from typing import List
+from typing import List, Mapping, Sequence
 
 from PIL import Image, ImageDraw, ImageFont
 
 from src import config
 from src.club_palette import PALETTE, STYLE
-from src.models.workout import Workout
+from src.models.workout import Workout, exercise_key
 from src.services.image_provider import resolve_exercise_image
+from src.services.workout_images import ExerciseImageAssignment
 
 logger = logging.getLogger(__name__)
 
@@ -97,8 +98,125 @@ def _paste_logo(img: Image.Image) -> None:
         logger.exception("No se pudo insertar el logo del club")
 
 
-def render_workout_image(workout: Workout) -> bytes:
-    """Genera una ficha visual del entrenamiento como PNG en memoria."""
+def render_assignment_preview(assignments: Sequence[ExerciseImageAssignment]) -> bytes:
+    """Genera una lámina con las imágenes asignadas antes de confirmar el montaje."""
+    font = _load_font(STYLE.font_small_size)
+    heading = _load_font(STYLE.font_body_size)
+    columnas = 2
+    ancho_celda = 420
+    alto_celda = 250
+    miniatura = 170
+    padding = 24
+    cabecera = 96
+    filas = max(1, (len(assignments) + columnas - 1) // columnas)
+    ancho = columnas * ancho_celda + padding * 2
+    alto = cabecera + filas * alto_celda + padding
+
+    img = Image.new("RGB", (ancho, alto), PALETTE.background_rgb)
+    draw = ImageDraw.Draw(img)
+    draw.rectangle([0, 0, ancho, 14], fill=PALETTE.primary_rgb)
+    draw.text(
+        (padding, 34),
+        "Previsualización de imágenes asignadas",
+        fill=PALETTE.text_primary_rgb,
+        font=heading,
+    )
+
+    if not assignments:
+        draw.text(
+            (padding, cabecera + 20),
+            "Sin ejercicios para previsualizar.",
+            fill=PALETTE.text_secondary_rgb,
+            font=font,
+        )
+
+    for indice, asignacion in enumerate(assignments):
+        columna = indice % columnas
+        fila = indice // columnas
+        x = padding + columna * ancho_celda
+        y = cabecera + fila * alto_celda
+        draw.rounded_rectangle(
+            [x, y, x + ancho_celda - 16, y + alto_celda - 16],
+            radius=12,
+            fill=PALETTE.surface_rgb,
+            outline=PALETTE.border_rgb,
+            width=1,
+        )
+
+        thumb_x = x + 12
+        thumb_y = y + 12
+        if asignacion.path:
+            try:
+                with Image.open(asignacion.path) as origen:
+                    miniatura_img = origen.convert("RGB")
+                    miniatura_img.thumbnail((miniatura, miniatura), Image.LANCZOS)
+                img.paste(miniatura_img, (thumb_x, thumb_y))
+            except Exception:
+                logger.warning("No se pudo previsualizar %s", asignacion.path, exc_info=True)
+                draw.rectangle(
+                    [thumb_x, thumb_y, thumb_x + miniatura, thumb_y + miniatura],
+                    fill=PALETTE.background_rgb,
+                    outline=PALETTE.border_rgb,
+                )
+                draw.text(
+                    (thumb_x + 12, thumb_y + miniatura // 2 - 10),
+                    "Sin imagen",
+                    fill=PALETTE.text_secondary_rgb,
+                    font=font,
+                )
+        else:
+            draw.rectangle(
+                [thumb_x, thumb_y, thumb_x + miniatura, thumb_y + miniatura],
+                fill=PALETTE.background_rgb,
+                outline=PALETTE.border_rgb,
+            )
+            draw.text(
+                (thumb_x + 12, thumb_y + miniatura // 2 - 10),
+                "Sin imagen",
+                fill=PALETTE.text_secondary_rgb,
+                font=font,
+            )
+
+        text_x = thumb_x + miniatura + 14
+        text_ancho = ancho_celda - miniatura - 54
+        ty = _draw_wrapped(
+            draw,
+            f"{indice + 1}. {asignacion.exercise_name}",
+            text_x,
+            thumb_y,
+            font,
+            PALETTE.text_primary_rgb,
+            text_ancho,
+        )
+        ty = _draw_wrapped(
+            draw,
+            asignacion.label,
+            text_x,
+            ty + 4,
+            font,
+            PALETTE.text_secondary_rgb,
+            text_ancho,
+        )
+        _draw_wrapped(
+            draw,
+            f"origen: {asignacion.source}",
+            text_x,
+            ty + 4,
+            font,
+            PALETTE.text_secondary_rgb,
+            text_ancho,
+        )
+
+    _paste_logo(img)
+    out = io.BytesIO()
+    img.save(out, format="PNG")
+    return out.getvalue()
+
+
+def render_workout_image(
+    workout: Workout, image_paths: Mapping[str, str] | None = None
+) -> bytes:
+    """Genera la ficha visual del entrenamiento usando las rutas confirmadas si se aportan."""
     width = STYLE.canvas_width
     padding = STYLE.canvas_padding
     body_font = _load_font(STYLE.font_body_size)
@@ -151,7 +269,7 @@ def render_workout_image(workout: Workout) -> bytes:
     y = _draw_wrapped(draw, f"Prompt: {workout.source_prompt}", padding, y, small_font, PALETTE.text_secondary_rgb, content_width)
     y += STYLE.section_spacing
 
-    for block in workout.blocks:
+    for block_index, block in enumerate(workout.blocks):
         draw.rounded_rectangle(
             [padding - 12, y - 10, width - padding + 12, y + 34],
             radius=12,
@@ -165,7 +283,7 @@ def render_workout_image(workout: Workout) -> bytes:
             y = _draw_wrapped(draw, f"Nota: {block.notes}", padding, y, small_font, PALETTE.warning_rgb, content_width)
             y += 4
 
-        for exercise in block.exercises:
+        for exercise_index, exercise in enumerate(block.exercises):
             details = "; ".join(exercise.summary_parts()) or "Sin detalles especificados"
             text_w = content_width - thumb_w - 50
             text_h = _text_height(draw, exercise.name, body_font, text_w)
@@ -183,8 +301,14 @@ def render_workout_image(workout: Workout) -> bytes:
             img_x = padding + 12
             img_y = y + (row_h - thumb_h) // 2
             try:
-                result = resolve_exercise_image(exercise.name)
-                with Image.open(result.path) as ex_img:
+                ruta = (
+                    image_paths.get(exercise_key(block_index, exercise_index))
+                    if image_paths
+                    else None
+                )
+                if not ruta:
+                    ruta = resolve_exercise_image(exercise.name).path
+                with Image.open(ruta) as ex_img:
                     ex_thumb = ex_img.convert("RGB").resize((thumb_w, thumb_h))
                 img.paste(ex_thumb, (img_x, img_y))
             except Exception:

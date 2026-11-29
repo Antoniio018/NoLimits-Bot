@@ -1,9 +1,13 @@
 """Proveedor desacoplado de imágenes de ejercicios con caché local prioritaria.
 
+Convención de la carpeta plana: ``<grupo>__<ejercicio>.png`` o ``<ejercicio>.png``.
+Solo se leen PNG de la raíz; los WebP archivados en ``webp/`` no se cargan.
+
 Flujo:
-1. Normaliza el nombre del ejercicio y busca en la librería local del NAS.
-2. Si no existe, delega en el proveedor configurado y guarda el resultado en caché.
-3. Usa filelock por ejercicio para evitar carreras y escrituras parciales.
+1. Normaliza el nombre y conserva el separador de grupo ``__``.
+2. Busca solo en la raíz de la librería: exacto, sufijo, palabras clave y difuso.
+3. Si no hay imagen, delega en el proveedor configurado y guarda un PNG canónico.
+4. Usa filelock por ejercicio para evitar carreras y escrituras parciales.
 """
 
 from __future__ import annotations
@@ -17,11 +21,15 @@ from typing import Optional, Protocol
 
 from filelock import FileLock
 from PIL import Image, ImageDraw, ImageFont
+from rapidfuzz import fuzz
 
 from src import config
 from src.club_palette import PALETTE, STYLE
 
 logger = logging.getLogger(__name__)
+
+_EXTENSIONES = (".png",)
+_ARCHIVO_WEBP = "webp"
 
 
 class ImageProviderError(RuntimeError):
@@ -35,6 +43,17 @@ class ImageResult:
     exercise_name: str
 
 
+@dataclass(frozen=True)
+class ImageAsset:
+    slug: str
+    path: str
+    relative: str
+    group: str
+    extension: str
+    size: int
+    exercise_slug: str = ""
+
+
 class ExerciseImageProvider(Protocol):
     mode: str
 
@@ -42,17 +61,31 @@ class ExerciseImageProvider(Protocol):
         ...
 
 
+def normalizar_slug(valor: str) -> str:
+    """Sin acentos, en minúsculas y con separadores unificados a ``_``."""
+    texto = unicodedata.normalize("NFKD", valor or "")
+    texto = "".join(ch for ch in texto if not unicodedata.combining(ch))
+    texto = re.sub(r"[^a-z0-9]+", "_", texto.lower())
+    return re.sub(r"_+", "_", texto).strip("_") or "ejercicio"
+
+
 def normalize_exercise_name(name: str) -> str:
-    value = unicodedata.normalize("NFKD", name or "")
-    value = "".join(ch for ch in value if not unicodedata.combining(ch))
-    value = value.lower()
-    value = re.sub(r"[^a-z0-9]+", "_", value)
-    value = re.sub(r"_+", "_", value).strip("_")
-    return value or "ejercicio"
+    return normalizar_slug(name)
 
 
-def exercise_filename(exercise_name: str) -> str:
-    return f"{normalize_exercise_name(exercise_name)}.png"
+def normalizar_nombre_asset(ejercicio: str, grupo: str | None = None) -> str:
+    """Devuelve el stem canónico: ``grupo__ejercicio`` o ``ejercicio``."""
+    slug_ejercicio = normalizar_slug(ejercicio)
+    slug_grupo = normalizar_slug(grupo) if grupo and grupo.strip() else ""
+    return f"{slug_grupo}__{slug_ejercicio}" if slug_grupo else slug_ejercicio
+
+
+def asset_filename(ejercicio: str, grupo: str | None = None) -> str:
+    return f"{normalizar_nombre_asset(ejercicio, grupo)}.png"
+
+
+def exercise_filename(exercise_name: str, group: str | None = None) -> str:
+    return asset_filename(exercise_name, group)
 
 
 def _ensure_dirs() -> str:
@@ -64,7 +97,8 @@ def _ensure_dirs() -> str:
 
 def _lock_for(asset_path: str) -> FileLock:
     assets_dir = _ensure_dirs()
-    lock_name = f"{normalize_exercise_name(os.path.splitext(os.path.basename(asset_path))[0])}.lock"
+    stem = os.path.splitext(os.path.basename(asset_path))[0]
+    lock_name = f"{normalizar_slug(stem).replace('__', '_')}.lock"
     return FileLock(os.path.join(assets_dir, ".locks", lock_name), timeout=30)
 
 
@@ -73,6 +107,259 @@ def _atomic_save(image: Image.Image, path: str) -> None:
     tmp_path = f"{path}.{os.getpid()}.tmp"
     image.save(tmp_path, format="PNG")
     os.replace(tmp_path, path)
+
+
+def _parse_stem(stem: str) -> tuple[str, str, str]:
+    partes = re.split(r"__+", (stem or "").strip().lower(), maxsplit=1)
+    if len(partes) == 2:
+        grupo = normalizar_slug(partes[0])
+        ejercicio = normalizar_slug(partes[1])
+    else:
+        grupo = ""
+        ejercicio = normalizar_slug(partes[0])
+    slug = f"{grupo}__{ejercicio}" if grupo else ejercicio
+    return slug, grupo, ejercicio
+
+
+def listar_imagenes(grupo: str | None = None) -> list[ImageAsset]:
+    """Lista solo los PNG de la raíz; ignora ``webp/``, ``.locks/`` y subcarpetas."""
+    root = _ensure_dirs()
+    grupo_slug = normalizar_slug(grupo) if grupo and grupo.strip() else ""
+    resultados: list[ImageAsset] = []
+
+    with os.scandir(root) as entradas:
+        for entrada in entradas:
+            if (
+                entrada.name.startswith(".")
+                or entrada.name == _ARCHIVO_WEBP
+                or not entrada.is_file()
+            ):
+                continue
+            stem, extension = os.path.splitext(entrada.name)
+            extension = extension.lower()
+            if extension not in _EXTENSIONES:
+                continue
+            slug, grupo_asset, ejercicio_slug = _parse_stem(stem)
+            if grupo_slug and grupo_asset != grupo_slug:
+                continue
+            try:
+                size = entrada.stat().st_size
+            except OSError:
+                size = 0
+            resultados.append(
+                ImageAsset(
+                    slug=slug,
+                    path=entrada.path,
+                    relative=entrada.name,
+                    group=grupo_asset,
+                    extension=extension,
+                    size=size,
+                    exercise_slug=ejercicio_slug,
+                )
+            )
+
+    resultados.sort(
+        key=lambda a: (
+            a.group or "~",
+            a.exercise_slug,
+            a.relative.lower(),
+        )
+    )
+    return resultados
+
+
+def _umbral_fuzzy() -> float:
+    try:
+        return float(config.IMAGE_FUZZY_MIN_SCORE)
+    except (TypeError, ValueError):
+        return 85.0
+
+
+def _dedupe(imagenes: list[ImageAsset]) -> list[ImageAsset]:
+    vistos: set[str] = set()
+    resultado: list[ImageAsset] = []
+    for imagen in imagenes:
+        if imagen.path in vistos:
+            continue
+        vistos.add(imagen.path)
+        resultado.append(imagen)
+    return resultado
+
+
+def _extraer_grupo(consulta_slug: str, grupos: set[str]) -> tuple[str, str]:
+    texto = consulta_slug.replace("__", "_")
+    for grupo in sorted((g for g in grupos if g), key=len, reverse=True):
+        prefijo = f"{grupo}_"
+        if texto.startswith(prefijo):
+            return grupo, texto[len(prefijo):].strip("_")
+    return "", texto.strip("_")
+
+
+def _tokens(slug: str) -> set[str]:
+    return {token for token in slug.replace("__", "_").split("_") if token}
+
+
+def _score_keywords(consulta_slug: str, imagen: ImageAsset) -> float:
+    consulta_tokens = _tokens(consulta_slug)
+    candidato_tokens = _tokens(imagen.slug)
+    if not consulta_tokens or not candidato_tokens:
+        return 0.0
+    return 100.0 * len(consulta_tokens & candidato_tokens) / len(consulta_tokens)
+
+
+def _score_fuzzy(consulta_slug: str, imagen: ImageAsset) -> float:
+    consulta = consulta_slug.replace("__", "_")
+    candidato = imagen.slug.replace("__", "_")
+    return max(
+        fuzz.WRatio(consulta, candidato),
+        fuzz.token_sort_ratio(consulta, candidato),
+        fuzz.token_set_ratio(consulta, candidato),
+    )
+
+
+def _puntuar(consulta_slug: str, imagen: ImageAsset, grupo_hint: str) -> float:
+    score = max(_score_keywords(consulta_slug, imagen), _score_fuzzy(consulta_slug, imagen))
+    if grupo_hint and imagen.group != grupo_hint:
+        score -= 10
+    return score
+
+
+def buscar_candidatos_imagen(texto: str, limite: int = 5) -> list[ImageAsset]:
+    """Devuelve candidatos existentes ordenados por palabras clave/fuzzy."""
+    consulta = normalizar_slug(texto)
+    imagenes = listar_imagenes()
+    if not imagenes or limite <= 0:
+        return []
+
+    grupos = {imagen.group for imagen in imagenes if imagen.group}
+    grupo_hint, _ = _extraer_grupo(consulta, grupos)
+    umbral = _umbral_fuzzy()
+    puntuados = [
+        (_puntuar(consulta, imagen, grupo_hint), imagen) for imagen in imagenes
+    ]
+    puntuados = [(score, imagen) for score, imagen in puntuados if score >= umbral]
+    puntuados.sort(
+        key=lambda item: (
+            -item[0],
+            bool(item[1].group),
+            item[1].exercise_slug,
+        )
+    )
+    return [imagen for _, imagen in puntuados[:limite]]
+
+
+def resolver_ruta_imagen(exercise_name: str, solo_exacto: bool = False) -> ImageAsset | None:
+    texto = (exercise_name or "").strip()
+    if not texto:
+        return None
+
+    consulta = normalizar_slug(texto)
+    imagenes = listar_imagenes()
+    if not imagenes:
+        return None
+
+    grupos = {imagen.group for imagen in imagenes if imagen.group}
+    grupo_hint, resto = _extraer_grupo(consulta, grupos)
+    objetivo = f"{grupo_hint}__{resto}" if grupo_hint else resto
+
+    exactos = [
+        imagen
+        for imagen in imagenes
+        if imagen.exercise_slug == resto
+        and (not grupo_hint or imagen.group == grupo_hint)
+    ]
+    exactos += [
+        imagen
+        for imagen in imagenes
+        if imagen.slug.replace("__", "_") == consulta.replace("__", "_")
+    ]
+    if grupo_hint:
+        exactos += [
+            imagen
+            for imagen in imagenes
+            if imagen.exercise_slug == resto and not imagen.group
+        ]
+        preferidos = [imagen for imagen in exactos if imagen.group == grupo_hint]
+        if preferidos:
+            exactos = preferidos
+    else:
+        genericos = [imagen for imagen in exactos if not imagen.group]
+        if genericos:
+            exactos = genericos
+
+    exactos = _dedupe(exactos)
+    if exactos:
+        return exactos[0]
+    if solo_exacto:
+        return None
+
+    sufijos = _dedupe([imagen for imagen in imagenes if imagen.exercise_slug == resto])
+    if grupo_hint:
+        preferidos = [imagen for imagen in sufijos if imagen.group == grupo_hint]
+        if preferidos:
+            sufijos = preferidos
+    if sufijos:
+        logger.info("Imagen por sufijo '%s' -> %s", texto, sufijos[0].relative)
+        return sufijos[0]
+
+    puntuados = [(_puntuar(consulta, imagen, grupo_hint), imagen) for imagen in imagenes]
+    mejor_score, mejor = min(
+        puntuados,
+        key=lambda item: (
+            -item[0],
+            bool(item[1].group),
+            item[1].exercise_slug,
+        ),
+        default=(-1.0, None),
+    )
+    if mejor is not None and mejor_score >= _umbral_fuzzy():
+        logger.info(
+            "Imagen por keywords/fuzzy '%s' -> %s (%.1f)",
+            texto,
+            mejor.relative,
+            mejor_score,
+        )
+        return mejor
+    return None
+
+
+def _ruta_para_nuevo_asset(exercise_name: str) -> str:
+    consulta = normalizar_slug(exercise_name)
+    grupos = {imagen.group for imagen in listar_imagenes() if imagen.group}
+    grupo_hint, resto = _extraer_grupo(consulta, grupos)
+    return os.path.join(_ensure_dirs(), f"{normalizar_nombre_asset(resto, grupo_hint)}.png")
+
+
+def invalidar_cache_imagen(exercise_name: str) -> bool:
+    imagen = resolver_ruta_imagen(exercise_name, solo_exacto=True)
+    if imagen is None:
+        return False
+    with _lock_for(imagen.path):
+        if not os.path.exists(imagen.path):
+            return False
+        os.remove(imagen.path)
+        logger.info("Imagen eliminada de la caché: %s", imagen.relative)
+        return True
+
+
+def regenerar_imagen(exercise_name: str) -> ImageResult:
+    imagen = resolver_ruta_imagen(exercise_name, solo_exacto=True)
+    if imagen is not None:
+        destino = os.path.join(_ensure_dirs(), f"{imagen.slug}.png")
+    else:
+        destino = _ruta_para_nuevo_asset(exercise_name)
+
+    with _lock_for(destino):
+        if (
+            imagen is not None
+            and os.path.abspath(imagen.path) != os.path.abspath(destino)
+            and os.path.exists(imagen.path)
+        ):
+            os.remove(imagen.path)
+        if os.path.exists(destino):
+            os.remove(destino)
+        _atomic_save(generate_mock_exercise_image(exercise_name), destino)
+    return ImageResult(path=destino, source="mock", exercise_name=exercise_name)
 
 
 def _load_font(size: int) -> ImageFont.ImageFont:
@@ -140,14 +427,16 @@ class LocalMockImageProvider:
     mode = "mock"
 
     def get_image(self, exercise_name: str) -> ImageResult:
-        assets_dir = _ensure_dirs()
-        path = os.path.join(assets_dir, exercise_filename(exercise_name))
-        lock = _lock_for(path)
-        with lock:
-            if os.path.exists(path):
-                return ImageResult(path=path, source="cache", exercise_name=exercise_name)
-            image = generate_mock_exercise_image(exercise_name)
-            _atomic_save(image, path)
+        imagen = resolver_ruta_imagen(exercise_name)
+        if imagen is not None:
+            return ImageResult(path=imagen.path, source="cache", exercise_name=exercise_name)
+
+        path = _ruta_para_nuevo_asset(exercise_name)
+        with _lock_for(path):
+            imagen = resolver_ruta_imagen(exercise_name)
+            if imagen is not None:
+                return ImageResult(path=imagen.path, source="cache", exercise_name=exercise_name)
+            _atomic_save(generate_mock_exercise_image(exercise_name), path)
             logger.info("Imagen mock generada en caché: %s", path)
             return ImageResult(path=path, source="mock", exercise_name=exercise_name)
 
@@ -156,12 +445,9 @@ class CacheOnlyImageProvider:
     mode = "cache_only"
 
     def get_image(self, exercise_name: str) -> ImageResult:
-        assets_dir = _ensure_dirs()
-        path = os.path.join(assets_dir, exercise_filename(exercise_name))
-        lock = _lock_for(path)
-        with lock:
-            if os.path.exists(path):
-                return ImageResult(path=path, source="cache", exercise_name=exercise_name)
+        imagen = resolver_ruta_imagen(exercise_name)
+        if imagen is not None:
+            return ImageResult(path=imagen.path, source="cache", exercise_name=exercise_name)
         raise ImageProviderError(
             f"No hay imagen en caché para '{exercise_name}' y IMAGE_PROVIDER_MODE=cache_only."
         )
@@ -171,32 +457,27 @@ class ConfiguredAIImageProvider:
     """Punto de extensión para una API de IA generativa real.
 
     No se integra con ningún proveedor de pago por defecto. Para activarlo en el
-    futuro, implementar la llamada HTTP usando IMAGE_API_URL/KEY/MODEL y devolver
-    bytes PNG, guardándolos en la caché local.
+    futuro, implementar la llamada HTTP usando IMAGE_API_URL/KEY/MODEL y guardar
+    el PNG resultante con ``_ruta_para_nuevo_asset``.
     """
 
     mode = "ai"
 
     def get_image(self, exercise_name: str) -> ImageResult:
-        assets_dir = _ensure_dirs()
-        path = os.path.join(assets_dir, exercise_filename(exercise_name))
-        lock = _lock_for(path)
-        with lock:
-            if os.path.exists(path):
-                return ImageResult(path=path, source="cache", exercise_name=exercise_name)
+        imagen = resolver_ruta_imagen(exercise_name)
+        if imagen is not None:
+            return ImageResult(path=imagen.path, source="cache", exercise_name=exercise_name)
 
-            if not config.IMAGE_API_URL:
-                raise ImageProviderError(
-                    "IMAGE_PROVIDER_MODE=ai pero IMAGE_API_URL no está configurado. "
-                    "Añade la integración del proveedor o usa IMAGE_PROVIDER_MODE=mock/cache_only."
-                )
-
-            # Punto de conexión futuro: llamar a la API, obtener bytes de imagen y guardarlos.
-            # Se deja explícito para evitar asumir un proveedor de pago concreto.
+        if not config.IMAGE_API_URL:
             raise ImageProviderError(
-                "Proveedor IA no implementado. Configura la integración en "
-                "src/services/image_provider.py o usa IMAGE_PROVIDER_MODE=mock."
+                "IMAGE_PROVIDER_MODE=ai pero IMAGE_API_URL no está configurado. "
+                "Añade la integración del proveedor o usa IMAGE_PROVIDER_MODE=mock/cache_only."
             )
+
+        raise ImageProviderError(
+            "Proveedor IA no implementado. Configura la integración en "
+            "src/services/image_provider.py o usa IMAGE_PROVIDER_MODE=mock."
+        )
 
 
 def get_image_provider(mode: Optional[str] = None) -> ExerciseImageProvider:
@@ -211,7 +492,13 @@ def get_image_provider(mode: Optional[str] = None) -> ExerciseImageProvider:
 
 
 def resolve_exercise_image(exercise_name: str, mode: Optional[str] = None) -> ImageResult:
-    if not exercise_name or not exercise_name.strip():
+    nombre = (exercise_name or "").strip()
+    if not nombre:
         raise ImageProviderError("El nombre del ejercicio está vacío.")
+
+    imagen = resolver_ruta_imagen(nombre)
+    if imagen is not None:
+        return ImageResult(path=imagen.path, source="cache", exercise_name=nombre)
+
     provider = get_image_provider(mode)
-    return provider.get_image(exercise_name.strip())
+    return provider.get_image(nombre)

@@ -1,12 +1,20 @@
-import logging
-
 from telegram import Update
 from telegram.ext import ContextTypes
 
-from src.utils.auth import rechazar_si_no_autorizado
+from src.utils.auth import rechazar_si_no_autorizado, usuario_admin
 from src.utils.telegram import responder_con_teclado
 
-logger = logging.getLogger(__name__)
+
+def _texto_acciones(update: Update | None = None) -> str:
+    texto = (
+        "Acciones disponibles:\n"
+        "/start - Mostrar este mensaje\n"
+        "/help - Ver las acciones disponibles\n"
+        "/entreno <prompt> - Generar un entrenamiento y su ficha visual desde el nombre de un ejercicio o una indicación\n"
+    )
+    if update is not None and usuario_admin(update):
+        texto += "/admin - Abrir el panel de administración (solo administradores)\n"
+    return texto
 
 
 async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -14,10 +22,23 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     await responder_con_teclado(
         update,
-        "Bienvenido. Comandos disponibles:\n"
-        "/buscar - buscar un entrenamiento por tipo y subtipo\n"
-        "/buscar <palabra> - buscar por texto en nombres de PDF\n"
-        "/entreno <prompt> - generar entrenamiento e imagen desde texto\n"
-        "/actualizar - regenerar el índice de PDFs (solo administradores)\n"
-        "/etiquetas - gestionar etiquetas de los entrenamientos",
+        "Bienvenido al bot de entrenamientos.\n\n" + _texto_acciones(update),
     )
+
+
+async def cmd_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if await rechazar_si_no_autorizado(update):
+        return
+    await responder_con_teclado(update, _texto_acciones(update))
+
+
+async def cmd_text_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if await rechazar_si_no_autorizado(update):
+        return
+    texto = (update.message.text or "").strip()
+    if texto == "🤖 Generar entrenamiento":
+        from src.handlers.entreno import cmd_entreno
+
+        await cmd_entreno(update, context)
+    elif texto == "❓ Ayuda":
+        await cmd_help(update, context)

@@ -1,17 +1,9 @@
 import asyncio
 import logging
-import os
 
-from telegram import (
-    InlineKeyboardButton,
-    InlineKeyboardMarkup,
-    KeyboardButton,
-    ReplyKeyboardMarkup,
-    Update,
-    InputFile,
-)
+from telegram import KeyboardButton, ReplyKeyboardMarkup, Update
 from telegram.error import NetworkError, RetryAfter, TimedOut
-from telegram.ext import Application, ContextTypes
+from telegram.ext import Application
 
 from src import config
 
@@ -43,8 +35,8 @@ async def api_call_with_retry(coro_factory, max_retries=3):
 def construir_teclado_principal() -> ReplyKeyboardMarkup:
     botones = [
         [
-            KeyboardButton("🔍 Buscar entrenamiento"),
-            KeyboardButton("🏷️ Gestionar etiquetas"),
+            KeyboardButton("🤖 Generar entrenamiento"),
+            KeyboardButton("❓ Ayuda"),
         ]
     ]
     return ReplyKeyboardMarkup(
@@ -74,12 +66,11 @@ async def configurar_menu_comandos(application: Application) -> None:
 
     comandos_base = [
         BotCommand("start", "Iniciar el bot y mostrar acciones rápidas"),
-        BotCommand("buscar", "Buscar entrenamientos por texto o navegar por tipos"),
-        BotCommand("entreno", "Generar un entrenamiento e imagen desde un prompt"),
-        BotCommand("etiquetas", "Gestionar etiquetas de los entrenamientos"),
+        BotCommand("help", "Ver las acciones disponibles"),
+        BotCommand("entreno", "Generar un entrenamiento desde un nombre o prompt"),
     ]
     comandos_admin = comandos_base + [
-        BotCommand("actualizar", "Actualizar el índice desde la carpeta de PDFs"),
+        BotCommand("admin", "Abrir el panel de administración"),
     ]
 
     try:
@@ -100,70 +91,3 @@ async def configurar_menu_comandos(application: Application) -> None:
             )
         except Exception:
             logger.exception("No se pudo configurar el menú de comandos para el admin %s", user_id)
-
-
-def crear_teclado_paginado(
-    elementos: list,
-    pagina_actual: int,
-    accion: str,
-    elementos_por_pagina: int = 5,
-) -> InlineKeyboardMarkup:
-    inicio = pagina_actual * elementos_por_pagina
-    fin = inicio + elementos_por_pagina
-    elementos_pagina = elementos[inicio:fin]
-
-    botones = []
-    for i, elemento in enumerate(elementos_pagina):
-        indice_real = inicio + i
-        botones.append(
-            [InlineKeyboardButton(elemento["etiqueta"], callback_data=f"{accion}::{indice_real}")]
-        )
-
-    navegacion = []
-    if pagina_actual > 0:
-        navegacion.append(
-            InlineKeyboardButton("⬅️ Anterior", callback_data=f"pagina::{accion}::{pagina_actual - 1}")
-        )
-    if fin < len(elementos):
-        navegacion.append(
-            InlineKeyboardButton("Siguiente ➡️", callback_data=f"pagina::{accion}::{pagina_actual + 1}")
-        )
-
-    if navegacion:
-        botones.append(navegacion)
-
-    return InlineKeyboardMarkup(botones)
-
-
-async def enviar_entrenamiento(context: ContextTypes.DEFAULT_TYPE, chat_id: int, entrenamiento: dict) -> None:
-    ruta = entrenamiento["archivo"]
-    if not os.path.exists(ruta):
-        await api_call_with_retry(
-            lambda: context.bot.send_message(
-                chat_id=chat_id,
-                text=f"Aviso: no se encontró el archivo {ruta}",
-            )
-        )
-        return
-
-    tags = entrenamiento.get("tags", [])
-    if tags:
-        caption = ", ".join(tags)
-    else:
-        caption = (
-            entrenamiento.get("nombre", "")
-            or os.path.splitext(os.path.basename(ruta))[0]
-        )
-
-    await api_call_with_retry(
-        lambda: _send_pdf_with_retry(context, chat_id, ruta, caption)
-    )
-
-
-async def _send_pdf_with_retry(context: ContextTypes.DEFAULT_TYPE, chat_id: int, ruta: str, caption: str) -> None:
-    with open(ruta, "rb") as pdf_file:
-        await context.bot.send_document(
-            chat_id=chat_id,
-            document=pdf_file,
-            caption=caption,
-        )

@@ -26,6 +26,9 @@ def make_fake_message() -> MagicMock:
 
 def make_fake_update(msg: MagicMock = None, user: MagicMock = None, callback_query: MagicMock = None) -> MagicMock:
     update = MagicMock()
+    chat = MagicMock()
+    chat.id = 1
+    update.effective_chat = chat
     update.effective_message = msg
     update.message = msg
     update.effective_user = user
@@ -52,7 +55,6 @@ def make_fake_query(data: str, msg: MagicMock = None) -> MagicMock:
 def make_fake_context() -> AsyncMock:
     context = AsyncMock()
     context.bot = AsyncMock()
-    context.bot.send_document = AsyncMock()
     context.bot.send_photo = AsyncMock()
     context.bot.send_message = AsyncMock()
     context.user_data = {}

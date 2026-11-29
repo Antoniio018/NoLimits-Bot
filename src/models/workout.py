@@ -6,6 +6,11 @@ from dataclasses import dataclass, field
 from typing import List, Optional
 
 
+def exercise_key(block_index: int, exercise_index: int) -> str:
+    """Clave estable que identifica un ejercicio dentro de un Workout."""
+    return f"{block_index}:{exercise_index}"
+
+
 @dataclass
 class Exercise:
     name: str

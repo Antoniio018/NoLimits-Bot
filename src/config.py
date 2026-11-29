@@ -32,16 +32,16 @@ for valor in raw_admins.split(","):
         logging.getLogger(__name__).warning("ID de admin inválido ignorado: %s", valor)
 
 RUTA_DATA = os.path.join(BASE_DIR, "data")
-RUTA_CARPETA_PDF = os.path.join(BASE_DIR, "Entrenamientos_PDF")
-RUTA_JSON = os.path.join(RUTA_DATA, "datos.json")
-RUTA_CACHE = os.path.join(RUTA_DATA, "cache")
-RUTA_JSON_LEGACY = os.path.join(BASE_DIR, "datos.json")
 RUTA_PERSISTENCIA = os.path.join(RUTA_DATA, "bot_data.pickle")
 LOG_DIR = os.path.join(BASE_DIR, "logs")
 
 # Generación de entrenamientos e imágenes de ejercicios.
 # IMAGE_PROVIDER_MODE: mock (default, Pillow local), ai (futuro), cache_only (solo caché local).
 IMAGE_PROVIDER_MODE = os.getenv("IMAGE_PROVIDER_MODE", "mock").strip().lower()
+try:
+    IMAGE_FUZZY_MIN_SCORE = float(os.getenv("IMAGE_FUZZY_MIN_SCORE", "85"))
+except ValueError:
+    IMAGE_FUZZY_MIN_SCORE = 85.0
 IMAGE_API_URL = os.getenv("IMAGE_API_URL", "").strip()
 IMAGE_API_KEY = os.getenv("IMAGE_API_KEY", "").strip()
 IMAGE_MODEL = os.getenv("IMAGE_MODEL", "").strip()

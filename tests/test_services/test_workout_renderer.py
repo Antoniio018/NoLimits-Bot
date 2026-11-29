@@ -1,10 +1,12 @@
 from io import BytesIO
+from unittest.mock import MagicMock
 
 from PIL import Image
 
 from src import config
+from src.services.workout_images import resolve_workout_images
 from src.services.workout_parser import parse_workout_prompt
-from src.services.workout_renderer import render_workout_image
+from src.services.workout_renderer import render_assignment_preview, render_workout_image
 
 
 def test_render_workout_image_smoke(tmp_path, monkeypatch):
@@ -43,3 +45,32 @@ def test_render_workout_image_without_logo(tmp_path, monkeypatch):
     workout = parse_workout_prompt("Principal: 4x8 sentadilla descanso 90s")
     png = render_workout_image(workout)
     assert Image.open(BytesIO(png)).format == "PNG"
+
+
+def test_render_assignment_preview_genera_png(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+
+    workout = parse_workout_prompt("Principal: 4x8 sentadilla descanso 90s")
+    asignaciones = resolve_workout_images(workout)
+
+    img = Image.open(BytesIO(render_assignment_preview(asignaciones)))
+    assert img.format == "PNG"
+    assert img.size[0] > 0 and img.size[1] > 0
+
+
+def test_render_workout_image_usa_rutas_confirmadas(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+    Image.new("RGB", (20, 20), (10, 10, 10)).save(tmp_path / "confirmada.png")
+
+    resolver = MagicMock(side_effect=AssertionError("no debe resolver de nuevo"))
+    monkeypatch.setattr("src.services.workout_renderer.resolve_exercise_image", resolver)
+
+    workout = parse_workout_prompt("Principal: 4x8 sentadilla descanso 90s")
+    png = render_workout_image(workout, {"0:0": str(tmp_path / "confirmada.png")})
+
+    assert Image.open(BytesIO(png)).format == "PNG"
+    resolver.assert_not_called()
