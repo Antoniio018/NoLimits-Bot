@@ -1,7 +1,8 @@
+import pytest
 from PIL import Image
 
 from src import config
-from src.services.image_provider import listar_imagenes
+from src.services.image_provider import es_placeholder, listar_imagenes
 from src.services.workout_images import (
     aplicar_reemplazo,
     buscar_alternativas,
@@ -59,6 +60,78 @@ def test_buscar_alternativas_usa_grupo_y_excluye_actual(tmp_path, monkeypatch):
     rutas = [op.relative for op in opciones]
     assert "pecho__press_inclinado.png" in rutas
     assert asignacion.asset.relative not in rutas
+
+
+@pytest.mark.parametrize("conector", ["y", "+"])
+def test_nombre_compuesto_resuelve_una_parte_y_ofrece_la_otra(
+    tmp_path, monkeypatch, conector
+):
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "cache_only")
+    _crear_assets(tmp_path, ["flexiones.png", "extensiones_triceps.png"])
+
+    workout = parse_workout_prompt(f"Principal: 3x10 flexiones {conector} extensiones")
+    assert len(workout.blocks[0].exercises) == 1
+    asignacion = resolve_workout_images(workout)[0]
+    opciones = buscar_alternativas(asignacion)
+
+    assert asignacion.match == "aproximada"
+    assert opciones
+    assert all(opcion.path != asignacion.path for opcion in opciones)
+    assert any(opcion.relative in {"flexiones.png", "extensiones_triceps.png"} for opcion in opciones)
+    assert len(opciones) == 1
+
+
+def test_nombre_compuesto_sin_imagenes_usa_placeholder(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    _crear_assets(tmp_path, ["sentadilla.png"])
+
+    workout = parse_workout_prompt("Principal: 3x10 flexiones y extensiones")
+    asignacion = resolve_workout_images(workout)[0]
+
+    assert len(workout.blocks[0].exercises) == 1
+    assert asignacion.source == "mock"
+    assert asignacion.path is not None
+    assert es_placeholder(asignacion.path)
+
+
+def test_prompt_biceps_con_polea_y_concentrado_resuelve_cache_y_alternativas(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "cache_only")
+    _crear_assets(
+        tmp_path,
+        [
+            "biceps__curl_barra_z.png",
+            "biceps__curl_cable_barra_recta_polea_baja.png",
+            "biceps__curl_cable_polea_alta.png",
+            "biceps__curl_cable_polea_baja.png",
+            "biceps__curl_concentrado_mancuernas.png",
+            "biceps__curl_cuerda_polea.png",
+            "biceps__curl_inclinado_mancuernas.png",
+            "biceps__curl_predicador_barra_z.png",
+        ],
+    )
+
+    workout = parse_workout_prompt(
+        "Principal: 3 x 12 biceps polea y 4 x 10 concentrado biceps"
+    )
+    asignaciones = resolve_workout_images(workout)
+    alternativas = buscar_alternativas(asignaciones[0])
+
+    assert [a.exercise_name for a in asignaciones] == ["biceps polea", "concentrado biceps"]
+    assert asignaciones[0].asset.relative in {
+        "biceps__curl_cable_barra_recta_polea_baja.png",
+        "biceps__curl_cable_polea_alta.png",
+        "biceps__curl_cable_polea_baja.png",
+        "biceps__curl_cuerda_polea.png",
+    }
+    assert asignaciones[0].match == "aproximada"
+    assert asignaciones[1].asset.relative == "biceps__curl_concentrado_mancuernas.png"
+    assert alternativas
+    assert all(opcion.path != asignaciones[0].path for opcion in alternativas)
 
 
 def test_buscar_alternativas_con_texto_libre(tmp_path, monkeypatch):

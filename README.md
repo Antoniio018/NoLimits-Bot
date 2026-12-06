@@ -13,10 +13,10 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 |---|---:|---:|---:|---:|
 | Aplicación | 6 | 33 | 0 | 0 |
 | Handlers | 4 | 59 | 1 | 0 |
-| Servicios | 5 | 80 | 0 | 0 |
+| Servicios | 5 | 82 | 0 | 0 |
 | Modelos | 2 | 7 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
-| Tests | 21 | 230 | 0 | 0 |
+| Tests | 21 | 234 | 0 | 0 |
 | Infraestructura | 14 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -37,7 +37,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Coincidencias aproximadas visibles en preview y confirmación explícita.
 - Carga directa de imágenes reales desde Telegram en el panel admin.
 - Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.
-- Suite actual: 243 passed, 7 warnings informativos de PTB.
+- Suite actual: 254 passed, 7 warnings informativos de PTB.
 
 ### Mapa por archivo
 
@@ -54,7 +54,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `src/handlers/entreno.py` | Handlers | Flujo de generación, corrección y envío de entrenamientos | 33 | [x] Hecho | 1 |
 | `src/handlers/start.py` | Handlers | Comandos start y help y botones del teclado principal | 4 | [x] Hecho | 0 |
 | `src/services/__init__.py` | Servicios | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `src/services/image_provider.py` | Servicios | Resolución de imágenes, caché plana, fuzzy, locks y proveedores | 52 | [x] Hecho | 0 |
+| `src/services/image_provider.py` | Servicios | Resolución de imágenes, caché plana, fuzzy, locks y proveedores | 54 | [x] Hecho | 0 |
 | `src/services/workout_images.py` | Servicios | Asignación de imágenes y alternativas a ejercicios | 12 | [x] Hecho | 0 |
 | `src/services/workout_parser.py` | Servicios | Parseo del prompt en modelo Workout | 8 | [x] Hecho | 0 |
 | `src/services/workout_renderer.py` | Servicios | Renderizado Pillow de previews y fichas finales | 8 | [x] Hecho | 0 |
@@ -76,8 +76,8 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_persistence.py` | Tests | Tests de versionado de sesiones, recuperación de pickle corrupto y reintento de arranque | 10 | [x] Hecho | 0 |
 | `tests/test_readme_status.py` | Tests | Tests de coherencia del bloque de estado del README | 3 | [x] Hecho | 0 |
 | `tests/test_services/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `tests/test_services/test_image_provider.py` | Tests | Tests de caché, fuzzy, locks y regeneración de imágenes | 23 | [x] Hecho | 0 |
-| `tests/test_services/test_workout_images.py` | Tests | Tests de asignación y alternativas de imágenes | 6 | [x] Hecho | 0 |
+| `tests/test_services/test_image_provider.py` | Tests | Tests de caché, fuzzy, locks y regeneración de imágenes | 24 | [x] Hecho | 0 |
+| `tests/test_services/test_workout_images.py` | Tests | Tests de asignación y alternativas de imágenes | 9 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 28 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_parser_anexo_b.py` | Tests | Batería completa de casos del Anexo B para el parser | 40 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 8 | [x] Hecho | 0 |
@@ -316,15 +316,17 @@ Estado: [x] Hecho
 - [x] Hecho `listar_imagenes()` — Lista PNG de la raíz e ignora entradas no archivo.
 - [x] Hecho `_umbral_fuzzy()` — Lee el umbral de matching difuso.
 - [x] Hecho `_dedupe()` — Elimina imágenes duplicadas.
-- [x] Hecho `_extraer_grupo()` — Extrae pista de grupo del texto.
+- [x] Hecho `_extraer_grupo()` — Extrae un grupo aunque aparezca en cualquier posición.
 - [x] Hecho `_singularizar()` — Normaliza plurales simples para scoring.
 - [x] Hecho `_tokens()` — Tokeniza un slug.
-- [x] Hecho `_score_keywords()` — Puntúa coincidencias por palabras clave.
-- [x] Hecho `_score_fuzzy()` — Puntúa coincidencias difusas con rapidfuzz.
-- [x] Hecho `_puntuar()` — Combina grupo, keywords y fuzzy.
-- [x] Hecho `_orden_por_cercania()` — Desempata candidatos por cercanía de longitud.
+- [x] Hecho `_tokens_con_alias()` — Aplica sinónimos configurados y predeterminados a los tokens.
+- [x] Hecho `_partes_consulta_compuesta()` — Separa alternativas unidas por y o por más.
+- [x] Hecho `_score_keywords()` — Puntúa cobertura con penalización acotada por tokens extra.
+- [x] Hecho `_score_fuzzy()` — Puntúa similitud difusa sin incluir el token de grupo.
+- [x] Hecho `_puntuar()` — Combina cobertura, similitud difusa y penalización de grupo.
+- [x] Hecho `_orden_por_cercania()` — Desempata por cobertura, tokens extra, grupo y orden estable.
 - [x] Hecho `buscar_candidatos_imagen()` — Busca candidatos en la librería local.
-- [x] Hecho `resolver_coincidencia_imagen()` — Devuelve el asset y su nivel de confianza.
+- [x] Hecho `resolver_coincidencia_imagen()` — Resuelve imágenes directas o por partes de un nombre compuesto.
 - [x] Hecho `resolver_ruta_imagen()` — Resuelve exacto, sufijo, keywords y fuzzy.
 - [x] Hecho `_ruta_para_nuevo_asset()` — Calcula la ruta del nuevo PNG real.
 - [x] Hecho `_ruta_placeholder()` — Calcula la ruta dentro de .placeholders.
@@ -355,7 +357,7 @@ Estado: [x] Hecho
 - [x] Hecho `_asset_desde_ruta()` — Construye un ImageAsset desde una ruta.
 - [x] Hecho `resolve_workout_images()` — Asigna imágenes a todos los ejercicios.
 - [x] Hecho `_sin_actual()` — Filtra alternativas excluyendo la imagen actual.
-- [x] Hecho `buscar_alternativas()` — Busca alternativas por grupo y fuzzy.
+- [x] Hecho `buscar_alternativas()` — Incluye alternativas de cada parte resuelta de un nombre compuesto.
 - [x] Hecho `aplicar_reemplazo()` — Reemplaza una asignación de forma inmutable.
 - [x] Hecho `rutas_confirmadas()` — Devuelve las rutas finales confirmadas.
 - [x] Hecho `descripcion_coincidencia()` — Etiqueta legible del origen y la confianza.
@@ -670,6 +672,7 @@ Estado: [x] Hecho
 - [x] Hecho `test_listar_imagenes_filtra_por_grupo_y_ignora_webp()` — Cubre listar imagenes filtra por grupo y ignora webp.
 - [x] Hecho `test_busca_por_palabras_clave_y_fuzzy()` — Cubre busca por palabras clave y fuzzy.
 - [x] Hecho `test_resolucion_aproximada_registra_consulta_y_candidato()` — Cubre resolucion aproximada registra consulta y candidato.
+- [x] Hecho `test_consultas_biceps_resuelven_con_cobertura_completa()` — Cubre consultas biceps resuelven con cobertura completa.
 - [x] Hecho `test_invalidar_cache_imagen_solo_exacto()` — Cubre invalidar cache imagen solo exacto.
 - [x] Hecho `test_regenerar_imagen_no_sobrescribe_una_imagen_real()` — Cubre regenerar imagen no sobrescribe una imagen real.
 - [x] Hecho `test_regenerar_imagen_actualiza_placeholder_aislado()` — Cubre regenerar imagen actualiza placeholder aislado.
@@ -692,6 +695,9 @@ Estado: [x] Hecho
 - [x] Hecho `test_resolve_workout_images_mantiene_orden_y_origen()` — Cubre resolve workout images mantiene orden y origen.
 - [x] Hecho `test_resolve_workout_images_marca_sin_imagen_en_cache_only()` — Cubre resolve workout images marca sin imagen en cache only.
 - [x] Hecho `test_buscar_alternativas_usa_grupo_y_excluye_actual()` — Cubre buscar alternativas usa grupo y excluye actual.
+- [x] Hecho `test_nombre_compuesto_resuelve_una_parte_y_ofrece_la_otra()` — Cubre nombre compuesto resuelve una parte y ofrece la otra.
+- [x] Hecho `test_nombre_compuesto_sin_imagenes_usa_placeholder()` — Cubre nombre compuesto sin imagenes usa placeholder.
+- [x] Hecho `test_prompt_biceps_con_polea_y_concentrado_resuelve_cache_y_alternativas()` — Cubre prompt biceps con polea y concentrado resuelve cache y alternativas.
 - [x] Hecho `test_buscar_alternativas_con_texto_libre()` — Cubre buscar alternativas con texto libre.
 - [x] Hecho `test_aplicar_reemplazo_solo_cambia_la_asignacion_elegida()` — Cubre aplicar reemplazo solo cambia la asignacion elegida.
 

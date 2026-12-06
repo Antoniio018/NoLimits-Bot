@@ -261,6 +261,99 @@ def test_resolucion_aproximada_registra_consulta_y_candidato(tmp_path, monkeypat
     assert "press_banca.png" in caplog.text
 
 
+@pytest.mark.parametrize(
+    ("consulta", "esperados", "coincidencia_esperada"),
+    [
+        (
+            "biceps polea",
+            {
+                "biceps__curl_cable_barra_recta_polea_baja.png",
+                "biceps__curl_cable_polea_alta.png",
+                "biceps__curl_cable_polea_baja.png",
+                "biceps__curl_cuerda_polea.png",
+            },
+            "aproximada",
+        ),
+        (
+            "biceps polea alias",
+            {
+                "biceps__curl_cable_barra_recta_polea_baja.png",
+                "biceps__curl_cable_polea_alta.png",
+                "biceps__curl_cable_polea_baja.png",
+                "biceps__curl_cuerda_polea.png",
+            },
+            "aproximada",
+        ),
+        (
+            "concentrado biceps",
+            {"biceps__curl_concentrado_mancuernas.png"},
+            "aproximada",
+        ),
+        (
+            "curl concentrado",
+            {"biceps__curl_concentrado_mancuernas.png"},
+            "aproximada",
+        ),
+        (
+            "predicador",
+            {"biceps__curl_predicador_barra_z.png"},
+            "alias",
+        ),
+        ("sentadilla", None, None),
+        (
+            "curl",
+            {
+                "biceps__curl_barra_z.png",
+                "biceps__curl_cable_barra_recta_polea_baja.png",
+                "biceps__curl_cable_polea_alta.png",
+                "biceps__curl_cable_polea_baja.png",
+                "biceps__curl_concentrado_mancuernas.png",
+                "biceps__curl_cuerda_polea.png",
+                "biceps__curl_inclinado_mancuernas.png",
+                "biceps__curl_predicador_barra_z.png",
+            },
+            "aproximada",
+        ),
+    ],
+)
+def test_consultas_biceps_resuelven_con_cobertura_completa(
+    tmp_path, monkeypatch, consulta, esperados, coincidencia_esperada
+):
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(assets))
+    monkeypatch.setattr(config, "IMAGE_FUZZY_MIN_SCORE", 85.0)
+    aliases = tmp_path / "aliases.json"
+    aliases.write_text(
+        '{"predicador": "biceps__curl_predicador_barra_z", '
+        '"biceps polea alias": "biceps polea"}',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(config, "RUTA_ALIASES_IMAGENES", str(aliases))
+
+    nombres = [
+        "biceps__curl_barra_z.png",
+        "biceps__curl_cable_barra_recta_polea_baja.png",
+        "biceps__curl_cable_polea_alta.png",
+        "biceps__curl_cable_polea_baja.png",
+        "biceps__curl_concentrado_mancuernas.png",
+        "biceps__curl_cuerda_polea.png",
+        "biceps__curl_inclinado_mancuernas.png",
+        "biceps__curl_predicador_barra_z.png",
+    ]
+    for nombre in nombres:
+        Image.new("RGB", (10, 10), "white").save(assets / nombre)
+
+    coincidencia = image_provider.resolver_coincidencia_imagen(consulta)
+
+    if esperados is None:
+        assert coincidencia is None
+        return
+    assert coincidencia is not None
+    assert coincidencia.asset.relative in esperados
+    assert coincidencia.match == coincidencia_esperada
+
+
 def test_invalidar_cache_imagen_solo_exacto(tmp_path, monkeypatch):
     assets = tmp_path / "assets"
     assets.mkdir()

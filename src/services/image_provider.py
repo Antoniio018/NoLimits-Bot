@@ -104,6 +104,7 @@ _STOPWORDS = frozenset(
         "o",
     }
 )
+_SEPARADOR_NOMBRE_COMPUESTO_RE = re.compile(r"\s+(?:y|\+)\s+", re.I)
 
 
 class ExerciseImageProvider(Protocol):
@@ -170,7 +171,7 @@ def _cargar_alias() -> dict[str, str]:
         if _ALIAS_CACHE is not None and _ALIAS_CACHE[0] == ruta and _ALIAS_CACHE[1] == firma:
             return _ALIAS_CACHE[2]
 
-        datos: dict[str, str] = {}
+        datos = {"polea": "cable"}
         if firma is not None:
             try:
                 with open(ruta, "r", encoding="utf-8") as archivo:
@@ -446,12 +447,14 @@ def _dedupe(imagenes: list[ImageAsset]) -> list[ImageAsset]:
 
 
 def _extraer_grupo(consulta_slug: str, grupos: set[str]) -> tuple[str, str]:
-    texto = consulta_slug.replace("__", "_")
+    tokens = consulta_slug.replace("__", "_").split("_")
     for grupo in sorted((g for g in grupos if g), key=len, reverse=True):
-        prefijo = f"{grupo}_"
-        if texto.startswith(prefijo):
-            return grupo, texto[len(prefijo) :].strip("_")
-    return "", texto.strip("_")
+        grupo_tokens = grupo.split("_")
+        for inicio in range(len(tokens) - len(grupo_tokens) + 1):
+            if tokens[inicio : inicio + len(grupo_tokens)] == grupo_tokens:
+                resto = tokens[:inicio] + tokens[inicio + len(grupo_tokens) :]
+                return grupo, "_".join(resto).strip("_")
+    return "", "_".join(tokens).strip("_")
 
 
 def _singularizar(token: str) -> str:
@@ -470,23 +473,43 @@ def _tokens(slug: str) -> set[str]:
     }
 
 
-def _score_keywords(consulta_slug: str, imagen: ImageAsset) -> float:
-    """Media armónica de precisión y cobertura: penaliza palabras sobrantes."""
-    consulta_tokens = _tokens(consulta_slug)
-    candidato_tokens = _tokens(imagen.slug)
+def _tokens_con_alias(slug: str) -> set[str]:
+    aliases = _cargar_alias()
+    resultado: set[str] = set()
+    for token in _tokens(slug):
+        resultado.update(_tokens(aliases.get(token, token)))
+    return resultado
+
+
+def _partes_consulta_compuesta(texto: str) -> list[str]:
+    partes = [
+        parte.strip()
+        for parte in _SEPARADOR_NOMBRE_COMPUESTO_RE.split(texto)
+        if parte.strip()
+    ]
+    return partes if len(partes) > 1 else []
+
+
+def _score_keywords(consulta_slug: str, imagen: ImageAsset, grupo_hint: str = "") -> float:
+    """Puntúa cobertura de consulta con una penalización acotada por tokens extra."""
+    _, resto = _extraer_grupo(consulta_slug, {grupo_hint} if grupo_hint else set())
+    consulta_tokens = _tokens_con_alias(resto)
+    candidato_tokens = _tokens_con_alias(imagen.exercise_slug)
     if not consulta_tokens or not candidato_tokens:
         return 0.0
-    comunes = len(consulta_tokens & candidato_tokens)
-    if comunes == 0:
+    cobertura = len(consulta_tokens & candidato_tokens) / len(consulta_tokens)
+    penalizacion = min(15.0, 2.0 * len(candidato_tokens - consulta_tokens))
+    return max(0.0, 100.0 * cobertura - penalizacion)
+
+
+def _score_fuzzy(consulta_slug: str, imagen: ImageAsset, grupo_hint: str = "") -> float:
+    _, resto = _extraer_grupo(consulta_slug, {grupo_hint} if grupo_hint else set())
+    consulta_tokens = sorted(_tokens_con_alias(resto))
+    candidato_tokens = sorted(_tokens_con_alias(imagen.exercise_slug))
+    if not consulta_tokens or not candidato_tokens:
         return 0.0
-    precision = comunes / len(candidato_tokens)
-    cobertura = comunes / len(consulta_tokens)
-    return 100.0 * 2 * precision * cobertura / (precision + cobertura)
-
-
-def _score_fuzzy(consulta_slug: str, imagen: ImageAsset) -> float:
-    consulta = consulta_slug.replace("__", "_")
-    candidato = imagen.slug.replace("__", "_")
+    consulta = "_".join(consulta_tokens)
+    candidato = "_".join(candidato_tokens)
     return max(
         fuzz.ratio(consulta, candidato),
         fuzz.token_sort_ratio(consulta, candidato),
@@ -494,23 +517,38 @@ def _score_fuzzy(consulta_slug: str, imagen: ImageAsset) -> float:
 
 
 def _puntuar(consulta_slug: str, imagen: ImageAsset, grupo_hint: str) -> float:
-    score = max(_score_keywords(consulta_slug, imagen), _score_fuzzy(consulta_slug, imagen))
+    score = max(
+        _score_keywords(consulta_slug, imagen, grupo_hint),
+        _score_fuzzy(consulta_slug, imagen, grupo_hint),
+    )
     if grupo_hint and imagen.group != grupo_hint:
         score -= 10
     return score
 
 
-def _orden_por_cercania(consulta_slug: str):
-    objetivo = consulta_slug.replace("__", "_")
+def _orden_por_cercania(consulta_slug: str, grupo_hint: str = ""):
+    _, resto = _extraer_grupo(consulta_slug, {grupo_hint} if grupo_hint else set())
+    consulta_tokens = _tokens_con_alias(resto)
 
     def clave(item: tuple[float, ImageAsset]):
         score, imagen = item
-        largo = imagen.slug.replace("__", "_")
+        candidato_tokens = _tokens_con_alias(imagen.exercise_slug)
+        cobertura = (
+            len(consulta_tokens & candidato_tokens) / len(consulta_tokens)
+            if consulta_tokens
+            else 0.0
+        )
+        sobrantes = len(candidato_tokens - consulta_tokens)
+        if grupo_hint:
+            preferencia_grupo = 0 if imagen.group == grupo_hint else 1
+        else:
+            preferencia_grupo = bool(imagen.group)
         return (
             -score,
-            abs(len(largo) - len(objetivo)),
-            bool(imagen.group),
-            imagen.exercise_slug,
+            -cobertura,
+            sobrantes,
+            preferencia_grupo,
+            imagen.relative.casefold(),
         )
 
     return clave
@@ -526,7 +564,7 @@ def buscar_candidatos_imagen(texto: str, limite: int = 5) -> list[ImageAsset]:
     grupos = {imagen.group for imagen in imagenes if imagen.group}
     grupo_hint, _ = _extraer_grupo(consulta, grupos)
     puntuados = [(_puntuar(consulta, imagen, grupo_hint), imagen) for imagen in imagenes]
-    puntuados.sort(key=_orden_por_cercania(consulta))
+    puntuados.sort(key=_orden_por_cercania(consulta, grupo_hint))
     return [imagen for _, imagen in puntuados[:limite]]
 
 
@@ -599,11 +637,11 @@ def resolver_coincidencia_imagen(
         )
 
     puntuados = [(_puntuar(consulta, imagen, grupo_hint), imagen) for imagen in imagenes]
-    mejor_score, mejor = min(
-        puntuados,
-        key=_orden_por_cercania(consulta),
-        default=(-1.0, None),
+    puntuados.sort(key=_orden_por_cercania(consulta, grupo_hint))
+    mejor_score, mejor = (
+        puntuados[0] if puntuados else (-1.0, None)
     )
+    hay_empate = sum(score == mejor_score for score, _ in puntuados) > 1
     if mejor is not None and mejor_score >= _umbral_fuzzy():
         logger.info(
             "Resolución aproximada consulta=%r candidato=%r puntuación=%.1f",
@@ -613,8 +651,21 @@ def resolver_coincidencia_imagen(
         )
         return ImageMatch(
             asset=mejor,
-            match="alias" if es_alias else "aproximada",
+            match="aproximada" if hay_empate or not es_alias else "alias",
             confidence=round(float(mejor_score), 1),
+        )
+
+    coincidencias_parciales: list[ImageMatch] = []
+    for parte in _partes_consulta_compuesta(texto):
+        coincidencia = resolver_coincidencia_imagen(parte)
+        if coincidencia is not None:
+            coincidencias_parciales.append(coincidencia)
+    if coincidencias_parciales:
+        mejor_parcial = max(coincidencias_parciales, key=lambda match: match.confidence)
+        return ImageMatch(
+            asset=mejor_parcial.asset,
+            match="aproximada",
+            confidence=mejor_parcial.confidence,
         )
     return None
 

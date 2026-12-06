@@ -14,10 +14,12 @@ from dataclasses import dataclass, replace
 from src.models.workout import Workout, exercise_key
 from src.services.image_provider import (
     ImageAsset,
+    _partes_consulta_compuesta,
     buscar_candidatos_imagen,
     listar_imagenes,
     parse_stem,
     resolve_exercise_image,
+    resolver_coincidencia_imagen,
 )
 
 logger = logging.getLogger(__name__)
@@ -136,6 +138,29 @@ def buscar_alternativas(
     consulta = (texto or assignment.exercise_name).strip()
     vistos: set[str] = set()
     actual = assignment.path
+
+    partes = _partes_consulta_compuesta(consulta)
+    partes_resueltas: list[str] = []
+    for parte in partes:
+        if parte not in partes_resueltas and resolver_coincidencia_imagen(parte) is not None:
+            partes_resueltas.append(parte)
+    if partes_resueltas:
+        candidatos_por_parte = [
+            buscar_candidatos_imagen(parte, limite=limite * 2)
+            for parte in partes_resueltas
+        ]
+        alternativas: list[ImageAsset] = []
+        for candidatos in candidatos_por_parte:
+            if len(alternativas) >= limite:
+                break
+            alternativas.extend(_sin_actual(candidatos, actual, vistos, 1))
+        for candidatos in candidatos_por_parte:
+            restantes = limite - len(alternativas)
+            if restantes <= 0:
+                break
+            alternativas.extend(_sin_actual(candidatos, actual, vistos, restantes))
+        if alternativas:
+            return alternativas
 
     candidatos = buscar_candidatos_imagen(consulta, limite=limite * 2)
     alternativas = _sin_actual(candidatos, actual, vistos, limite)
