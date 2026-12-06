@@ -16,7 +16,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | Servicios | 5 | 80 | 0 | 0 |
 | Modelos | 2 | 7 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
-| Tests | 21 | 229 | 0 | 0 |
+| Tests | 21 | 230 | 0 | 0 |
 | Infraestructura | 14 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -37,7 +37,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Coincidencias aproximadas visibles en preview y confirmación explícita.
 - Carga directa de imágenes reales desde Telegram en el panel admin.
 - Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.
-- Suite actual: 236 passed, 7 warnings informativos de PTB.
+- Suite actual: 243 passed, 7 warnings informativos de PTB.
 
 ### Mapa por archivo
 
@@ -78,7 +78,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_services/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_services/test_image_provider.py` | Tests | Tests de caché, fuzzy, locks y regeneración de imágenes | 23 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_images.py` | Tests | Tests de asignación y alternativas de imágenes | 6 | [x] Hecho | 0 |
-| `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 27 | [x] Hecho | 0 |
+| `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 28 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_parser_anexo_b.py` | Tests | Batería completa de casos del Anexo B para el parser | 40 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 8 | [x] Hecho | 0 |
 | `tests/test_utils/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
@@ -715,6 +715,7 @@ Estado: [x] Hecho
 - [x] Hecho `test_series_con_espacio_entre_numero_y_unidad()` — Cubre series con espacio entre numero y unidad.
 - [x] Hecho `test_series_por_metros_con_palabra_completa()` — Cubre series por metros con palabra completa.
 - [x] Hecho `test_coma_decimal_no_separa_ejercicios()` — Cubre coma decimal no separa ejercicios.
+- [x] Hecho `test_conjuncion_y_separa_solo_antes_de_un_patron_de_carga()` — Cubre conjuncion y separa solo antes de un patron de carga.
 - [x] Hecho `test_no_se_pierde_conector_intermedio()` — Cubre no se pierde conector intermedio.
 - [x] Hecho `test_peso_se_guarda_en_load_sin_contaminar_nombre()` — Cubre peso se guarda en load sin contaminar nombre.
 - [x] Hecho `test_porcentaje_queda_como_intensidad()` — Cubre porcentaje queda como intensidad.

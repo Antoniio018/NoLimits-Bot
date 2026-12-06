@@ -128,6 +128,73 @@ def test_coma_decimal_no_separa_ejercicios():
     assert ejercicios[0].duration == "1.5 min"
 
 
+@pytest.mark.parametrize(
+    ("prompt", "esperados"),
+    [
+        (
+            "3 x 12 biceps polea descanso 60s y 4 x 10 concentrado biceps descanso 90s",
+            [
+                ("biceps polea", "3", "12", None, None, "60s"),
+                ("concentrado biceps", "4", "10", None, None, "90s"),
+            ],
+        ),
+        (
+            "3x10 curl descanso 60s Y 3x8 extensión descanso 90s",
+            [
+                ("curl", "3", "10", None, None, "60s"),
+                ("extensión", "3", "8", None, None, "90s"),
+            ],
+        ),
+        (
+            "3x10 burpees y 3x8 zancadas y 3x6 dominadas",
+            [
+                ("burpees", "3", "10", None, None, None),
+                ("zancadas", "3", "8", None, None, None),
+                ("dominadas", "3", "6", None, None, None),
+            ],
+        ),
+        (
+            "4 series sentadilla descanso 60s y 8 reps zancadas descanso 90s",
+            [
+                ("sentadilla", "4", None, None, None, "60s"),
+                ("zancadas", None, "8", None, None, "90s"),
+            ],
+        ),
+        (
+            "2 min bicicleta y 3 km carrera y 4 m desplazamiento y 5 seg plancha",
+            [
+                ("bicicleta", None, None, "2 min", None, None),
+                ("carrera", None, None, None, "3 km", None),
+                ("desplazamiento", None, None, None, "4 m", None),
+                ("plancha", None, None, "5 s", None, None),
+            ],
+        ),
+        (
+            "flexiones y extensiones",
+            [("flexiones y extensiones", None, None, None, None, None)],
+        ),
+        (
+            "remo y dominadas",
+            [("remo y dominadas", None, None, None, None, None)],
+        ),
+    ],
+)
+def test_conjuncion_y_separa_solo_antes_de_un_patron_de_carga(prompt, esperados):
+    ejercicios = parse_workout_prompt(prompt).blocks[0].exercises
+
+    assert [
+        (
+            ejercicio.name,
+            ejercicio.sets,
+            ejercicio.reps,
+            ejercicio.duration,
+            ejercicio.distance,
+            ejercicio.rest,
+        )
+        for ejercicio in ejercicios
+    ] == esperados
+
+
 def test_no_se_pierde_conector_intermedio():
     workout = parse_workout_prompt("4x8 sentadilla con salto")
     assert workout.blocks[0].exercises[0].name == "sentadilla con salto"

@@ -37,6 +37,10 @@ _DISTANCE_RE = re.compile(
 )
 _SPLIT_COMMA_RE = re.compile(r"(?<!\d),(?=\s*\d)")
 _DISTANCE_UNIT_RE = re.compile(r"(?:km|kil[oó]metros?|metros?|m)$", re.I)
+_CARGA_INICIO_RE = (
+    r"(?:\d+\s*[xX×]\s*\d|\d+\s*(?:series|rondas|sets|reps?|min|s|seg|km|m)(?![a-zA-Z]))"
+)
+_SPLIT_Y_RE = re.compile(rf"\s+\by\b\s+(?={_CARGA_INICIO_RE})", re.I)
 _INTENSITY_RE = re.compile(
     r"(?<![\w.])(?:@\s*)?(RPE\s*\d+(?:[.,]\d)?|RIR\s*\d+|"
     r"\d+(?:[.,]\d)?\s*%)(?!\d|[A-Za-z])",
@@ -67,9 +71,10 @@ def _split_prompt(prompt: str) -> List[str]:
             parts.append(f"{match.group(1).strip()}:")
             cleaned = match.group(2).strip()
         for fragmento in _SPLIT_COMMA_RE.split(cleaned):
-            fragmento = _clean_line(fragmento)
-            if fragmento:
-                parts.append(fragmento)
+            for ejercicio in _SPLIT_Y_RE.split(fragmento):
+                ejercicio = _clean_line(ejercicio)
+                if ejercicio:
+                    parts.append(ejercicio)
     return parts
 
 

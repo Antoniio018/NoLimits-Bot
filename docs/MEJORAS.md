@@ -9,5 +9,7 @@ Estado de los hallazgos pendientes de la evaluación técnica:
 - [x] H-17: funciones muertas eliminadas y parsing de stems unificado.
 - [x] H-15: IDs de entorno factorizados y respuesta a desconocidos configurable.
 - [x] H-08: locks por chat para confirmación y reintento de envío.
+- [x] A: conjunción «y» como separador condicional de ejercicios en el parser.
+- [ ] B: plantillas de sesión (aplazado a petición del usuario).
 
-Validación actual: `236 passed`, con 7 advertencias informativas de PTB.
+Validación actual: `243 passed`, con 7 advertencias informativas de PTB.
