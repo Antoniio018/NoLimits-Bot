@@ -13,7 +13,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 |---|---:|---:|---:|---:|
 | Aplicación | 6 | 32 | 0 | 0 |
 | Handlers | 4 | 58 | 1 | 0 |
-| Servicios | 5 | 83 | 0 | 0 |
+| Servicios | 5 | 80 | 0 | 0 |
 | Modelos | 2 | 7 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
 | Tests | 21 | 226 | 0 | 0 |
@@ -54,9 +54,9 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `src/handlers/entreno.py` | Handlers | Flujo de generación, corrección y envío de entrenamientos | 32 | [x] Hecho | 1 |
 | `src/handlers/start.py` | Handlers | Comandos start y help y botones del teclado principal | 4 | [x] Hecho | 0 |
 | `src/services/__init__.py` | Servicios | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `src/services/image_provider.py` | Servicios | Resolución de imágenes, caché plana, fuzzy, locks y proveedores | 54 | [x] Hecho | 0 |
+| `src/services/image_provider.py` | Servicios | Resolución de imágenes, caché plana, fuzzy, locks y proveedores | 52 | [x] Hecho | 0 |
 | `src/services/workout_images.py` | Servicios | Asignación de imágenes y alternativas a ejercicios | 12 | [x] Hecho | 0 |
-| `src/services/workout_parser.py` | Servicios | Parseo del prompt en modelo Workout | 9 | [x] Hecho | 0 |
+| `src/services/workout_parser.py` | Servicios | Parseo del prompt en modelo Workout | 8 | [x] Hecho | 0 |
 | `src/services/workout_renderer.py` | Servicios | Renderizado Pillow de previews y fichas finales | 8 | [x] Hecho | 0 |
 | `src/models/__init__.py` | Modelos | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/models/workout.py` | Modelos | Modelos de ejercicio, bloque y entrenamiento | 7 | [x] Hecho | 0 |
@@ -294,10 +294,8 @@ Estado: [x] Hecho
 - [x] Hecho `ExerciseImageProvider` — Protocolo del proveedor de imágenes.
 - [x] Hecho `ExerciseImageProvider.get_image()` — Contrato para obtener una imagen por ejercicio.
 - [x] Hecho `normalizar_slug()` — Normaliza texto a slug sin acentos.
-- [x] Hecho `normalize_exercise_name()` — Normaliza nombres de ejercicio.
 - [x] Hecho `normalizar_nombre_asset()` — Normaliza el nombre de un asset.
 - [x] Hecho `asset_filename()` — Genera el nombre canónico del PNG.
-- [x] Hecho `exercise_filename()` — Genera el nombre de archivo de un ejercicio.
 - [x] Hecho `_ensure_dirs()` — Asegura directorios de assets y locks.
 - [x] Hecho `invalidar_indice_listado()` — Fuerza a reconstruir el índice de assets.
 - [x] Hecho `_ruta_alias()` — Resuelve la ruta del archivo de alias.
@@ -310,7 +308,7 @@ Estado: [x] Hecho
 - [x] Hecho `registrar_ejercicio_sin_imagen()` — Añade una línea JSON con fecha, ejercicio, grupo y usuario.
 - [x] Hecho `_leer_registros_sin_imagen()` — Lee y tolera líneas corruptas del JSONL.
 - [x] Hecho `resumen_ejercicios_sin_imagen()` — Agrupa ausencias únicas para el panel admin.
-- [x] Hecho `_parse_stem()` — Separa grupo y ejercicio del nombre del archivo.
+- [x] Hecho `parse_stem()` — Separa grupo y ejercicio del nombre del archivo reutilizado por caché y asignaciones.
 - [x] Hecho `_firma_directorio()` — Obtiene la firma usada para invalidar el índice.
 - [x] Hecho `_escanear_directorio()` — Construye la lista de assets leyendo la raíz una sola vez.
 - [x] Hecho `listar_imagenes()` — Lista PNG de la raíz e ignora entradas no archivo.
@@ -375,7 +373,6 @@ Estado: [x] Hecho
 - [x] Hecho `_default_block_name()` — Genera un nombre por defecto para bloques.
 - [x] Hecho `_extraer_titulo()` — Extrae un título personalizado solo al inicio del prompt.
 - [x] Hecho `parse_workout_prompt()` — Convierte el prompt en un Workout.
-- [x] Hecho `format_workout_text()` — Formatea el texto del entrenamiento.
 
 #### `src/services/workout_renderer.py`
 

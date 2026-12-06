@@ -257,10 +257,8 @@ ImageMatch = { status = "done", note = "Representa un asset con su nivel de coin
 ExerciseImageProvider = { status = "done", note = "Protocolo del proveedor de imágenes." }
 "ExerciseImageProvider.get_image" = { status = "done", note = "Contrato para obtener una imagen por ejercicio." }
 normalizar_slug = { status = "done", note = "Normaliza texto a slug sin acentos." }
-normalize_exercise_name = { status = "done", note = "Normaliza nombres de ejercicio." }
 normalizar_nombre_asset = { status = "done", note = "Normaliza el nombre de un asset." }
 asset_filename = { status = "done", note = "Genera el nombre canónico del PNG." }
-exercise_filename = { status = "done", note = "Genera el nombre de archivo de un ejercicio." }
 _ensure_dirs = { status = "done", note = "Asegura directorios de assets y locks." }
 invalidar_indice_listado = { status = "done", note = "Fuerza a reconstruir el índice de assets." }
 _lock_for = { status = "done", note = "Crea un FileLock por ejercicio." }
@@ -271,7 +269,7 @@ _ruta_registro_sin_imagen = { status = "done", note = "Resuelve la ruta del JSON
 registrar_ejercicio_sin_imagen = { status = "done", note = "Añade una línea JSON con fecha, ejercicio, grupo y usuario." }
 _leer_registros_sin_imagen = { status = "done", note = "Lee y tolera líneas corruptas del JSONL." }
 resumen_ejercicios_sin_imagen = { status = "done", note = "Agrupa ausencias únicas para el panel admin." }
-_parse_stem = { status = "done", note = "Separa grupo y ejercicio del nombre del archivo." }
+parse_stem = { status = "done", note = "Separa grupo y ejercicio del nombre del archivo reutilizado por caché y asignaciones." }
 _firma_directorio = { status = "done", note = "Obtiene la firma usada para invalidar el índice." }
 _escanear_directorio = { status = "done", note = "Construye la lista de assets leyendo la raíz una sola vez." }
 listar_imagenes = { status = "done", note = "Lista PNG de la raíz e ignora entradas no archivo." }
@@ -340,7 +338,6 @@ _looks_like_rest_only = { status = "done", note = "Detecta líneas que solo indi
 _default_block_name = { status = "done", note = "Genera un nombre por defecto para bloques." }
 _extraer_titulo = { status = "done", note = "Extrae un título personalizado solo al inicio del prompt." }
 parse_workout_prompt = { status = "done", note = "Convierte el prompt en un Workout." }
-format_workout_text = { status = "done", note = "Formatea el texto del entrenamiento." }
 
 [files."src/services/workout_renderer.py"]
 area = "Servicios"

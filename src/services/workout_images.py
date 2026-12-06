@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import logging
 import os
-import re
 from dataclasses import dataclass, replace
 
 from src.models.workout import Workout, exercise_key
@@ -17,7 +16,7 @@ from src.services.image_provider import (
     ImageAsset,
     buscar_candidatos_imagen,
     listar_imagenes,
-    normalizar_slug,
+    parse_stem,
     resolve_exercise_image,
 )
 
@@ -32,6 +31,8 @@ class ExerciseImageAssignment:
     exercise_name: str
     asset: ImageAsset | None
     source: str
+    match: str = ""
+    confidence: float = 0.0
 
     @property
     def path(self) -> str | None:
@@ -51,14 +52,7 @@ class ExerciseImageAssignment:
 def _asset_desde_ruta(path: str) -> ImageAsset:
     nombre = os.path.basename(path)
     stem, extension = os.path.splitext(nombre)
-    partes = re.split(r"__+", stem, maxsplit=1)
-    if len(partes) == 2:
-        grupo = normalizar_slug(partes[0])
-        ejercicio = normalizar_slug(partes[1])
-    else:
-        grupo = ""
-        ejercicio = normalizar_slug(partes[0])
-    slug = f"{grupo}__{ejercicio}" if grupo else ejercicio
+    slug, grupo, ejercicio = parse_stem(stem)
     try:
         size = os.path.getsize(path)
     except OSError:
@@ -74,14 +68,20 @@ def _asset_desde_ruta(path: str) -> ImageAsset:
     )
 
 
-def resolve_workout_images(workout: Workout) -> list[ExerciseImageAssignment]:
+def resolve_workout_images(
+    workout: Workout,
+    usuario: object | None = None,
+    contexto: str | None = "entreno",
+) -> list[ExerciseImageAssignment]:
     """Resuelve una imagen por ejercicio conservando el orden real del Workout."""
     asignaciones: list[ExerciseImageAssignment] = []
     for block_index, block in enumerate(workout.blocks):
         for exercise_index, exercise in enumerate(block.exercises):
             clave = exercise_key(block_index, exercise_index)
             try:
-                resultado = resolve_exercise_image(exercise.name)
+                resultado = resolve_exercise_image(
+                    exercise.name, contexto=contexto, usuario=usuario
+                )
             except Exception as exc:
                 logger.warning("Sin imagen para '%s': %s", exercise.name, exc)
                 asignaciones.append(
@@ -90,6 +90,8 @@ def resolve_workout_images(workout: Workout) -> list[ExerciseImageAssignment]:
                         exercise_name=exercise.name,
                         asset=None,
                         source="sin imagen",
+                        match="sin imagen",
+                        confidence=0.0,
                     )
                 )
                 continue
@@ -99,6 +101,8 @@ def resolve_workout_images(workout: Workout) -> list[ExerciseImageAssignment]:
                     exercise_name=exercise.name,
                     asset=_asset_desde_ruta(resultado.path),
                     source=resultado.source,
+                    match=resultado.match,
+                    confidence=resultado.confidence,
                 )
             )
     return asignaciones
@@ -159,7 +163,13 @@ def aplicar_reemplazo(
         if asignacion.key == key:
             encontrada = True
             actualizados.append(
-                replace(asignacion, asset=asset, source="cache")
+                replace(
+                    asignacion,
+                    asset=asset,
+                    source="cache",
+                    match="manual",
+                    confidence=100.0,
+                )
             )
         else:
             actualizados.append(asignacion)
@@ -173,11 +183,27 @@ def rutas_confirmadas(assignments: list[ExerciseImageAssignment]) -> dict[str, s
     return {a.key: a.path for a in assignments if a.path}
 
 
+def descripcion_coincidencia(asignacion: ExerciseImageAssignment) -> str:
+    """Etiqueta legible del origen y la confianza de una asignación."""
+    if asignacion.match == "aproximada":
+        return f"aproximada {asignacion.confidence:.0f} %"
+    if asignacion.match == "alias":
+        return "alias"
+    if asignacion.match == "sufijo":
+        return "sufijo"
+    if asignacion.match == "manual":
+        return "manual"
+    if asignacion.match == "sin imagen" or asignacion.asset is None:
+        return "sin imagen"
+    return asignacion.source
+
+
 def formatear_resumen(assignments: list[ExerciseImageAssignment]) -> str:
     """Resume qué imagen queda asignada a cada ejercicio."""
     lineas = ["Imágenes asignadas:"]
     for indice, asignacion in enumerate(assignments, 1):
         lineas.append(
-            f"{indice}. {asignacion.exercise_name} → {asignacion.label} ({asignacion.source})"
+            f"{indice}. {asignacion.exercise_name} → {asignacion.label} "
+            f"({descripcion_coincidencia(asignacion)})"
         )
     return "\n".join(lineas)

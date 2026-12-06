@@ -254,7 +254,3 @@ def parse_workout_prompt(prompt: str, title: Optional[str] = None) -> Workout:
 
     workout_title = title or titulo_prompt or "Entrenamiento generado"
     return Workout(title=workout_title, source_prompt=prompt, blocks=blocks, notes=notes)
-
-
-def format_workout_text(workout: Workout) -> str:
-    return workout.to_telegram_text()

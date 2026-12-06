@@ -120,10 +120,6 @@ def normalizar_slug(valor: str) -> str:
     return re.sub(r"_+", "_", texto).strip("_") or "ejercicio"
 
 
-def normalize_exercise_name(name: str) -> str:
-    return normalizar_slug(name)
-
-
 def normalizar_nombre_asset(ejercicio: str, grupo: str | None = None) -> str:
     """Devuelve el stem canónico: ``grupo__ejercicio`` o ``ejercicio``."""
     slug_ejercicio = normalizar_slug(ejercicio)
@@ -133,10 +129,6 @@ def normalizar_nombre_asset(ejercicio: str, grupo: str | None = None) -> str:
 
 def asset_filename(ejercicio: str, grupo: str | None = None) -> str:
     return f"{normalizar_nombre_asset(ejercicio, grupo)}.png"
-
-
-def exercise_filename(exercise_name: str, group: str | None = None) -> str:
-    return asset_filename(exercise_name, group)
 
 
 def _ensure_dirs() -> str:
@@ -350,7 +342,7 @@ def resumen_ejercicios_sin_imagen(limite: int = 20) -> tuple[int, list[dict]]:
     return len(por_ejercicio), items
 
 
-def _parse_stem(stem: str) -> tuple[str, str, str]:
+def parse_stem(stem: str) -> tuple[str, str, str]:
     partes = re.split(r"__+", (stem or "").strip().lower(), maxsplit=1)
     if len(partes) == 2:
         grupo = normalizar_slug(partes[0])
@@ -385,7 +377,7 @@ def _escanear_directorio(root: str) -> list[ImageAsset]:
             extension = extension.lower()
             if extension not in _EXTENSIONES:
                 continue
-            slug, grupo_asset, ejercicio_slug = _parse_stem(stem)
+            slug, grupo_asset, ejercicio_slug = parse_stem(stem)
             try:
                 size = entrada.stat().st_size
             except OSError:
