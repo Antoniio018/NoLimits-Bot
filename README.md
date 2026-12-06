@@ -13,10 +13,10 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 |---|---:|---:|---:|---:|
 | Aplicación | 6 | 33 | 0 | 0 |
 | Handlers | 4 | 59 | 1 | 0 |
-| Servicios | 6 | 91 | 0 | 0 |
+| Servicios | 6 | 92 | 0 | 0 |
 | Modelos | 2 | 7 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
-| Tests | 22 | 248 | 0 | 0 |
+| Tests | 22 | 253 | 0 | 0 |
 | Infraestructura | 14 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -37,7 +37,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Coincidencias aproximadas visibles en preview y confirmación explícita.
 - Carga directa de imágenes reales desde Telegram en el panel admin.
 - Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.
-- Suite actual: 271 passed, 7 warnings informativos de PTB.
+- Suite actual: 277 passed, 7 warnings informativos de PTB.
 
 ### Mapa por archivo
 
@@ -58,7 +58,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `src/services/workout_images.py` | Servicios | Asignación de imágenes y alternativas a ejercicios | 12 | [x] Hecho | 0 |
 | `src/services/workout_parser.py` | Servicios | Parseo del prompt en modelo Workout | 8 | [x] Hecho | 0 |
 | `src/services/workout_renderer.py` | Servicios | Renderizado Pillow de previews y fichas finales | 9 | [x] Hecho | 0 |
-| `src/services/workout_templates.py` | Servicios | Carga validada, caché y búsqueda de plantillas de entrenamiento | 8 | [x] Hecho | 0 |
+| `src/services/workout_templates.py` | Servicios | Carga validada, caché y búsqueda de plantillas de entrenamiento | 9 | [x] Hecho | 0 |
 | `src/models/__init__.py` | Modelos | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/models/workout.py` | Modelos | Modelos de ejercicio, bloque y entrenamiento | 7 | [x] Hecho | 0 |
 | `src/utils/__init__.py` | Utils | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
@@ -71,8 +71,8 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_config.py` | Tests | Tests de validación de configuración y logging | 14 | [x] Hecho | 0 |
 | `tests/test_handlers/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_handlers/test_admin.py` | Tests | Tests del panel de administración | 25 | [x] Hecho | 0 |
-| `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 23 | [x] Hecho | 0 |
-| `tests/test_handlers/test_start_help.py` | Tests | Tests de start, help y teclado principal | 4 | [x] Hecho | 0 |
+| `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 27 | [x] Hecho | 0 |
+| `tests/test_handlers/test_start_help.py` | Tests | Tests de start, help y teclado principal | 5 | [x] Hecho | 0 |
 | `tests/test_health.py` | Tests | Tests del healthcheck | 5 | [x] Hecho | 0 |
 | `tests/test_persistence.py` | Tests | Tests de versionado de sesiones, recuperación de pickle corrupto y reintento de arranque | 10 | [x] Hecho | 0 |
 | `tests/test_readme_status.py` | Tests | Tests de coherencia del bloque de estado del README | 3 | [x] Hecho | 0 |
@@ -410,6 +410,7 @@ Estado: [x] Hecho
 - [x] Hecho `cargar_plantillas()` — Carga y cachea las plantillas validadas por mtime.
 - [x] Hecho `buscar_plantilla()` — Busca plantillas por ID, nombre o alias.
 - [x] Hecho `aplicar_plantilla()` — Distribuye ejercicios y elimina bloques vacíos.
+- [x] Hecho `extraer_prefijos_prompt()` — Extrae plantilla y título al inicio en cualquier orden.
 
 ### Modelos
 
@@ -614,6 +615,10 @@ Estado: [x] Hecho
 - [x] Hecho `test_solicitar_busqueda_pide_texto_libre()` — Cubre solicitar busqueda pide texto libre.
 - [x] Hecho `test_volver_desde_alternativas_retorna_al_listado()` — Cubre volver desde alternativas retorna al listado.
 - [x] Hecho `test_editar_o_responder_fragmenta_texto_largo()` — Cubre editar o responder fragmenta texto largo.
+- [x] Hecho `test_cmd_entreno_aplica_plantilla_por_alias_y_extrae_titulo()` — Cubre cmd entreno aplica plantilla por alias y extrae titulo.
+- [x] Hecho `test_cmd_entreno_plantilla_inexistente_no_genera_ficha()` — Cubre cmd entreno plantilla inexistente no genera ficha.
+- [x] Hecho `test_cmd_entreno_sin_prefijo_conserva_parseo_actual()` — Cubre cmd entreno sin prefijo conserva parseo actual.
+- [x] Hecho `test_limite_de_ejercicios_se_aplica_despues_de_la_plantilla()` — Cubre limite de ejercicios se aplica despues de la plantilla.
 
 #### `tests/test_handlers/test_start_help.py`
 
@@ -623,6 +628,7 @@ Estado: [x] Hecho
 
 - [x] Hecho `test_start_muestra_solo_generacion_y_admin()` — Cubre start muestra solo generacion y admin.
 - [x] Hecho `test_help_oculta_admin_a_usuario_no_admin()` — Cubre help oculta admin a usuario no admin.
+- [x] Hecho `test_help_muestra_uso_y_plantillas_disponibles()` — Cubre help muestra uso y plantillas disponibles.
 - [x] Hecho `test_boton_generar_entrenamiento_muestra_uso()` — Cubre boton generar entrenamiento muestra uso.
 - [x] Hecho `test_texto_no_reconocido_muestra_ayuda()` — Cubre texto no reconocido muestra ayuda.
 
@@ -1140,6 +1146,8 @@ CLUB_LOGO_PATH=assets/branding/icono.png
 `USUARIOS_ADMIN` controla quién puede usar `/admin`; esos IDs también están autorizados para `/entreno`. El bot valida la configuración al arrancar (listas no vacías, modo de imágenes, umbral y paleta), comprueba que `data/` sea escribible y que la carpeta de imágenes también lo sea cuando se usa `mock`; aborta con un error legible si algo falla.
 
 `TEMPLATES_PATH` permite seleccionar el TOML de plantillas; por defecto es `assets/templates.toml`, incluido en la imagen Docker. Para editarlo en el NAS sin reconstruir la imagen, guarda el archivo en `data/plantillas.toml`, monta `./data:/app/data` y configura `TEMPLATES_PATH=/app/data/plantillas.toml`. El archivo se vuelve a cargar cuando cambia su fecha de modificación.
+
+Para aplicar una plantilla, usa `/entreno Plantilla: <nombre o alias> | <entrenamiento>`. Puedes combinarla con `Título: <título>` antes o después del prefijo de plantilla. `/help` muestra las plantillas disponibles.
 
 Los timeouts de las conversaciones requieren `python-telegram-bot[job-queue]`; la dependencia ya está fijada en `requirements.txt` y `pyproject.toml`.
 

@@ -1,6 +1,7 @@
 from telegram import Update
 from telegram.ext import ContextTypes
 
+from src.services.workout_templates import cargar_plantillas
 from src.utils.auth import rechazar_si_no_autorizado, usuario_admin
 from src.utils.telegram import responder_con_teclado
 
@@ -12,7 +13,19 @@ def _texto_acciones(update: Update | None = None) -> str:
         "/help - Ver las acciones disponibles\n"
         "/entreno <prompt> - Generar un entrenamiento y su ficha visual desde "
         "un ejercicio o una indicación\n"
+        "Plantillas: /entreno Plantilla: <nombre o alias> | <entrenamiento>\n"
     )
+    plantillas = cargar_plantillas()
+    if plantillas:
+        disponibles = ", ".join(
+            f"{plantilla.nombre} ({', '.join(plantilla.alias)})"
+            if plantilla.alias
+            else plantilla.nombre
+            for plantilla in plantillas
+        )
+        texto += f"Plantillas disponibles: {disponibles}\n"
+    else:
+        texto += "Plantillas disponibles: ninguna en este momento.\n"
     if update is not None and usuario_admin(update):
         texto += "/admin - Abrir el panel de administración (solo administradores)\n"
     return texto

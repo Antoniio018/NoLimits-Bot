@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -13,6 +14,10 @@ from src.config import LIMITE_BLOQUES, TEMPLATES_PATH
 from src.models.workout import Exercise, Workout, WorkoutBlock
 
 logger = logging.getLogger(__name__)
+_PREFIJO_PROMPT_RE = re.compile(
+    r"^\s*(Plantilla|T[ií]tulo)\s*:\s*([^|;]*?)\s*(?:[|;]\s*|$)",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -213,3 +218,20 @@ def aplicar_plantilla(workout: Workout, plantilla: Plantilla) -> Workout:
         blocks=bloques_con_ejercicios,
         notes=list(workout.notes),
     )
+
+
+def extraer_prefijos_prompt(prompt: str) -> tuple[str | None, str | None, str]:
+    """Extrae Plantilla y Título consecutivos al inicio, en cualquier orden."""
+    cuerpo = prompt
+    nombre_plantilla: str | None = None
+    titulo: str | None = None
+    while (coincidencia := _PREFIJO_PROMPT_RE.match(cuerpo)) is not None:
+        tipo, valor = coincidencia.group(1).casefold(), coincidencia.group(2).strip()
+        if tipo == "plantilla":
+            nombre_plantilla = valor
+        else:
+            titulo = valor or None
+        cuerpo = cuerpo[coincidencia.end() :]
+    if nombre_plantilla is None:
+        return None, None, prompt
+    return nombre_plantilla, titulo, cuerpo.strip()

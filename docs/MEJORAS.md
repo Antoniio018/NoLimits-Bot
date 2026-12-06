@@ -13,8 +13,8 @@ Estado de los hallazgos pendientes de la evaluación técnica:
 - [~] B: plantillas de sesión.
   - [x] 1. Cargador TOML validado, inmutable y cacheado por mtime.
   - [x] 2. Aplicación de plantillas, distribución ordenada y bloques vacíos eliminados.
-  - [ ] 3. Activación por prefijo y ayuda.
+  - [x] 3. Activación por prefijo, título en cualquier orden y ayuda.
   - [ ] 4. Plantillas iniciales incluidas en Docker.
   - [ ] 5. Superseries A1/A2.
 
-Validación actual: `271 passed`, con 7 advertencias informativas de PTB.
+Validación actual: `277 passed`, con 7 advertencias informativas de PTB.

@@ -763,3 +763,139 @@ async def test_editar_o_responder_fragmenta_texto_largo():
     await _editar_o_responder(update, texto, query=query)
 
     assert len(msg.texts) >= 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "prefijos",
+    [
+        "Plantilla: p+c | Título: Martes",
+        "Título: Martes | Plantilla: p+c",
+    ],
+)
+async def test_cmd_entreno_aplica_plantilla_por_alias_y_extrae_titulo(
+    monkeypatch, prefijos
+):
+    from src.handlers import entreno as modulo
+    from src.handlers.entreno import CONFIRMAR, cmd_entreno
+    from src.services.workout_templates import BloquePlantilla, Plantilla
+
+    plantilla = Plantilla(
+        id="principales_core",
+        nombre="Principales y core",
+        alias=("p+c",),
+        bloques=(
+            BloquePlantilla("Principal"),
+            BloquePlantilla("Core"),
+        ),
+    )
+    monkeypatch.setattr(modulo, "cargar_plantillas", lambda: (plantilla,))
+    monkeypatch.setattr(modulo, "resolve_workout_images", lambda workout, **kwargs: [])
+    monkeypatch.setattr(modulo, "_enviar_preview", AsyncMock())
+
+    msg = make_fake_message()
+    msg.text = (
+        f"/entreno {prefijos} | 3x10 sentadilla y 4x8 zancadas"
+    )
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    context = make_fake_context()
+    context.args = []
+
+    estado = await cmd_entreno(update, context)
+
+    workout = context.user_data["entreno_sesiones"][1]["workout"]
+    assert estado == CONFIRMAR
+    assert workout.title == "Martes"
+    assert [bloque.name for bloque in workout.blocks] == ["Principal", "Core"]
+    assert [ejercicio.name for bloque in workout.blocks for ejercicio in bloque.exercises] == [
+        "sentadilla",
+        "zancadas",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_cmd_entreno_plantilla_inexistente_no_genera_ficha(monkeypatch):
+    from src.handlers import entreno as modulo
+    from src.handlers.entreno import cmd_entreno
+    from src.services.workout_templates import BloquePlantilla, Plantilla
+
+    plantilla = Plantilla(
+        id="fuerza",
+        nombre="Fuerza",
+        alias=("fuerza base",),
+        bloques=(BloquePlantilla("Principal"),),
+    )
+    resolver = MagicMock(side_effect=AssertionError("no debe resolver imágenes"))
+    monkeypatch.setattr(modulo, "cargar_plantillas", lambda: (plantilla,))
+    monkeypatch.setattr(modulo, "resolve_workout_images", resolver)
+
+    msg = make_fake_message()
+    msg.text = "/entreno Plantilla: inexistente | 3x10 sentadilla"
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    context = make_fake_context()
+    context.args = []
+
+    estado = await cmd_entreno(update, context)
+
+    assert estado == ConversationHandler.END
+    assert any("Fuerza" in texto for texto in msg.texts)
+    resolver.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_cmd_entreno_sin_prefijo_conserva_parseo_actual(monkeypatch):
+    from src.handlers import entreno as modulo
+    from src.handlers.entreno import CONFIRMAR, cmd_entreno
+
+    cargar = MagicMock(side_effect=AssertionError("no debe cargar plantillas"))
+    monkeypatch.setattr(modulo, "cargar_plantillas", cargar)
+    monkeypatch.setattr(modulo, "resolve_workout_images", lambda workout, **kwargs: [])
+    monkeypatch.setattr(modulo, "_enviar_preview", AsyncMock())
+    msg = make_fake_message()
+    msg.text = "/entreno Principal: 3x10 sentadilla"
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    context = make_fake_context()
+    context.args = []
+
+    estado = await cmd_entreno(update, context)
+
+    workout = context.user_data["entreno_sesiones"][1]["workout"]
+    assert estado == CONFIRMAR
+    assert workout.title == "Entrenamiento generado"
+    assert workout.blocks[0].name == "Principal"
+    assert workout.blocks[0].exercises[0].name == "sentadilla"
+    cargar.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_limite_de_ejercicios_se_aplica_despues_de_la_plantilla(monkeypatch):
+    from src.handlers import entreno as modulo
+    from src.handlers.entreno import LIMITE_EJERCICIOS, cmd_entreno
+    from src.services.workout_templates import BloquePlantilla, Plantilla
+
+    plantilla = Plantilla(
+        id="fuerza",
+        nombre="Fuerza",
+        alias=(),
+        bloques=(
+            BloquePlantilla("Principal"),
+            BloquePlantilla("Accesorio"),
+        ),
+    )
+    resolver = MagicMock(side_effect=AssertionError("no debe resolver imágenes"))
+    monkeypatch.setattr(modulo, "cargar_plantillas", lambda: (plantilla,))
+    monkeypatch.setattr(modulo, "resolve_workout_images", resolver)
+    ejercicios = " y ".join(
+        f"3x10 ejercicio {indice}" for indice in range(LIMITE_EJERCICIOS + 1)
+    )
+    msg = make_fake_message()
+    msg.text = f"/entreno Plantilla: Fuerza | {ejercicios}"
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    context = make_fake_context()
+    context.args = []
+
+    estado = await cmd_entreno(update, context)
+
+    assert estado == ConversationHandler.END
+    assert any("demasiados bloques o ejercicios" in texto for texto in msg.texts)
+    resolver.assert_not_called()

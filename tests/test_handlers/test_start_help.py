@@ -39,6 +39,33 @@ async def test_help_oculta_admin_a_usuario_no_admin(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_help_muestra_uso_y_plantillas_disponibles(monkeypatch):
+    from src.handlers import start as start_module
+    from src.services.workout_templates import BloquePlantilla, Plantilla
+
+    monkeypatch.setattr(
+        start_module,
+        "cargar_plantillas",
+        lambda: (
+            Plantilla(
+                id="principales_core",
+                nombre="Principales y core",
+                alias=("fuerza completa",),
+                bloques=(BloquePlantilla("Principal"),),
+            ),
+        ),
+    )
+    msg = make_fake_message()
+    update = make_fake_update(msg=msg, user=make_fake_user())
+
+    await cmd_help(update, make_fake_context())
+
+    texto = " ".join(msg.texts)
+    assert "Plantilla: <nombre o alias> | <entrenamiento>" in texto
+    assert "Principales y core (fuerza completa)" in texto
+
+
+@pytest.mark.asyncio
 async def test_boton_generar_entrenamiento_muestra_uso():
     msg = make_fake_message()
     msg.text = "🤖 Generar entrenamiento"

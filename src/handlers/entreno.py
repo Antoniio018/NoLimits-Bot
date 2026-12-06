@@ -31,6 +31,12 @@ from src.services.workout_renderer import (
     render_assignment_preview,
     render_workout_pages,
 )
+from src.services.workout_templates import (
+    aplicar_plantilla,
+    buscar_plantilla,
+    cargar_plantillas,
+    extraer_prefijos_prompt,
+)
 from src.utils.auth import rechazar_si_no_autorizado, usuario_autorizado
 from src.utils.telegram import (
     api_call_with_retry,
@@ -362,8 +368,36 @@ async def cmd_entreno(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
 
     _limpiar_sesion(update, context)
     chat_id = _chat_id(update)
+    nombre_plantilla, titulo, prompt_cuerpo = extraer_prefijos_prompt(prompt)
+    plantilla = None
+    prompt_parseo = prompt
+    if nombre_plantilla is not None:
+        plantillas = cargar_plantillas()
+        plantilla = buscar_plantilla(nombre_plantilla, plantillas)
+        if plantilla is None:
+            disponibles = ", ".join(
+                f"{item.nombre} ({', '.join(item.alias)})" if item.alias else item.nombre
+                for item in plantillas
+            )
+            texto = (
+                f"No encontré la plantilla «{nombre_plantilla}»."
+                f"\nPlantillas disponibles: {disponibles}."
+                if disponibles
+                else "No hay plantillas disponibles en este momento."
+            )
+            await responder_con_teclado(update, texto)
+            return ConversationHandler.END
+        prompt_parseo = prompt_cuerpo
+
     try:
-        workout = await asyncio.to_thread(parse_workout_prompt, prompt)
+        if plantilla is None:
+            workout = await asyncio.to_thread(parse_workout_prompt, prompt_parseo)
+        else:
+            workout = await asyncio.to_thread(
+                parse_workout_prompt, prompt_parseo, title=titulo
+            )
+            workout.source_prompt = prompt
+            workout = aplicar_plantilla(workout, plantilla)
     except Exception:
         logger.exception("Error preparando el entrenamiento de /entreno")
         await responder_con_teclado(
