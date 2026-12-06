@@ -1,0 +1,13 @@
+# Mejoras técnicas
+
+Estado de los hallazgos pendientes de la evaluación técnica:
+
+- [x] H-12: título personalizado y prompt opcional en la ficha.
+- [x] H-16: botones persistentes gestionados sin perder la sesión de búsqueda.
+- [x] H-13: campo `Exercise.load` y extracción de pesos `kg` en el parser.
+- [x] H-10: DejaVuSans empaquetada y carga centralizada con caché.
+- [x] H-17: funciones muertas eliminadas y parsing de stems unificado.
+- [x] H-15: IDs de entorno factorizados y respuesta a desconocidos configurable.
+- [x] H-08: locks por chat para confirmación y reintento de envío.
+
+Validación actual: `236 passed`, con 7 advertencias informativas de PTB.
