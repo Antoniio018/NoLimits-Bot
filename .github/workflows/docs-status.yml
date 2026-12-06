@@ -23,5 +23,14 @@ jobs:
       - name: Check README status block
         run: python scripts/generate_readme_status.py --check
 
+      - name: Lint
+        run: python -m ruff check src tests scripts
+
+      - name: Format
+        run: python -m ruff format --check src tests scripts
+
+      - name: Type check
+        run: python -m mypy src
+
       - name: Run tests
         run: python -m pytest tests/ -q

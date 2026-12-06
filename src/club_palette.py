@@ -18,7 +18,7 @@ def hex_to_rgb(value: str) -> Color:
     cleaned = value.strip().lstrip("#")
     if len(cleaned) != 6:
         raise ValueError(f"Color HEX inválido: {value!r}")
-    return tuple(int(cleaned[i : i + 2], 16) for i in (0, 2, 4))  # type: ignore[return-value]
+    return tuple(int(cleaned[i : i + 2], 16) for i in (0, 2, 4))
 
 
 @dataclass(frozen=True)
@@ -79,7 +79,7 @@ class ClubPalette:
 class ClubStyle:
     """Parametros base de estilo para renderizado Pillow."""
 
-    # Tipografia: se usan fuentes por defecto de Pillow; sustituir por rutas TTF del club si se desea.
+    # Tipografia: usar rutas TTF del club para conservar una identidad visual estable.
     font_title_size: int = 44
     font_heading_size: int = 30
     font_body_size: int = 24

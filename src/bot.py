@@ -7,6 +7,7 @@ import time
 from telegram import Update
 from telegram.ext import (
     Application,
+    CallbackQueryHandler,
     CommandHandler,
     MessageHandler,
     PersistenceInput,
@@ -16,7 +17,7 @@ from telegram.ext import (
 
 from src import config
 from src.handlers.admin import construir_conversacion_admin
-from src.handlers.entreno import construir_conversacion_entreno
+from src.handlers.entreno import callback_entreno_caducado, construir_conversacion_entreno
 from src.handlers.start import cmd_help, cmd_start, cmd_text_message
 from src.utils.telegram import configurar_menu_comandos
 
@@ -28,6 +29,12 @@ def registrar_handlers(app: Application) -> None:
     app.add_handler(CommandHandler("help", cmd_help, filters=filters.ChatType.PRIVATE))
     app.add_handler(construir_conversacion_entreno())
     app.add_handler(construir_conversacion_admin())
+    app.add_handler(
+        CallbackQueryHandler(
+            callback_entreno_caducado,
+            pattern=r"^ent::",
+        )
+    )
     app.add_handler(
         MessageHandler(
             filters.TEXT & ~filters.COMMAND & filters.ChatType.PRIVATE,
@@ -52,9 +59,7 @@ def _verificar_directorio_escribible(ruta: str, nombre: str) -> None:
             ruta,
             exc,
         )
-        raise RuntimeError(
-            f"La carpeta de {nombre} {ruta} no es escribible."
-        ) from exc
+        raise RuntimeError(f"La carpeta de {nombre} {ruta} no es escribible.") from exc
 
 
 def verificar_escritura_datos() -> None:
@@ -80,7 +85,11 @@ def construir_app() -> Application:
     app = (
         Application.builder()
         .token(config.TOKEN)
-        .concurrent_updates(1)
+        .concurrent_updates(4)
+        .read_timeout(10)
+        .write_timeout(60)
+        .connect_timeout(10)
+        .pool_timeout(10)
         .persistence(persistence)
         .build()
     )
@@ -195,9 +204,7 @@ async def arrancar_app() -> None:
         escribir_latido()
         logger.info("Bot arrancado. Escuchando actualizaciones...")
         await app.start()
-        app.job_queue.run_repeating(
-            actualizar_latido, interval=60, first=0, name="heartbeat"
-        )
+        app.job_queue.run_repeating(actualizar_latido, interval=60, first=0, name="heartbeat")
         await app.updater.start_polling(drop_pending_updates=True)
 
         stop_event = asyncio.Event()

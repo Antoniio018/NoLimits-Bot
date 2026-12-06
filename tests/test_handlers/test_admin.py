@@ -1,13 +1,21 @@
+import io
 import os
 from unittest.mock import AsyncMock
 
 import pytest
+from PIL import Image
 from telegram.ext import ConversationHandler
 
 from src import config
 from src.handlers import admin as admin_module
 from src.services.image_provider import resolve_exercise_image
-from tests.conftest import make_fake_context, make_fake_message, make_fake_query, make_fake_update, make_fake_user
+from tests.conftest import (
+    make_fake_context,
+    make_fake_message,
+    make_fake_query,
+    make_fake_update,
+    make_fake_user,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -25,14 +33,19 @@ async def test_cmd_admin_muestra_menu_para_admin():
 
     assert estado == admin_module.MENU_ADMIN
     etiquetas = [b.text for fila in msg.reply_markup.inline_keyboard for b in fila]
-    assert etiquetas == ["📊 Estado", "🖼️ Listar imágenes", "🔄 Regenerar imagen", "Cerrar"]
+    assert etiquetas == [
+        "📊 Estado",
+        "🖼️ Listar imágenes",
+        "📋 Sin imagen real",
+        "🔄 Regenerar imagen",
+        "⬆️ Subir imagen real",
+        "Cerrar",
+    ]
 
 
 @pytest.mark.asyncio
 async def test_cmd_admin_rechaza_no_admin(monkeypatch):
-    monkeypatch.setattr(
-        admin_module, "rechazar_si_no_admin", AsyncMock(return_value=True)
-    )
+    monkeypatch.setattr(admin_module, "rechazar_si_no_admin", AsyncMock(return_value=True))
     msg = make_fake_message()
     update = make_fake_update(msg=msg, user=make_fake_user())
 
@@ -59,7 +72,7 @@ async def test_admin_estado_muestra_modo_sin_secretos(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_admin_estado_marca_modo_ai_como_no_integrado(monkeypatch):
+async def test_admin_estado_marca_modo_ai_integrado(monkeypatch):
     monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "ai")
     msg = make_fake_message()
     query = make_fake_query("admin::estado", msg)
@@ -69,7 +82,7 @@ async def test_admin_estado_marca_modo_ai_como_no_integrado(monkeypatch):
 
     texto = " ".join(msg.texts)
     assert estado == admin_module.MENU_ADMIN
-    assert "ai (sin integrar; solo caché)" in texto
+    assert "ai (OpenAI-compatible)" in texto
 
 
 @pytest.mark.asyncio
@@ -102,10 +115,10 @@ async def test_admin_listar_muestra_imagenes():
 
 
 @pytest.mark.asyncio
-async def test_admin_regenera_imagen_existente_en_modo_mock():
-    resolve_exercise_image("Sentadilla")
-    ruta = os.path.join(config.RUTA_EJERCICIOS_ASSETS, "sentadilla.png")
-    assert os.path.exists(ruta)
+async def test_admin_regenera_placeholder_existente_en_modo_mock():
+    placeholder = resolve_exercise_image("Sentadilla")
+    assert placeholder.source == "mock"
+    assert os.path.exists(placeholder.path)
 
     msg = make_fake_message()
     query = make_fake_query("admin::regenerar", msg)
@@ -122,7 +135,7 @@ async def test_admin_regenera_imagen_existente_en_modo_mock():
 
     assert estado == admin_module.MENU_ADMIN
     assert "regenerada" in " ".join(msg.texts).lower()
-    assert os.path.exists(ruta)
+    assert os.path.exists(placeholder.path)
 
 
 @pytest.mark.asyncio
@@ -177,10 +190,11 @@ async def test_admin_listar_pagina_resultados():
     assert "admin::listar::1" in datos
 
     query_segunda = make_fake_query("admin::listar::1", msg)
-    update_segunda = make_fake_update(
-        msg=msg, user=make_fake_user(), callback_query=query_segunda
+    update_segunda = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_segunda)
+    assert (
+        await admin_module.admin_listar(update_segunda, make_fake_context())
+        == admin_module.MENU_ADMIN
     )
-    assert await admin_module.admin_listar(update_segunda, make_fake_context()) == admin_module.MENU_ADMIN
 
     texto = msg.texts[-1]
     assert "página 2/2" in texto
@@ -233,12 +247,12 @@ def test_conversacion_admin_incluye_timeout_y_reentrada():
 
 
 @pytest.mark.asyncio
-async def test_admin_regenera_imagen_plana():
+async def test_admin_pide_confirmacion_para_reemplazar_imagen_real():
     assets = config.RUTA_EJERCICIOS_ASSETS
     os.makedirs(assets, exist_ok=True)
     original = os.path.join(assets, "pecho__press_banca.png")
-    with open(original, "wb") as f:
-        f.write(b"png")
+    Image.new("RGB", (12, 12), "green").save(original)
+    contenido = open(original, "rb").read()
 
     msg = make_fake_message()
     query = make_fake_query("admin::regenerar", msg)
@@ -253,11 +267,75 @@ async def test_admin_regenera_imagen_plana():
         make_fake_update(msg=msg, user=make_fake_user()), context
     )
 
+    assert estado == admin_module.CONFIRMAR_REGENERAR
+    assert "no se sobrescribirá" in " ".join(msg.texts)
+    assert open(original, "rb").read() == contenido
+    datos = [b.callback_data for fila in msg.reply_markup.inline_keyboard for b in fila]
+    assert "admin::regenerar_confirmar" in datos
+    assert "admin::regenerar_cancelar" in datos
+
+    query_confirmar = make_fake_query("admin::regenerar_confirmar", msg)
+    update_confirmar = make_fake_update(
+        msg=msg, user=make_fake_user(), callback_query=query_confirmar
+    )
+    estado = await admin_module.confirmar_regenerar(update_confirmar, context)
+
     assert estado == admin_module.MENU_ADMIN
-    assert "pecho__press_banca.png" in " ".join(msg.texts)
+    assert not os.path.exists(original)
+    placeholders = os.listdir(os.path.join(assets, ".placeholders"))
+    assert len(placeholders) == 1
+    assert placeholders[0].endswith("press_banca.png")
+    assert os.listdir(os.path.join(assets, ".trash"))
+    assert "archivada" in " ".join(msg.texts).lower()
+
+
+@pytest.mark.asyncio
+async def test_admin_cancela_reemplazo_de_imagen_real():
+    assets = config.RUTA_EJERCICIOS_ASSETS
+    os.makedirs(assets, exist_ok=True)
+    original = os.path.join(assets, "sentadilla.png")
+    Image.new("RGB", (12, 12), "green").save(original)
+
+    msg = make_fake_message()
+    query = make_fake_query("admin::regenerar", msg)
+    update = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query)
+    context = make_fake_context()
+    await admin_module.pedir_regenerar(update, context)
+    msg.text = "Sentadilla"
+    await admin_module.recibir_ejercicio(make_fake_update(msg=msg, user=make_fake_user()), context)
+
+    query_cancelar = make_fake_query("admin::regenerar_cancelar", msg)
+    update_cancelar = make_fake_update(
+        msg=msg, user=make_fake_user(), callback_query=query_cancelar
+    )
+    estado = await admin_module.cancelar_regenerar(update_cancelar, context)
+
+    assert estado == admin_module.MENU_ADMIN
     assert os.path.exists(original)
-    with open(original, "rb") as f:
-        assert f.read() != b"png"
+    assert "cancelada" in " ".join(msg.texts).lower()
+
+
+@pytest.mark.asyncio
+async def test_admin_pendientes_muestra_ausencias(tmp_path, monkeypatch):
+    from src.services.image_provider import registrar_ejercicio_sin_imagen
+
+    registro = tmp_path / "data" / "ejercicios_sin_imagen.jsonl"
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_SIN_IMAGEN", str(registro))
+    registrar_ejercicio_sin_imagen(
+        "sentadilla búlgara", grupo="piernas", contexto="entreno", usuario=1
+    )
+
+    msg = make_fake_message()
+    query = make_fake_query("admin::pendientes", msg)
+    update = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query)
+
+    estado = await admin_module.admin_pendientes(update, make_fake_context())
+
+    assert estado == admin_module.MENU_ADMIN
+    texto = " ".join(msg.texts)
+    assert "sentadilla búlgara" in texto
+    assert "piernas" in texto
+    assert "1" in texto
 
 
 @pytest.mark.asyncio
@@ -296,3 +374,98 @@ async def test_admin_rechaza_nombre_de_ejercicio_demasiado_largo():
 
     assert estado == admin_module.ESPERANDO_EJERCICIO
     assert "demasiado largo" in msg.texts[-1]
+
+
+@pytest.mark.asyncio
+async def test_admin_sube_imagen_real_desde_foto():
+    msg = make_fake_message()
+    query = make_fake_query("admin::subir", msg)
+    update = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query)
+    context = make_fake_context()
+
+    assert await admin_module.pedir_subir_imagen(update, context) == admin_module.ESPERANDO_SUBIDA
+
+    png = io.BytesIO()
+    Image.new("RGB", (20, 20), "green").save(png, format="PNG")
+    photo = type("Photo", (), {"file_id": "file-photo"})()
+    msg.photo = [photo]
+    msg.caption = "piernas__sentadilla_bulgara"
+
+    telegram_file = type(
+        "TelegramFile",
+        (),
+        {"download_as_bytearray": AsyncMock(return_value=bytearray(png.getvalue()))},
+    )()
+    context.bot.get_file = AsyncMock(return_value=telegram_file)
+
+    estado = await admin_module.recibir_imagen_real(
+        make_fake_update(msg=msg, user=make_fake_user()),
+        context,
+    )
+
+    assert estado == admin_module.MENU_ADMIN
+    destino = os.path.join(
+        config.RUTA_EJERCICIOS_ASSETS,
+        "piernas__sentadilla_bulgara.png",
+    )
+    assert os.path.exists(destino)
+    assert "Imagen real guardada" in msg.texts[-1]
+
+
+@pytest.mark.asyncio
+async def test_admin_rechaza_documento_no_imagen():
+    msg = make_fake_message()
+    msg.caption = "sentadilla"
+    msg.document = type(
+        "Document",
+        (),
+        {
+            "mime_type": "application/pdf",
+            "file_name": "manual.pdf",
+            "file_id": "file-pdf",
+        },
+    )()
+
+    estado = await admin_module.recibir_imagen_real(
+        make_fake_update(msg=msg, user=make_fake_user()),
+        make_fake_context(),
+    )
+
+    assert estado == admin_module.ESPERANDO_SUBIDA
+    assert "Solo acepto" in msg.texts[-1]
+
+
+@pytest.mark.asyncio
+async def test_volver_menu_admin_restaura_el_menu():
+    msg = make_fake_message()
+    query = make_fake_query("admin::menu", msg)
+    update = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query)
+
+    estado = await admin_module.volver_menu_admin(update, make_fake_context())
+
+    assert estado == admin_module.MENU_ADMIN
+    assert "Panel de administración" in msg.texts[-1]
+    assert query.answered
+
+
+@pytest.mark.asyncio
+async def test_cerrar_admin_cierra_la_conversacion():
+    msg = make_fake_message()
+    query = make_fake_query("admin::cerrar", msg)
+    update = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query)
+
+    estado = await admin_module.cerrar_admin(update, make_fake_context())
+
+    assert estado == ConversationHandler.END
+    assert "cerrado" in msg.texts[-1].lower()
+
+
+@pytest.mark.asyncio
+async def test_cancelar_admin_cierra_desde_texto():
+    msg = make_fake_message()
+    update = make_fake_update(msg=msg, user=make_fake_user())
+
+    estado = await admin_module.cancelar_admin(update, make_fake_context())
+
+    assert estado == ConversationHandler.END
+    assert "cerrado" in msg.texts[-1].lower()

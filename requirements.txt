@@ -3,3 +3,4 @@ python-dotenv==1.0.1
 Pillow==10.4.0
 rapidfuzz==3.14.5
 filelock==3.32.0
+httpx==0.28.1

@@ -68,9 +68,7 @@ def discover_files(root: Path) -> dict[str, dict[str, str]]:
     discovered: dict[str, dict[str, str]] = {}
     for path in sorted(set(paths), key=lambda item: item.relative_to(root).as_posix()):
         relative = path.relative_to(root).as_posix()
-        discovered[relative] = (
-            discover_python_symbols(path) if path.suffix == ".py" else {}
-        )
+        discovered[relative] = discover_python_symbols(path) if path.suffix == ".py" else {}
     return discovered
 
 
@@ -110,9 +108,7 @@ def validate_manifest(root: Path, manifest: dict) -> list[str]:
         for symbol, data in declared.items():
             symbol_status = data.get("status")
             if symbol_status not in STATUS_LABEL:
-                errors.append(
-                    f"Estado inválido en {relative}::{symbol}: {symbol_status!r}"
-                )
+                errors.append(f"Estado inválido en {relative}::{symbol}: {symbol_status!r}")
             if symbol_status != "done" and not data.get("note"):
                 errors.append(f"Falta nota pendiente en {relative}::{symbol}")
 
@@ -123,10 +119,7 @@ def build_report(root: Path, manifest: dict) -> str:
     discovered = discover_files(root)
     files = manifest.get("files", {})
     meta = manifest.get("meta", {})
-    stats = {
-        area: {"files": 0, "done": 0, "partial": 0, "pending": 0}
-        for area in AREA_ORDER
-    }
+    stats = {area: {"files": 0, "done": 0, "partial": 0, "pending": 0} for area in AREA_ORDER}
     details: dict[str, list[str]] = {area: [] for area in AREA_ORDER}
     pending: list[str] = []
 
@@ -151,7 +144,9 @@ def build_report(root: Path, manifest: dict) -> str:
                 note = data.get("note", "Implementado.")
             rendered = f"`{symbol}`" if kind == "clase" else f"`{symbol}()`"
             symbol_rows.append((rendered, status, note, kind))
-            stats[area]["done" if status == "done" else "partial" if status == "partial" else "pending"] += 1
+            stats[area][
+                "done" if status == "done" else "partial" if status == "partial" else "pending"
+            ] += 1
             if status != "done":
                 pending.append(f"- `{relative}::{symbol}` — {note}")
 
@@ -165,8 +160,7 @@ def build_report(root: Path, manifest: dict) -> str:
 
         file_label = STATUS_LABEL[file_status]
         map_row = (
-            f"| `{relative}` | {area} | {role} | {len(symbols)} | "
-            f"{file_label} | {pending_count} |"
+            f"| `{relative}` | {area} | {role} | {len(symbols)} | {file_label} | {pending_count} |"
         )
         details[area].append(f"#### `{relative}`")
         details[area].append("")

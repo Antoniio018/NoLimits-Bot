@@ -57,7 +57,9 @@ async def api_call_with_retry(coro_factory, max_retries: int = 3):
                 raise
             logger.warning(
                 "Rate limited, esperando %s s (intento %d/%d)",
-                seconds, attempt + 1, max_retries,
+                seconds,
+                attempt + 1,
+                max_retries,
             )
             await asyncio.sleep(seconds)
         except (BadRequest, Forbidden) as e:
@@ -68,9 +70,10 @@ async def api_call_with_retry(coro_factory, max_retries: int = 3):
                 raise
             logger.warning(
                 "Timeout o error de red en llamada a Telegram (intento %d/%d)",
-                attempt + 1, max_retries,
+                attempt + 1,
+                max_retries,
             )
-            await asyncio.sleep(min(2 ** attempt, 8))
+            await asyncio.sleep(min(2**attempt, 8))
 
     raise RuntimeError("api_call_with_retry terminó sin resultado")
 
@@ -83,9 +86,7 @@ async def safe_answer(query, texto: str | None = None, show_alert: bool = False)
         if texto is None:
             await api_call_with_retry(lambda: query.answer(show_alert=show_alert))
         else:
-            await api_call_with_retry(
-                lambda: query.answer(texto, show_alert=show_alert)
-            )
+            await api_call_with_retry(lambda: query.answer(texto, show_alert=show_alert))
     except BadRequest as exc:
         logger.debug("No se pudo responder al callback: %s", exc)
     except Exception:
@@ -97,9 +98,7 @@ async def safe_edit(query, texto: str, reply_markup=None) -> None:
     if query is None:
         return
     try:
-        await api_call_with_retry(
-            lambda: query.edit_message_text(texto, reply_markup=reply_markup)
-        )
+        await api_call_with_retry(lambda: query.edit_message_text(texto, reply_markup=reply_markup))
         return
     except BadRequest as exc:
         if "not modified" in str(exc).lower():
@@ -113,9 +112,7 @@ async def safe_edit(query, texto: str, reply_markup=None) -> None:
     if message is None:
         return
     try:
-        await api_call_with_retry(
-            lambda: message.reply_text(texto, reply_markup=reply_markup)
-        )
+        await api_call_with_retry(lambda: message.reply_text(texto, reply_markup=reply_markup))
     except Exception:
         logger.warning("No se pudo enviar el mensaje de reemplazo", exc_info=True)
 
@@ -147,16 +144,12 @@ async def responder_con_teclado(update: Update, text: str, **kwargs) -> None:
         markup = reply_markup if indice == len(partes) - 1 else None
         try:
             await api_call_with_retry(
-                lambda p=parte, m=markup: message.reply_text(
-                    p, reply_markup=m, **kwargs
-                )
+                lambda p=parte, m=markup: message.reply_text(p, reply_markup=m, **kwargs)
             )
         except TypeError as exc:
             if "reply_markup" not in str(exc):
                 raise
-            await api_call_with_retry(
-                lambda p=parte: message.reply_text(p, **kwargs)
-            )
+            await api_call_with_retry(lambda p=parte: message.reply_text(p, **kwargs))
 
 
 async def configurar_menu_comandos(application: Application) -> None:

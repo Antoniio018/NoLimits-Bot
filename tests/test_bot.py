@@ -1,5 +1,11 @@
 import pytest
-from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ConversationHandler, MessageHandler
+from telegram.ext import (
+    Application,
+    CallbackQueryHandler,
+    CommandHandler,
+    ConversationHandler,
+    MessageHandler,
+)
 
 from src import bot as bot_module
 from src import config
@@ -12,7 +18,13 @@ from src.bot import (
     verificar_escritura_assets,
     verificar_escritura_datos,
 )
-from tests.conftest import make_fake_context, make_fake_message, make_fake_query, make_fake_update, make_fake_user
+from tests.conftest import (
+    make_fake_context,
+    make_fake_message,
+    make_fake_query,
+    make_fake_update,
+    make_fake_user,
+)
 
 
 def test_bot_registra_solo_comandos_de_generacion_y_admin():
@@ -33,7 +45,10 @@ def test_bot_registra_solo_comandos_de_generacion_y_admin():
     assert comandos == {"start", "help", "entreno", "admin"}
     nombres = {h.name for h in handlers if isinstance(h, ConversationHandler)}
     assert {"admin", "entreno"} <= nombres
-    assert not any(isinstance(handler, CallbackQueryHandler) for handler in handlers)
+    callbacks_sueltos = [
+        handler for handler in handlers if isinstance(handler, CallbackQueryHandler)
+    ]
+    assert len(callbacks_sueltos) == 1
     assert sum(isinstance(handler, MessageHandler) for handler in handlers) == 1
 
 

@@ -7,8 +7,9 @@ __pycache__/
 nul
 NUL
 Nul
-
 data/
+logs/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

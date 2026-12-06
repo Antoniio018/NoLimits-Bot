@@ -10,7 +10,8 @@ def _texto_acciones(update: Update | None = None) -> str:
         "Acciones disponibles:\n"
         "/start - Mostrar este mensaje\n"
         "/help - Ver las acciones disponibles\n"
-        "/entreno <prompt> - Generar un entrenamiento y su ficha visual desde el nombre de un ejercicio o una indicación\n"
+        "/entreno <prompt> - Generar un entrenamiento y su ficha visual desde "
+        "un ejercicio o una indicación\n"
     )
     if update is not None and usuario_admin(update):
         texto += "/admin - Abrir el panel de administración (solo administradores)\n"

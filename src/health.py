@@ -11,9 +11,7 @@ from src import config
 MAX_EDAD_SEGUNDOS = 120
 
 
-def latido_vigente(
-    ruta: str | None = None, max_edad: float = MAX_EDAD_SEGUNDOS
-) -> bool:
+def latido_vigente(ruta: str | None = None, max_edad: float = MAX_EDAD_SEGUNDOS) -> bool:
     ruta = ruta or config.RUTA_LATIDO
     try:
         modificado = os.path.getmtime(ruta)
