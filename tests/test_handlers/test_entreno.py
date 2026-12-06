@@ -1,3 +1,4 @@
+import asyncio
 import os
 from unittest.mock import AsyncMock, MagicMock
 
@@ -211,6 +212,42 @@ async def test_confirmar_fallo_mantiene_sesion_y_reintento_usa_buffer_nuevo(tmp_
     assert len(finales) == 4
     assert finales[0].kwargs["photo"] is not finales[-1].kwargs["photo"]
     assert "entreno_sesiones" not in context.user_data
+
+
+@pytest.mark.asyncio
+async def test_doble_confirmacion_envia_una_sola_ficha(tmp_path, monkeypatch):
+    from src import config
+    from src.handlers.entreno import cmd_entreno, confirmar_entreno
+
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+    monkeypatch.setattr(
+        "src.handlers.entreno.render_workout_pages",
+        MagicMock(return_value=[b"PNG"]),
+    )
+
+    msg = make_fake_message()
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    context = make_fake_context()
+    context.args = ["Principal: 4x8 sentadilla"]
+    await cmd_entreno(update, context)
+    context.bot.send_photo.reset_mock()
+    context.bot.send_document.reset_mock()
+
+    query1 = make_fake_query("ent::confirmar", msg=msg)
+    query2 = make_fake_query("ent::confirmar", msg=msg)
+    update1 = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query1)
+    update2 = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query2)
+
+    estados = await asyncio.gather(
+        confirmar_entreno(update1, context),
+        confirmar_entreno(update2, context),
+    )
+
+    assert estados.count(ConversationHandler.END) >= 1
+    assert context.bot.send_photo.await_count == 1
+    assert context.bot.send_document.await_count == 1
 
 
 @pytest.mark.asyncio

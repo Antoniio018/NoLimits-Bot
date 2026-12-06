@@ -53,6 +53,20 @@ LIMITE_PROMPT = 1200
 LIMITE_BLOQUES = 6
 LIMITE_EJERCICIOS = 20
 LIMITE_BUSQUEDA = 120
+MAXIMO_LOCKS_ENVIO = 128
+_LOCKS_ENVIO: dict[int, asyncio.Lock] = {}
+
+
+def _lock_envio(chat_id: int) -> asyncio.Lock:
+    lock = _LOCKS_ENVIO.get(chat_id)
+    if lock is None:
+        if len(_LOCKS_ENVIO) >= MAXIMO_LOCKS_ENVIO:
+            libres = [clave for clave, valor in _LOCKS_ENVIO.items() if not valor.locked()]
+            for clave in libres[:32]:
+                _LOCKS_ENVIO.pop(clave, None)
+        lock = asyncio.Lock()
+        _LOCKS_ENVIO[chat_id] = lock
+    return lock
 
 
 def _chat_id(update: Update) -> int:
@@ -477,7 +491,12 @@ async def confirmar_entreno(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         return ConversationHandler.END
     if query:
         await safe_answer(query)
-    return await _montar_y_enviar(update, context, sesion, query)
+    chat_id = _chat_id(update)
+    async with _lock_envio(chat_id):
+        sesion = _obtener_sesion(update, context)
+        if sesion is None:
+            return ConversationHandler.END
+        return await _montar_y_enviar(update, context, sesion, query)
 
 
 async def reintentar_envio(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
@@ -495,7 +514,12 @@ async def reintentar_envio(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     sesion["envio_fallido"] = False
     if query:
         await safe_answer(query)
-    return await _montar_y_enviar(update, context, sesion, query)
+    chat_id = _chat_id(update)
+    async with _lock_envio(chat_id):
+        sesion = _obtener_sesion(update, context)
+        if sesion is None:
+            return ConversationHandler.END
+        return await _montar_y_enviar(update, context, sesion, query)
 
 
 async def pedir_corregir(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:

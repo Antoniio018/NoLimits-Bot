@@ -12,11 +12,11 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | Área | Archivos | Hechos | Parciales | Pendientes |
 |---|---:|---:|---:|---:|
 | Aplicación | 6 | 33 | 0 | 0 |
-| Handlers | 4 | 58 | 1 | 0 |
+| Handlers | 4 | 59 | 1 | 0 |
 | Servicios | 5 | 80 | 0 | 0 |
 | Modelos | 2 | 7 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
-| Tests | 21 | 228 | 0 | 0 |
+| Tests | 21 | 229 | 0 | 0 |
 | Infraestructura | 14 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -37,7 +37,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Coincidencias aproximadas visibles en preview y confirmación explícita.
 - Carga directa de imágenes reales desde Telegram en el panel admin.
 - Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.
-- Suite actual: 235 passed, 7 warnings informativos de PTB.
+- Suite actual: 236 passed, 7 warnings informativos de PTB.
 
 ### Mapa por archivo
 
@@ -51,7 +51,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `src/health.py` | Aplicación | Healthcheck local basado en el heartbeat | 2 | [x] Hecho | 0 |
 | `src/handlers/__init__.py` | Handlers | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/handlers/admin.py` | Handlers | Panel de administración, estado, listado y regeneración | 23 | [x] Hecho | 0 |
-| `src/handlers/entreno.py` | Handlers | Flujo de generación, corrección y envío de entrenamientos | 32 | [x] Hecho | 1 |
+| `src/handlers/entreno.py` | Handlers | Flujo de generación, corrección y envío de entrenamientos | 33 | [x] Hecho | 1 |
 | `src/handlers/start.py` | Handlers | Comandos start y help y botones del teclado principal | 4 | [x] Hecho | 0 |
 | `src/services/__init__.py` | Servicios | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/services/image_provider.py` | Servicios | Resolución de imágenes, caché plana, fuzzy, locks y proveedores | 52 | [x] Hecho | 0 |
@@ -70,7 +70,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_config.py` | Tests | Tests de validación de configuración y logging | 14 | [x] Hecho | 0 |
 | `tests/test_handlers/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_handlers/test_admin.py` | Tests | Tests del panel de administración | 25 | [x] Hecho | 0 |
-| `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 21 | [x] Hecho | 0 |
+| `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 22 | [x] Hecho | 0 |
 | `tests/test_handlers/test_start_help.py` | Tests | Tests de start, help y teclado principal | 4 | [x] Hecho | 0 |
 | `tests/test_health.py` | Tests | Tests del healthcheck | 5 | [x] Hecho | 0 |
 | `tests/test_persistence.py` | Tests | Tests de versionado de sesiones, recuperación de pickle corrupto y reintento de arranque | 10 | [x] Hecho | 0 |
@@ -228,6 +228,7 @@ Rol: Flujo de generación, corrección y envío de entrenamientos
 
 Estado: [x] Hecho
 
+- [x] Hecho `_lock_envio()` — Devuelve un asyncio.Lock acotado por chat para confirmación y reintento.
 - [x] Hecho `_chat_id()` — Obtiene el chat id de la actualización.
 - [x] Hecho `_sesion_valida()` — Valida versión y campos de la sesión persistida.
 - [x] Hecho `_obtener_sesiones()` — Obtiene o reinicia el mapa de sesiones del usuario.
@@ -575,6 +576,7 @@ Estado: [x] Hecho
 - [x] Hecho `test_cmd_entreno_previsualiza_y_pide_confirmacion_sin_render_final()` — Cubre cmd entreno previsualiza y pide confirmacion sin render final.
 - [x] Hecho `test_flujo_corregir_sustituye_y_confirma_con_rutas_finales()` — Cubre flujo corregir sustituye y confirma con rutas finales.
 - [x] Hecho `test_confirmar_fallo_mantiene_sesion_y_reintento_usa_buffer_nuevo()` — Cubre confirmar fallo mantiene sesion y reintento usa buffer nuevo.
+- [x] Hecho `test_doble_confirmacion_envia_una_sola_ficha()` — Cubre doble confirmacion envia una sola ficha.
 - [x] Hecho `test_envio_final_reintenta_foto_y_documento_con_buffers_nuevos()` — Cubre envio final reintenta foto y documento con buffers nuevos.
 - [x] Hecho `test_indice_obsoleto_no_descarta_la_sesion()` — Cubre indice obsoleto no descarta la sesion.
 - [x] Hecho `test_cancelarytimeout_limpian_el_estado()` — Cubre cancelarytimeout limpian el estado.
