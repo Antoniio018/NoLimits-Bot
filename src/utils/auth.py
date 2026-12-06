@@ -50,7 +50,10 @@ async def rechazar_si_no_autorizado(update: Update) -> bool:
 
 async def rechazar_si_no_admin(update: Update) -> bool:
     if not usuario_admin(update):
-        if update.effective_message:
+        puede_responder = usuario_autorizado(update) or getattr(
+            config, "REPLY_ON_UNAUTHORIZED", False
+        )
+        if puede_responder and update.effective_message:
             await api_call_with_retry(
                 lambda: update.effective_message.reply_text(
                     "Acceso denegado. Solo administradores pueden usar este comando."

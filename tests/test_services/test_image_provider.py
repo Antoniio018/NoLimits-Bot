@@ -467,6 +467,7 @@ def test_registra_y_resume_ejercicios_sin_imagen(tmp_path, monkeypatch):
         "RUTA_EJERCICIOS_SIN_IMAGEN",
         str(tmp_path / "data" / "ejercicios_sin_imagen.jsonl"),
     )
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
     registrar_ejercicio_sin_imagen(
         "sentadilla búlgara", grupo="piernas", contexto="entreno", usuario=123
     )
@@ -484,6 +485,43 @@ def test_registra_y_resume_ejercicios_sin_imagen(tmp_path, monkeypatch):
     bulgara = next(item for item in items if item["ejercicio"] == "sentadilla búlgara")
     assert bulgara["grupo"] == "piernas"
     assert bulgara["veces"] == 2
+
+
+def test_resumen_descarta_ejercicios_que_ya_tienen_imagen(tmp_path, monkeypatch):
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(assets))
+    monkeypatch.setattr(config, "IMAGE_FUZZY_MIN_SCORE", 85.0)
+    registrar_ejercicio_sin_imagen("press banca")
+    registrar_ejercicio_sin_imagen("sentadilla búlgara")
+    registrar_ejercicio_sin_imagen("press banch")
+
+    Image.new("RGB", (10, 10), "white").save(assets / "pecho__press_banca.png")
+    image_provider.invalidar_indice_listado()
+    total, items = resumen_ejercicios_sin_imagen(limite=10)
+
+    assert total == 2
+    assert {item["ejercicio"] for item in items} == {
+        "sentadilla búlgara",
+        "press banch",
+    }
+
+
+def test_registro_sin_imagen_se_compacta_al_superar_el_limite(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(image_provider, "_MAX_BYTES_REGISTRO", 200)
+
+    for _ in range(10):
+        registrar_ejercicio_sin_imagen("sentadilla búlgara", usuario=1)
+
+    total, items = resumen_ejercicios_sin_imagen(limite=10)
+    lineas = (tmp_path / "data" / "ejercicios_sin_imagen.jsonl").read_text(
+        encoding="utf-8"
+    ).splitlines()
+
+    assert total == 1
+    assert items[0]["veces"] == 10
+    assert len(lineas) <= 2
 
 
 def test_resolve_exercise_image_registra_ausencia_real(tmp_path, monkeypatch):

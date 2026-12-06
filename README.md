@@ -13,10 +13,10 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 |---|---:|---:|---:|---:|
 | Aplicación | 6 | 33 | 0 | 0 |
 | Handlers | 4 | 60 | 1 | 0 |
-| Servicios | 6 | 94 | 0 | 0 |
+| Servicios | 6 | 98 | 0 | 0 |
 | Modelos | 2 | 8 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
-| Tests | 22 | 266 | 0 | 0 |
+| Tests | 22 | 270 | 0 | 0 |
 | Infraestructura | 13 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -54,7 +54,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `src/handlers/entreno.py` | Handlers | Flujo de generación, corrección y envío de entrenamientos | 34 | [x] Hecho | 1 |
 | `src/handlers/start.py` | Handlers | Comandos start y help y botones del teclado principal | 4 | [x] Hecho | 0 |
 | `src/services/__init__.py` | Servicios | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `src/services/image_provider.py` | Servicios | Resolución de imágenes, caché plana, fuzzy, locks y proveedores | 54 | [x] Hecho | 0 |
+| `src/services/image_provider.py` | Servicios | Resolución de imágenes, caché plana, fuzzy, locks y proveedores | 58 | [x] Hecho | 0 |
 | `src/services/workout_images.py` | Servicios | Asignación de imágenes y alternativas a ejercicios | 12 | [x] Hecho | 0 |
 | `src/services/workout_parser.py` | Servicios | Parseo del prompt en modelo Workout | 10 | [x] Hecho | 0 |
 | `src/services/workout_renderer.py` | Servicios | Renderizado Pillow de previews y fichas finales | 9 | [x] Hecho | 0 |
@@ -77,14 +77,14 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_persistence.py` | Tests | Tests de versionado de sesiones, recuperación de pickle corrupto y reintento de arranque | 11 | [x] Hecho | 0 |
 | `tests/test_readme_status.py` | Tests | Tests de coherencia del bloque de estado del README | 3 | [x] Hecho | 0 |
 | `tests/test_services/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `tests/test_services/test_image_provider.py` | Tests | Tests de caché, fuzzy, locks y regeneración de imágenes | 25 | [x] Hecho | 0 |
+| `tests/test_services/test_image_provider.py` | Tests | Tests de caché, fuzzy, locks y regeneración de imágenes | 27 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_images.py` | Tests | Tests de asignación y alternativas de imágenes | 10 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 33 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_parser_anexo_b.py` | Tests | Batería completa de casos del Anexo B para el parser | 40 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 10 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_templates.py` | Tests | Tests de validación y caché de plantillas TOML | 13 | [x] Hecho | 0 |
 | `tests/test_utils/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `tests/test_utils/test_auth.py` | Tests | Tests de autorización real | 4 | [x] Hecho | 0 |
+| `tests/test_utils/test_auth.py` | Tests | Tests de autorización real | 6 | [x] Hecho | 0 |
 | `tests/test_utils/test_fonts.py` | Tests | Tests de carga cacheada y fuente empaquetada | 2 | [x] Hecho | 0 |
 | `tests/test_utils/test_telegram_retry.py` | Tests | Tests de reintentos y helpers seguros de Telegram | 15 | [x] Hecho | 0 |
 | `.dockerignore` | Infraestructura | Exclusiones del contexto Docker | 0 | [x] Hecho | 0 |
@@ -309,9 +309,13 @@ Estado: [x] Hecho
 - [x] Hecho `es_placeholder()` — Lee de forma segura el metadato club-placeholder.
 - [x] Hecho `archivar_imagen()` — Mueve imágenes a .trash con marca de tiempo.
 - [x] Hecho `_ruta_registro_sin_imagen()` — Resuelve la ruta del JSONL de ausencias.
-- [x] Hecho `registrar_ejercicio_sin_imagen()` — Añade una línea JSON con fecha, ejercicio, grupo y usuario.
+- [x] Hecho `registrar_ejercicio_sin_imagen()` — Registra ausencias con lock y compacta el JSONL al superar el límite.
 - [x] Hecho `_leer_registros_sin_imagen()` — Lee y tolera líneas corruptas del JSONL.
-- [x] Hecho `resumen_ejercicios_sin_imagen()` — Agrupa ausencias únicas para el panel admin.
+- [x] Hecho `_agrupar_registros()` — Agrupa ausencias por slug sumando veces, también de registros compactados.
+- [x] Hecho `_ya_tiene_imagen()` — Indica si el ejercicio ya resuelve a imagen real exacta, alias o sufijo.
+- [x] Hecho `_pendientes_sin_imagen()` — Devuelve las ausencias que aún no tienen imagen real.
+- [x] Hecho `_compactar_registro()` — Reescribe el JSONL con una línea por ejercicio pendiente.
+- [x] Hecho `resumen_ejercicios_sin_imagen()` — Agrupa ausencias pendientes por slug y oculta las que ya tienen imagen real.
 - [x] Hecho `parse_stem()` — Separa grupo y ejercicio del nombre del archivo reutilizado por caché y asignaciones.
 - [x] Hecho `_firma_directorio()` — Obtiene la firma usada para invalidar el índice.
 - [x] Hecho `_escanear_directorio()` — Construye la lista de assets leyendo la raíz una sola vez.
@@ -713,6 +717,8 @@ Estado: [x] Hecho
 - [x] Hecho `test_archivar_imagen_mueve_a_carpeta_oculta()` — Cubre archivar imagen mueve a carpeta oculta.
 - [x] Hecho `test_es_placeholder_distingue_png_real_y_archivo_invalido()` — Cubre es placeholder distingue png real y archivo invalido.
 - [x] Hecho `test_registra_y_resume_ejercicios_sin_imagen()` — Cubre registra y resume ejercicios sin imagen.
+- [x] Hecho `test_resumen_descarta_ejercicios_que_ya_tienen_imagen()` — Cubre resumen descarta ejercicios que ya tienen imagen.
+- [x] Hecho `test_registro_sin_imagen_se_compacta_al_superar_el_limite()` — Cubre registro sin imagen se compacta al superar el limite.
 - [x] Hecho `test_resolve_exercise_image_registra_ausencia_real()` — Cubre resolve exercise image registra ausencia real.
 - [x] Hecho `test_regenerar_imagen_fallida_conserva_el_placeholder()` — Cubre regenerar imagen fallida conserva el placeholder.
 - [x] Hecho `test_atomic_save_limpia_temporal_si_falla()` — Cubre atomic save limpia temporal si falla.
@@ -877,6 +883,8 @@ Estado: [x] Hecho
 - [x] Hecho `test_usuario_autorizado_requiere_chat_privado()` — Cubre usuario autorizado requiere chat privado.
 - [x] Hecho `test_desconocido_no_responde_por_defecto_pero_es_configurable()` — Cubre desconocido no responde por defecto pero es configurable.
 - [x] Hecho `test_usuario_admin_requiere_privado_y_lista_admin()` — Cubre usuario admin requiere privado y lista admin.
+- [x] Hecho `test_no_admin_solo_recibe_respuesta_si_esta_autorizado()` — Cubre no admin solo recibe respuesta si esta autorizado.
+- [x] Hecho `test_admin_no_es_rechazado()` — Cubre admin no es rechazado.
 
 #### `tests/test_utils/test_fonts.py`
 

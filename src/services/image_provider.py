@@ -78,6 +78,8 @@ class ImageMatch:
 _INDICE_TTL_SEGUNDOS = 30.0
 _INDICE: tuple[str, int | float, float, list[ImageAsset]] | None = None
 _INDICE_LOCK = threading.Lock()
+_REGISTRO_LOCK = threading.Lock()
+_MAX_BYTES_REGISTRO = 256 * 1024
 _DIRS_PREPARADOS: set[str] = set()
 _DIRS_LOCK = threading.Lock()
 _ALIAS_CACHE: tuple[str, int | float | None, dict[str, str]] | None = None
@@ -283,8 +285,11 @@ def registrar_ejercicio_sin_imagen(
         directorio = os.path.dirname(ruta)
         if directorio:
             os.makedirs(directorio, exist_ok=True)
-        with open(ruta, "a", encoding="utf-8") as archivo:
-            archivo.write(json.dumps(registro, ensure_ascii=False) + "\n")
+        with _REGISTRO_LOCK:
+            with open(ruta, "a", encoding="utf-8") as archivo:
+                archivo.write(json.dumps(registro, ensure_ascii=False) + "\n")
+            if os.path.getsize(ruta) > _MAX_BYTES_REGISTRO:
+                _compactar_registro(ruta)
     except OSError:
         logger.warning("No se pudo registrar la ausencia de imagen %s", nombre, exc_info=True)
 
@@ -314,34 +319,89 @@ def _leer_registros_sin_imagen() -> list[dict]:
     return registros
 
 
-def resumen_ejercicios_sin_imagen(limite: int = 20) -> tuple[int, list[dict]]:
-    """Devuelve el total de ejercicios únicos sin imagen y los más recientes."""
+_RESUELTOS = frozenset({"exacta", "alias", "sufijo"})
+
+
+def _agrupar_registros(registros: list[dict]) -> dict[str, dict]:
+    """Agrupa por slug del ejercicio, sumando 'veces' (también de registros compactados)."""
     por_ejercicio: dict[str, dict] = {}
-    for registro in _leer_registros_sin_imagen():
+    for registro in registros:
         nombre = str(registro.get("ejercicio") or "").strip()
         if not nombre:
             continue
-        actual = por_ejercicio.get(nombre)
+        try:
+            veces = max(1, int(registro.get("veces") or 1))
+        except (TypeError, ValueError):
+            veces = 1
+        clave = normalizar_slug(nombre)
+        actual = por_ejercicio.get(clave)
         if actual is None:
-            por_ejercicio[nombre] = {
+            por_ejercicio[clave] = {
                 "ejercicio": nombre,
                 "grupo": registro.get("grupo"),
-                "veces": 1,
+                "veces": veces,
                 "ultima": registro.get("fecha"),
             }
             continue
-        actual["veces"] = int(actual.get("veces") or 0) + 1
+        actual["veces"] += veces
         actual["ultima"] = registro.get("fecha") or actual.get("ultima")
         actual["grupo"] = registro.get("grupo") or actual.get("grupo")
+    return por_ejercicio
 
+
+def _ya_tiene_imagen(nombre: str) -> bool:
+    """True si el ejercicio ya resuelve a una imagen real con coincidencia fiable."""
+    coincidencia = resolver_coincidencia_imagen(nombre)
+    return coincidencia is not None and coincidencia.match in _RESUELTOS
+
+
+def _pendientes_sin_imagen() -> dict[str, dict]:
+    agrupados = _agrupar_registros(_leer_registros_sin_imagen())
+    return {
+        clave: item
+        for clave, item in agrupados.items()
+        if not _ya_tiene_imagen(item["ejercicio"])
+    }
+
+
+def _compactar_registro(ruta: str) -> None:
+    """Reescribe el JSONL con una línea por ejercicio pendiente (llamar con el lock)."""
+    pendientes = _pendientes_sin_imagen()
+    tmp_path = f"{ruta}.{os.getpid()}.tmp"
+    try:
+        with open(tmp_path, "w", encoding="utf-8") as archivo:
+            for item in pendientes.values():
+                archivo.write(
+                    json.dumps(
+                        {
+                            "fecha": item["ultima"],
+                            "ejercicio": item["ejercicio"],
+                            "grupo": item["grupo"],
+                            "contexto": None,
+                            "usuario": None,
+                            "veces": item["veces"],
+                        },
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                )
+        os.replace(tmp_path, ruta)
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
+
+def resumen_ejercicios_sin_imagen(limite: int = 20) -> tuple[int, list[dict]]:
+    """Devuelve el total de ejercicios pendientes y los más recientes."""
+    pendientes = _pendientes_sin_imagen()
     items = sorted(
-        por_ejercicio.values(),
+        pendientes.values(),
         key=lambda item: (str(item.get("ultima") or ""), item["ejercicio"].lower()),
         reverse=True,
     )
     if limite > 0:
         items = items[:limite]
-    return len(por_ejercicio), items
+    return len(pendientes), items
 
 
 def parse_stem(stem: str) -> tuple[str, str, str]:

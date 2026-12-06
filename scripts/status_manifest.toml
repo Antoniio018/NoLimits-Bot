@@ -270,9 +270,13 @@ _atomic_save = { status = "done", note = "Escritura atómica con marca opcional 
 es_placeholder = { status = "done", note = "Lee de forma segura el metadato club-placeholder." }
 archivar_imagen = { status = "done", note = "Mueve imágenes a .trash con marca de tiempo." }
 _ruta_registro_sin_imagen = { status = "done", note = "Resuelve la ruta del JSONL de ausencias." }
-registrar_ejercicio_sin_imagen = { status = "done", note = "Añade una línea JSON con fecha, ejercicio, grupo y usuario." }
+registrar_ejercicio_sin_imagen = { status = "done", note = "Registra ausencias con lock y compacta el JSONL al superar el límite." }
 _leer_registros_sin_imagen = { status = "done", note = "Lee y tolera líneas corruptas del JSONL." }
-resumen_ejercicios_sin_imagen = { status = "done", note = "Agrupa ausencias únicas para el panel admin." }
+_agrupar_registros = { status = "done", note = "Agrupa ausencias por slug sumando veces, también de registros compactados." }
+_ya_tiene_imagen = { status = "done", note = "Indica si el ejercicio ya resuelve a imagen real exacta, alias o sufijo." }
+_pendientes_sin_imagen = { status = "done", note = "Devuelve las ausencias que aún no tienen imagen real." }
+_compactar_registro = { status = "done", note = "Reescribe el JSONL con una línea por ejercicio pendiente." }
+resumen_ejercicios_sin_imagen = { status = "done", note = "Agrupa ausencias pendientes por slug y oculta las que ya tienen imagen real." }
 parse_stem = { status = "done", note = "Separa grupo y ejercicio del nombre del archivo reutilizado por caché y asignaciones." }
 _firma_directorio = { status = "done", note = "Obtiene la firma usada para invalidar el índice." }
 _escanear_directorio = { status = "done", note = "Construye la lista de assets leyendo la raíz una sola vez." }
