@@ -16,6 +16,20 @@ from tests.conftest import (
 
 
 @pytest.mark.asyncio
+async def test_callback_entreno_caducado_avisa_al_usuario():
+    from src.handlers.entreno import callback_entreno_caducado
+
+    query = make_fake_query("ent::confirmar")
+    update = make_fake_update()
+    update.callback_query = query
+
+    await callback_entreno_caducado(update, make_fake_context())
+
+    assert query.answer.await_count == 1
+    assert "reiniciar" in query.answer.await_args.args[0].lower()
+
+
+@pytest.mark.asyncio
 async def test_cmd_entreno_sin_prompt_muestra_uso():
     from src.handlers.entreno import cmd_entreno
 
@@ -51,13 +65,11 @@ async def test_cmd_entreno_previsualiza_y_pide_confirmacion_sin_render_final(tmp
     assert any("sentadilla" in texto.lower() for texto in msg.texts)
     assert any("Imágenes asignadas" in texto for texto in msg.texts)
     assert context.bot.send_photo.call_count == 1
-    captions = [llamada.kwargs.get("caption", "") for llamada in context.bot.send_photo.call_args_list]
-    assert any("Previsualización" in caption for caption in captions)
-    datos = [
-        boton.callback_data
-        for fila in msg.reply_markup.inline_keyboard
-        for boton in fila
+    captions = [
+        llamada.kwargs.get("caption", "") for llamada in context.bot.send_photo.call_args_list
     ]
+    assert any("Previsualización" in caption for caption in captions)
+    datos = [boton.callback_data for fila in msg.reply_markup.inline_keyboard for boton in fila]
     assert "ent::confirmar" in datos
     assert "ent::corregir" in datos
     sesion = context.user_data["entreno_sesiones"][1]
@@ -71,8 +83,8 @@ async def test_flujo_corregir_sustituye_y_confirma_con_rutas_finales(tmp_path, m
         BUSCAR_ALTERNATIVAS,
         CONFIRMAR,
         ELEGIR_EJERCICIO,
-        confirmar_entreno,
         cmd_entreno,
+        confirmar_entreno,
         elegir_alternativa,
         elegir_ejercicio,
         pedir_corregir,
@@ -92,13 +104,17 @@ async def test_flujo_corregir_sustituye_y_confirma_con_rutas_finales(tmp_path, m
     await cmd_entreno(update, context)
 
     query_corregir = make_fake_query("ent::corregir", msg=msg)
-    update_corregir = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_corregir)
+    update_corregir = make_fake_update(
+        msg=msg, user=make_fake_user(), callback_query=query_corregir
+    )
     assert await pedir_corregir(update_corregir, context) == ELEGIR_EJERCICIO
     datos = [b.callback_data for fila in msg.reply_markup.inline_keyboard for b in fila]
     assert "ent::ej::0" in datos
 
     query_ejercicio = make_fake_query("ent::ej::0", msg=msg)
-    update_ejercicio = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_ejercicio)
+    update_ejercicio = make_fake_update(
+        msg=msg, user=make_fake_user(), callback_query=query_ejercicio
+    )
     assert await elegir_ejercicio(update_ejercicio, context) == BUSCAR_ALTERNATIVAS
     sesion = context.user_data["entreno_sesiones"][1]
     indice = next(
@@ -106,15 +122,22 @@ async def test_flujo_corregir_sustituye_y_confirma_con_rutas_finales(tmp_path, m
     )
 
     query_alternativa = make_fake_query(f"ent::alt::{indice}", msg=msg)
-    update_alternativa = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_alternativa)
+    update_alternativa = make_fake_update(
+        msg=msg, user=make_fake_user(), callback_query=query_alternativa
+    )
     assert await elegir_alternativa(update_alternativa, context) == CONFIRMAR
     assert sesion["assignments"][0].asset.relative == "pecho__press_inclinado.png"
     assert sesion["objetivo"] is None
 
     render = MagicMock(return_value=b"PNG")
-    monkeypatch.setattr("src.handlers.entreno.render_workout_image", render)
+    monkeypatch.setattr(
+        "src.handlers.entreno.render_workout_pages",
+        lambda _workout, _paths: [render(_workout, _paths)],
+    )
     query_confirmar = make_fake_query("ent::confirmar", msg=msg)
-    update_confirmar = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_confirmar)
+    update_confirmar = make_fake_update(
+        msg=msg, user=make_fake_user(), callback_query=query_confirmar
+    )
 
     estado = await confirmar_entreno(update_confirmar, context)
 
@@ -123,10 +146,18 @@ async def test_flujo_corregir_sustituye_y_confirma_con_rutas_finales(tmp_path, m
     rutas = render.call_args.args[1]
     assert rutas["0:0"].endswith("pecho__press_inclinado.png")
     finales = [
-        llamada for llamada in context.bot.send_photo.call_args_list
+        llamada
+        for llamada in context.bot.send_photo.call_args_list
         if str(llamada.kwargs.get("caption", "")).startswith("Ficha visual")
     ]
     assert len(finales) == 1
+    documentos = [
+        llamada
+        for llamada in context.bot.send_document.call_args_list
+        if str(llamada.kwargs.get("caption", "")).startswith("Ficha sin compresión")
+    ]
+    assert len(documentos) == 1
+    assert documentos[0].kwargs["filename"] == "ficha.png"
     assert "entreno_sesiones" not in context.user_data
 
 
@@ -135,8 +166,8 @@ async def test_confirmar_fallo_mantiene_sesion_y_reintento_usa_buffer_nuevo(tmp_
     from src import config
     from src.handlers.entreno import (
         CONFIRMAR,
-        confirmar_entreno,
         cmd_entreno,
+        confirmar_entreno,
         reintentar_envio,
     )
 
@@ -144,7 +175,10 @@ async def test_confirmar_fallo_mantiene_sesion_y_reintento_usa_buffer_nuevo(tmp_
     monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
     monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
     monkeypatch.setattr("src.utils.telegram.asyncio.sleep", AsyncMock())
-    monkeypatch.setattr("src.handlers.entreno.render_workout_image", MagicMock(return_value=b"PNG"))
+    monkeypatch.setattr(
+        "src.handlers.entreno.render_workout_pages",
+        MagicMock(return_value=[b"PNG"]),
+    )
 
     msg = make_fake_message()
     update = make_fake_update(msg=msg, user=make_fake_user())
@@ -163,17 +197,63 @@ async def test_confirmar_fallo_mantiene_sesion_y_reintento_usa_buffer_nuevo(tmp_
     assert "ent::reintentar" in datos
 
     query_reintento = make_fake_query("ent::reintentar", msg=msg)
-    update_reintento = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_reintento)
+    update_reintento = make_fake_update(
+        msg=msg, user=make_fake_user(), callback_query=query_reintento
+    )
     estado = await reintentar_envio(update_reintento, context)
 
     assert estado == ConversationHandler.END
     finales = [
-        llamada for llamada in context.bot.send_photo.call_args_list
+        llamada
+        for llamada in context.bot.send_photo.call_args_list
         if str(llamada.kwargs.get("caption", "")).startswith("Ficha visual")
     ]
     assert len(finales) == 4
     assert finales[0].kwargs["photo"] is not finales[-1].kwargs["photo"]
     assert "entreno_sesiones" not in context.user_data
+
+
+@pytest.mark.asyncio
+async def test_envio_final_reintenta_foto_y_documento_con_buffers_nuevos(tmp_path, monkeypatch):
+    from src import config
+    from src.handlers.entreno import cmd_entreno, confirmar_entreno
+
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+    monkeypatch.setattr("src.utils.telegram.asyncio.sleep", AsyncMock())
+    monkeypatch.setattr(
+        "src.handlers.entreno.render_workout_pages",
+        MagicMock(return_value=[b"PNG"]),
+    )
+
+    msg = make_fake_message()
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    context = make_fake_context()
+    context.args = ["Principal: 4x8 sentadilla"]
+    await cmd_entreno(update, context)
+    context.bot.send_photo.reset_mock()
+    context.bot.send_document.reset_mock()
+    context.bot.send_photo.side_effect = [TimedOut(), MagicMock()]
+    context.bot.send_document.side_effect = [TimedOut(), MagicMock()]
+
+    query = make_fake_query("ent::confirmar", msg=msg)
+    update_confirmar = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query)
+    estado = await confirmar_entreno(update_confirmar, context)
+
+    assert estado == ConversationHandler.END
+    fotos = [llamada.kwargs["photo"] for llamada in context.bot.send_photo.call_args_list]
+    documentos = [
+        llamada.kwargs["document"] for llamada in context.bot.send_document.call_args_list
+    ]
+    assert len(fotos) == 2
+    assert len(documentos) == 2
+    assert fotos[0] is not fotos[1]
+    assert documentos[0] is not documentos[1]
+    assert all(
+        llamada.kwargs["filename"] == "ficha.png"
+        for llamada in context.bot.send_document.call_args_list
+    )
 
 
 @pytest.mark.asyncio
@@ -219,7 +299,9 @@ async def test_cancelarytimeout_limpian_el_estado(tmp_path, monkeypatch):
 
     await cmd_entreno(make_fake_update(msg=msg, user=make_fake_user()), context)
     query_cancelar = make_fake_query("ent::cancelar", msg=msg)
-    update_cancelar = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_cancelar)
+    update_cancelar = make_fake_update(
+        msg=msg, user=make_fake_user(), callback_query=query_cancelar
+    )
     assert await cancelar_entreno(update_cancelar, context) == ConversationHandler.END
     assert "entreno_sesiones" not in context.user_data
 
@@ -297,9 +379,7 @@ async def test_paginacion_de_ejercicios_en_correccion():
     assert "ent::pag::1" in datos
 
     query_pagina = make_fake_query("ent::pag::1", msg)
-    update_pagina = make_fake_update(
-        msg=msg, user=make_fake_user(), callback_query=query_pagina
-    )
+    update_pagina = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_pagina)
     assert await cambiar_pagina_ejercicios(update_pagina, context) == ELEGIR_EJERCICIO
 
     assert context.user_data["entreno_sesiones"][1]["pagina_ejercicios"] == 1
@@ -308,6 +388,29 @@ async def test_paginacion_de_ejercicios_en_correccion():
     assert "ent::ej::11" in datos
     assert "ent::ej::7" not in datos
     assert "ent::pag::0" in datos
+
+
+def test_teclado_confirmacion_resalta_coincidencias_aproximadas():
+    from src.handlers.entreno import _teclado_confirmacion
+    from src.services.workout_images import ExerciseImageAssignment
+
+    sesion = {
+        "envio_fallido": False,
+        "assignments": [
+            ExerciseImageAssignment(
+                key="0:0",
+                exercise_name="press banca",
+                asset=None,
+                source="cache",
+                match="aproximada",
+                confidence=87.0,
+            )
+        ],
+    }
+    teclado = _teclado_confirmacion(sesion)
+    textos = [boton.text for fila in teclado.inline_keyboard for boton in fila]
+
+    assert "Confirmar coincidencias aproximadas" in textos
 
 
 @pytest.mark.asyncio
@@ -377,10 +480,7 @@ async def test_cmd_entreno_rechaza_demasiados_bloques(monkeypatch):
         return Workout(
             title="Prueba",
             source_prompt="muchos bloques",
-            blocks=[
-                WorkoutBlock(name=f"Bloque {i}")
-                for i in range(modulo.LIMITE_BLOQUES + 1)
-            ],
+            blocks=[WorkoutBlock(name=f"Bloque {i}") for i in range(modulo.LIMITE_BLOQUES + 1)],
         )
 
     def no_resolver(_workout):
@@ -406,10 +506,7 @@ async def test_cmd_entreno_rechaza_demasiados_ejercicios(monkeypatch):
     from src.models.workout import Exercise, Workout, WorkoutBlock
 
     def parse(_prompt):
-        exercises = [
-            Exercise(name=f"ejercicio {i}")
-            for i in range(modulo.LIMITE_EJERCICIOS + 1)
-        ]
+        exercises = [Exercise(name=f"ejercicio {i}") for i in range(modulo.LIMITE_EJERCICIOS + 1)]
         return Workout(
             title="Prueba",
             source_prompt="muchos ejercicios",
@@ -452,9 +549,7 @@ async def test_recibir_busqueda_rechaza_texto_demasiado_largo():
         1: {
             "_version": VERSION_SESION,
             "workout": Workout(title="Prueba", source_prompt="prueba"),
-            "assignments": [
-                ExerciseImageAssignment("0:0", "sentadilla", None, "sin imagen")
-            ],
+            "assignments": [ExerciseImageAssignment("0:0", "sentadilla", None, "sin imagen")],
             "opciones": [],
             "objetivo": "0:0",
             "envio_fallido": False,
@@ -466,3 +561,134 @@ async def test_recibir_busqueda_rechaza_texto_demasiado_largo():
 
     assert estado == BUSCAR_ALTERNATIVAS
     assert any(str(LIMITE_BUSQUEDA) in texto for texto in msg.texts)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("texto_boton", "texto_esperado"),
+    [
+        ("❓ Ayuda", "Acciones disponibles"),
+        ("🤖 Generar entrenamiento", "Uso: /entreno"),
+    ],
+)
+async def test_botones_teclado_no_disparan_busqueda_y_conservan_sesion(
+    texto_boton,
+    texto_esperado,
+    monkeypatch,
+):
+    import src.handlers.entreno as modulo
+    from src.handlers.entreno import (
+        BUSCAR_ALTERNATIVAS,
+        VERSION_SESION,
+        recibir_busqueda,
+    )
+    from src.models.workout import Workout
+    from src.services.workout_images import ExerciseImageAssignment
+
+    buscar = MagicMock(side_effect=AssertionError("no debe buscar alternativas"))
+    monkeypatch.setattr(modulo, "buscar_alternativas", buscar)
+
+    msg = make_fake_message()
+    msg.text = texto_boton
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    context = make_fake_context()
+    asignacion = ExerciseImageAssignment("0:0", "sentadilla", None, "sin imagen")
+    sesion = {
+        "_version": VERSION_SESION,
+        "workout": Workout(title="Prueba", source_prompt="prueba"),
+        "assignments": [asignacion],
+        "opciones": [],
+        "objetivo": "0:0",
+        "envio_fallido": False,
+        "pagina_ejercicios": 0,
+    }
+    context.user_data["entreno_sesiones"] = {1: sesion}
+
+    estado = await recibir_busqueda(update, context)
+
+    assert estado == BUSCAR_ALTERNATIVAS
+    buscar.assert_not_called()
+    assert context.user_data["entreno_sesiones"][1] is sesion
+    assert context.user_data["entreno_sesiones"][1]["assignments"][0] is asignacion
+    assert any(texto_esperado in texto for texto in msg.texts)
+
+
+@pytest.mark.asyncio
+async def test_solicitar_busqueda_pide_texto_libre():
+    from src.handlers.entreno import (
+        BUSCAR_ALTERNATIVAS,
+        LIMITE_BUSQUEDA,
+        VERSION_SESION,
+        solicitar_busqueda,
+    )
+    from src.models.workout import Workout
+    from src.services.workout_images import ExerciseImageAssignment
+
+    msg = make_fake_message()
+    query = make_fake_query("ent::buscar", msg)
+    update = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query)
+    context = make_fake_context()
+    context.user_data["entreno_sesiones"] = {
+        1: {
+            "_version": VERSION_SESION,
+            "workout": Workout(title="Prueba", source_prompt="prueba"),
+            "assignments": [ExerciseImageAssignment("0:0", "sentadilla", None, "sin imagen")],
+            "opciones": [],
+            "objetivo": "0:0",
+            "envio_fallido": False,
+            "pagina_ejercicios": 0,
+        }
+    }
+
+    estado = await solicitar_busqueda(update, context)
+
+    assert estado == BUSCAR_ALTERNATIVAS
+    assert query.answered
+    assert str(LIMITE_BUSQUEDA) in query.answer.await_args.args[0]
+
+
+@pytest.mark.asyncio
+async def test_volver_desde_alternativas_retorna_al_listado():
+    from src.handlers.entreno import ELEGIR_EJERCICIO, VERSION_SESION, volver
+    from src.models.workout import Workout
+    from src.services.workout_images import ExerciseImageAssignment
+
+    msg = make_fake_message()
+    query = make_fake_query("ent::volver", msg)
+    update = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query)
+    context = make_fake_context()
+    context.user_data["entreno_sesiones"] = {
+        1: {
+            "_version": VERSION_SESION,
+            "workout": Workout(title="Prueba", source_prompt="prueba"),
+            "assignments": [ExerciseImageAssignment("0:0", "sentadilla", None, "sin imagen")],
+            "opciones": [],
+            "objetivo": "0:0",
+            "envio_fallido": False,
+            "pagina_ejercicios": 0,
+        }
+    }
+
+    estado = await volver(update, context)
+
+    assert estado == ELEGIR_EJERCICIO
+    assert "Elige el ejercicio" in msg.texts[-1]
+    assert context.user_data["entreno_sesiones"][1]["objetivo"] is None
+
+
+@pytest.mark.asyncio
+async def test_editar_o_responder_fragmenta_texto_largo():
+    from src.handlers.entreno import _editar_o_responder
+    from src.utils.telegram import dividir_texto
+
+    texto = "\n".join(f"Línea {indice}" for indice in range(500))
+    partes = dividir_texto(texto, limite=400)
+    assert len(partes) > 1
+
+    msg = make_fake_message()
+    query = make_fake_query("ent::confirmar", msg)
+    update = make_fake_update(msg=msg, user=make_fake_user(), callback_query=query)
+
+    await _editar_o_responder(update, texto, query=query)
+
+    assert len(msg.texts) >= 2

@@ -16,7 +16,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | Servicios | 5 | 85 | 0 | 0 |
 | Modelos | 2 | 7 | 0 | 0 |
 | Utils | 3 | 12 | 0 | 0 |
-| Tests | 20 | 220 | 0 | 0 |
+| Tests | 20 | 221 | 0 | 0 |
 | Infraestructura | 14 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -37,7 +37,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Coincidencias aproximadas visibles en preview y confirmación explícita.
 - Carga directa de imágenes reales desde Telegram en el panel admin.
 - Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.
-- Suite actual: 219 passed, 7 warnings informativos de PTB.
+- Suite actual: 226 passed, 7 warnings informativos de PTB.
 
 ### Mapa por archivo
 
@@ -69,7 +69,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_config.py` | Tests | Tests de validación de configuración y logging | 13 | [x] Hecho | 0 |
 | `tests/test_handlers/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_handlers/test_admin.py` | Tests | Tests del panel de administración | 25 | [x] Hecho | 0 |
-| `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 20 | [x] Hecho | 0 |
+| `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 21 | [x] Hecho | 0 |
 | `tests/test_handlers/test_start_help.py` | Tests | Tests de start, help y teclado principal | 4 | [x] Hecho | 0 |
 | `tests/test_health.py` | Tests | Tests del healthcheck | 5 | [x] Hecho | 0 |
 | `tests/test_persistence.py` | Tests | Tests de versionado de sesiones, recuperación de pickle corrupto y reintento de arranque | 9 | [x] Hecho | 0 |
@@ -580,6 +580,7 @@ Estado: [x] Hecho
 - [x] Hecho `test_cmd_entreno_rechaza_demasiados_bloques()` — Cubre cmd entreno rechaza demasiados bloques.
 - [x] Hecho `test_cmd_entreno_rechaza_demasiados_ejercicios()` — Cubre cmd entreno rechaza demasiados ejercicios.
 - [x] Hecho `test_recibir_busqueda_rechaza_texto_demasiado_largo()` — Cubre recibir busqueda rechaza texto demasiado largo.
+- [x] Hecho `test_botones_teclado_no_disparan_busqueda_y_conservan_sesion()` — Cubre botones teclado no disparan busqueda y conservan sesion.
 - [x] Hecho `test_solicitar_busqueda_pide_texto_libre()` — Cubre solicitar busqueda pide texto libre.
 - [x] Hecho `test_volver_desde_alternativas_retorna_al_listado()` — Cubre volver desde alternativas retorna al listado.
 - [x] Hecho `test_editar_o_responder_fragmenta_texto_largo()` — Cubre editar o responder fragmenta texto largo.
