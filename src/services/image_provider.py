@@ -12,24 +12,35 @@ Flujo:
 
 from __future__ import annotations
 
+import base64
+import binascii
+import io
+import json
 import logging
 import os
 import re
+import threading
+import time
 import unicodedata
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Optional, Protocol
 
+import httpx
 from filelock import FileLock
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, PngImagePlugin
 from rapidfuzz import fuzz
 
 from src import config
 from src.club_palette import PALETTE, STYLE
-
+from src.utils.fonts import load_font
 logger = logging.getLogger(__name__)
 
 _EXTENSIONES = (".png",)
 _ARCHIVO_WEBP = "webp"
+_MARCA_PLACEHOLDER = "club-placeholder"
+_CARPETA_PLACEHOLDERS = ".placeholders"
+_CARPETA_TRASH = ".trash"
 
 
 class ImageProviderError(RuntimeError):
@@ -41,6 +52,8 @@ class ImageResult:
     path: str
     source: str  # cache | mock | ai
     exercise_name: str
+    match: str = "sin imagen"  # exacta | sufijo | alias | aproximada | manual | sin imagen
+    confidence: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -54,11 +67,49 @@ class ImageAsset:
     exercise_slug: str = ""
 
 
+@dataclass(frozen=True)
+class ImageMatch:
+    asset: ImageAsset
+    match: str
+    confidence: float
+
+
+_INDICE_TTL_SEGUNDOS = 30.0
+_INDICE: tuple[str, int | float, float, list[ImageAsset]] | None = None
+_INDICE_LOCK = threading.Lock()
+_DIRS_PREPARADOS: set[str] = set()
+_DIRS_LOCK = threading.Lock()
+_ALIAS_CACHE: tuple[str, int | float | None, dict[str, str]] | None = None
+_ALIAS_LOCK = threading.Lock()
+
+_STOPWORDS = frozenset(
+    {
+        "de",
+        "del",
+        "con",
+        "a",
+        "al",
+        "por",
+        "para",
+        "el",
+        "la",
+        "los",
+        "las",
+        "un",
+        "una",
+        "unos",
+        "unas",
+        "en",
+        "y",
+        "o",
+    }
+)
+
+
 class ExerciseImageProvider(Protocol):
     mode: str
 
-    def get_image(self, exercise_name: str) -> ImageResult:
-        ...
+    def get_image(self, exercise_name: str) -> ImageResult: ...
 
 
 def normalizar_slug(valor: str) -> str:
@@ -90,9 +141,63 @@ def exercise_filename(exercise_name: str, group: str | None = None) -> str:
 
 def _ensure_dirs() -> str:
     assets_dir = config.RUTA_EJERCICIOS_ASSETS
-    os.makedirs(assets_dir, exist_ok=True)
-    os.makedirs(os.path.join(assets_dir, ".locks"), exist_ok=True)
+    if assets_dir in _DIRS_PREPARADOS and os.path.isdir(assets_dir):
+        return assets_dir
+    with _DIRS_LOCK:
+        if assets_dir not in _DIRS_PREPARADOS or not os.path.isdir(assets_dir):
+            os.makedirs(assets_dir, exist_ok=True)
+            os.makedirs(os.path.join(assets_dir, ".locks"), exist_ok=True)
+            _DIRS_PREPARADOS.add(assets_dir)
     return assets_dir
+
+
+def invalidar_indice_listado() -> None:
+    """Fuerza a reconstruir el índice de la caché en la próxima consulta."""
+    global _INDICE
+    with _INDICE_LOCK:
+        _INDICE = None
+
+
+def _ruta_alias() -> str:
+    return getattr(
+        config,
+        "RUTA_ALIASES_IMAGENES",
+        os.path.join(config.RUTA_DATA, "aliases.json"),
+    )
+
+
+def _cargar_alias() -> dict[str, str]:
+    """Lee ``aliases.json`` y lo cachea hasta que cambie su mtime."""
+    global _ALIAS_CACHE
+    ruta = _ruta_alias()
+    try:
+        firma = os.stat(ruta).st_mtime_ns
+    except OSError:
+        firma = None
+    with _ALIAS_LOCK:
+        if _ALIAS_CACHE is not None and _ALIAS_CACHE[0] == ruta and _ALIAS_CACHE[1] == firma:
+            return _ALIAS_CACHE[2]
+
+        datos: dict[str, str] = {}
+        if firma is not None:
+            try:
+                with open(ruta, "r", encoding="utf-8") as archivo:
+                    crudo = json.load(archivo)
+            except (OSError, ValueError):
+                logger.warning("No se pudo leer el archivo de alias %s", ruta, exc_info=True)
+                crudo = {}
+            if isinstance(crudo, dict):
+                for clave, valor in crudo.items():
+                    clave_texto = str(clave or "").strip()
+                    valor_texto = str(valor or "").strip()
+                    if not clave_texto or not valor_texto:
+                        continue
+                    clave_slug = normalizar_slug(clave_texto)
+                    valor_slug = normalizar_slug(valor_texto)
+                    if clave_slug and valor_slug:
+                        datos[clave_slug] = valor_slug
+        _ALIAS_CACHE = (ruta, firma, datos)
+        return datos
 
 
 def _lock_for(asset_path: str) -> FileLock:
@@ -102,18 +207,147 @@ def _lock_for(asset_path: str) -> FileLock:
     return FileLock(os.path.join(assets_dir, ".locks", lock_name), timeout=30)
 
 
-def _atomic_save(image: Image.Image, path: str) -> None:
+def _atomic_save(image: Image.Image, path: str, placeholder: bool = False) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp_path = f"{path}.{os.getpid()}.tmp"
+    pnginfo = None
+    if placeholder:
+        pnginfo = PngImagePlugin.PngInfo()
+        pnginfo.add_text(_MARCA_PLACEHOLDER, "1")
     try:
-        image.save(tmp_path, format="PNG")
+        if pnginfo is None:
+            image.save(tmp_path, format="PNG")
+        else:
+            image.save(tmp_path, format="PNG", pnginfo=pnginfo)
         os.replace(tmp_path, path)
+        invalidar_indice_listado()
     finally:
         if os.path.exists(tmp_path):
             try:
                 os.remove(tmp_path)
             except OSError:
                 logger.debug("No se pudo borrar el temporal %s", tmp_path, exc_info=True)
+
+
+def es_placeholder(path: str) -> bool:
+    """Indica si un PNG fue generado como placeholder local."""
+    try:
+        with Image.open(path) as imagen:
+            return str(imagen.info.get(_MARCA_PLACEHOLDER, "")).strip() == "1"
+    except (OSError, ValueError):
+        return False
+
+
+def archivar_imagen(path: str) -> str:
+    """Mueve una imagen existente a una carpeta oculta con marca de tiempo."""
+    if not path or not os.path.exists(path):
+        raise FileNotFoundError(f"No existe la imagen a archivar: {path}")
+
+    trash_dir = os.path.join(_ensure_dirs(), _CARPETA_TRASH)
+    os.makedirs(trash_dir, exist_ok=True)
+    nombre = os.path.basename(path)
+    base, extension = os.path.splitext(nombre)
+    timestamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    destino = os.path.join(trash_dir, f"{timestamp}_{nombre}")
+    intento = 1
+    while os.path.exists(destino):
+        destino = os.path.join(trash_dir, f"{timestamp}_{intento}_{base}{extension}")
+        intento += 1
+    os.replace(path, destino)
+    invalidar_indice_listado()
+    logger.info("Imagen archivada: %s -> %s", path, destino)
+    return destino
+
+
+def _ruta_registro_sin_imagen() -> str:
+    return getattr(
+        config,
+        "RUTA_EJERCICIOS_SIN_IMAGEN",
+        os.path.join(config.RUTA_DATA, "ejercicios_sin_imagen.jsonl"),
+    )
+
+
+def registrar_ejercicio_sin_imagen(
+    exercise_name: str,
+    grupo: str | None = None,
+    contexto: str | None = None,
+    usuario: object | None = None,
+) -> None:
+    """Añade un registro JSONL con las ausencias de imagen real."""
+    nombre = (exercise_name or "").strip()
+    if not nombre:
+        return
+    registro = {
+        "fecha": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "ejercicio": nombre,
+        "grupo": (grupo or "").strip() or None,
+        "contexto": (contexto or "").strip() or None,
+        "usuario": str(usuario) if usuario is not None else None,
+    }
+    ruta = _ruta_registro_sin_imagen()
+    try:
+        directorio = os.path.dirname(ruta)
+        if directorio:
+            os.makedirs(directorio, exist_ok=True)
+        with open(ruta, "a", encoding="utf-8") as archivo:
+            archivo.write(json.dumps(registro, ensure_ascii=False) + "\n")
+    except OSError:
+        logger.warning("No se pudo registrar la ausencia de imagen %s", nombre, exc_info=True)
+
+
+def _leer_registros_sin_imagen() -> list[dict]:
+    ruta = _ruta_registro_sin_imagen()
+    try:
+        with open(ruta, "r", encoding="utf-8") as archivo:
+            lineas = archivo.readlines()
+    except FileNotFoundError:
+        return []
+    except OSError:
+        logger.warning("No se pudo leer %s", ruta, exc_info=True)
+        return []
+
+    registros: list[dict] = []
+    for linea in lineas:
+        linea = linea.strip()
+        if not linea:
+            continue
+        try:
+            registro = json.loads(linea)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(registro, dict):
+            registros.append(registro)
+    return registros
+
+
+def resumen_ejercicios_sin_imagen(limite: int = 20) -> tuple[int, list[dict]]:
+    """Devuelve el total de ejercicios únicos sin imagen y los más recientes."""
+    por_ejercicio: dict[str, dict] = {}
+    for registro in _leer_registros_sin_imagen():
+        nombre = str(registro.get("ejercicio") or "").strip()
+        if not nombre:
+            continue
+        actual = por_ejercicio.get(nombre)
+        if actual is None:
+            por_ejercicio[nombre] = {
+                "ejercicio": nombre,
+                "grupo": registro.get("grupo"),
+                "veces": 1,
+                "ultima": registro.get("fecha"),
+            }
+            continue
+        actual["veces"] = int(actual.get("veces") or 0) + 1
+        actual["ultima"] = registro.get("fecha") or actual.get("ultima")
+        actual["grupo"] = registro.get("grupo") or actual.get("grupo")
+
+    items = sorted(
+        por_ejercicio.values(),
+        key=lambda item: (str(item.get("ultima") or ""), item["ejercicio"].lower()),
+        reverse=True,
+    )
+    if limite > 0:
+        items = items[:limite]
+    return len(por_ejercicio), items
 
 
 def _parse_stem(stem: str) -> tuple[str, str, str]:
@@ -128,10 +362,15 @@ def _parse_stem(stem: str) -> tuple[str, str, str]:
     return slug, grupo, ejercicio
 
 
-def listar_imagenes(grupo: str | None = None) -> list[ImageAsset]:
-    """Lista solo los PNG de la raíz; ignora ``webp/``, ``.locks/`` y subcarpetas."""
-    root = _ensure_dirs()
-    grupo_slug = normalizar_slug(grupo) if grupo and grupo.strip() else ""
+def _firma_directorio(root: str) -> int | float:
+    try:
+        return os.stat(root).st_mtime_ns
+    except OSError:
+        return 0
+
+
+def _escanear_directorio(root: str) -> list[ImageAsset]:
+    """Recorre la raíz una sola vez; ignora ``webp/``, ``.locks/`` y subcarpetas."""
     resultados: list[ImageAsset] = []
 
     with os.scandir(root) as entradas:
@@ -140,19 +379,13 @@ def listar_imagenes(grupo: str | None = None) -> list[ImageAsset]:
                 es_archivo = entrada.is_file()
             except OSError:
                 continue
-            if (
-                entrada.name.startswith(".")
-                or entrada.name == _ARCHIVO_WEBP
-                or not es_archivo
-            ):
+            if entrada.name.startswith(".") or entrada.name == _ARCHIVO_WEBP or not es_archivo:
                 continue
             stem, extension = os.path.splitext(entrada.name)
             extension = extension.lower()
             if extension not in _EXTENSIONES:
                 continue
             slug, grupo_asset, ejercicio_slug = _parse_stem(stem)
-            if grupo_slug and grupo_asset != grupo_slug:
-                continue
             try:
                 size = entrada.stat().st_size
             except OSError:
@@ -179,6 +412,29 @@ def listar_imagenes(grupo: str | None = None) -> list[ImageAsset]:
     return resultados
 
 
+def listar_imagenes(grupo: str | None = None) -> list[ImageAsset]:
+    """Lista solo los PNG de la raíz usando un índice con TTL de 30 segundos."""
+    global _INDICE
+    root = _ensure_dirs()
+    grupo_slug = normalizar_slug(grupo) if grupo and grupo.strip() else ""
+    firma = _firma_directorio(root)
+    ahora = time.monotonic()
+
+    with _INDICE_LOCK:
+        if (
+            _INDICE is None
+            or _INDICE[0] != root
+            or _INDICE[1] != firma
+            or ahora - _INDICE[2] > _INDICE_TTL_SEGUNDOS
+        ):
+            _INDICE = (root, firma, ahora, _escanear_directorio(root))
+        imagenes = list(_INDICE[3])
+
+    if grupo_slug:
+        return [imagen for imagen in imagenes if imagen.group == grupo_slug]
+    return imagenes
+
+
 def _umbral_fuzzy() -> float:
     try:
         return float(config.IMAGE_FUZZY_MIN_SCORE)
@@ -202,29 +458,46 @@ def _extraer_grupo(consulta_slug: str, grupos: set[str]) -> tuple[str, str]:
     for grupo in sorted((g for g in grupos if g), key=len, reverse=True):
         prefijo = f"{grupo}_"
         if texto.startswith(prefijo):
-            return grupo, texto[len(prefijo):].strip("_")
+            return grupo, texto[len(prefijo) :].strip("_")
     return "", texto.strip("_")
 
 
+def _singularizar(token: str) -> str:
+    if len(token) > 4 and token.endswith("es"):
+        return token[:-2]
+    if len(token) > 3 and token.endswith("s"):
+        return token[:-1]
+    return token
+
+
 def _tokens(slug: str) -> set[str]:
-    return {token for token in slug.replace("__", "_").split("_") if token}
+    return {
+        _singularizar(token)
+        for token in slug.replace("__", "_").split("_")
+        if token and token not in _STOPWORDS
+    }
 
 
 def _score_keywords(consulta_slug: str, imagen: ImageAsset) -> float:
+    """Media armónica de precisión y cobertura: penaliza palabras sobrantes."""
     consulta_tokens = _tokens(consulta_slug)
     candidato_tokens = _tokens(imagen.slug)
     if not consulta_tokens or not candidato_tokens:
         return 0.0
-    return 100.0 * len(consulta_tokens & candidato_tokens) / len(consulta_tokens)
+    comunes = len(consulta_tokens & candidato_tokens)
+    if comunes == 0:
+        return 0.0
+    precision = comunes / len(candidato_tokens)
+    cobertura = comunes / len(consulta_tokens)
+    return 100.0 * 2 * precision * cobertura / (precision + cobertura)
 
 
 def _score_fuzzy(consulta_slug: str, imagen: ImageAsset) -> float:
     consulta = consulta_slug.replace("__", "_")
     candidato = imagen.slug.replace("__", "_")
     return max(
-        fuzz.WRatio(consulta, candidato),
+        fuzz.ratio(consulta, candidato),
         fuzz.token_sort_ratio(consulta, candidato),
-        fuzz.token_set_ratio(consulta, candidato),
     )
 
 
@@ -235,8 +508,24 @@ def _puntuar(consulta_slug: str, imagen: ImageAsset, grupo_hint: str) -> float:
     return score
 
 
+def _orden_por_cercania(consulta_slug: str):
+    objetivo = consulta_slug.replace("__", "_")
+
+    def clave(item: tuple[float, ImageAsset]):
+        score, imagen = item
+        largo = imagen.slug.replace("__", "_")
+        return (
+            -score,
+            abs(len(largo) - len(objetivo)),
+            bool(imagen.group),
+            imagen.exercise_slug,
+        )
+
+    return clave
+
+
 def buscar_candidatos_imagen(texto: str, limite: int = 5) -> list[ImageAsset]:
-    """Devuelve candidatos existentes ordenados por palabras clave/fuzzy."""
+    """Devuelve candidatos existentes ordenados por afinidad difusa."""
     consulta = normalizar_slug(texto)
     imagenes = listar_imagenes()
     if not imagenes or limite <= 0:
@@ -244,40 +533,38 @@ def buscar_candidatos_imagen(texto: str, limite: int = 5) -> list[ImageAsset]:
 
     grupos = {imagen.group for imagen in imagenes if imagen.group}
     grupo_hint, _ = _extraer_grupo(consulta, grupos)
-    umbral = _umbral_fuzzy()
-    puntuados = [
-        (_puntuar(consulta, imagen, grupo_hint), imagen) for imagen in imagenes
-    ]
-    puntuados = [(score, imagen) for score, imagen in puntuados if score >= umbral]
-    puntuados.sort(
-        key=lambda item: (
-            -item[0],
-            bool(item[1].group),
-            item[1].exercise_slug,
-        )
-    )
+    puntuados = [(_puntuar(consulta, imagen, grupo_hint), imagen) for imagen in imagenes]
+    puntuados.sort(key=_orden_por_cercania(consulta))
     return [imagen for _, imagen in puntuados[:limite]]
 
 
-def resolver_ruta_imagen(exercise_name: str, solo_exacto: bool = False) -> ImageAsset | None:
+def resolver_coincidencia_imagen(
+    exercise_name: str, solo_exacto: bool = False
+) -> ImageMatch | None:
+    """Resuelve una imagen indicando el nivel de confianza de la coincidencia."""
     texto = (exercise_name or "").strip()
     if not texto:
         return None
 
-    consulta = normalizar_slug(texto)
+    consulta_original = normalizar_slug(texto)
+    consulta = consulta_original
+    es_alias = False
+    if not solo_exacto:
+        alias = _cargar_alias()
+        consulta = alias.get(consulta_original, consulta_original)
+        es_alias = consulta != consulta_original
+
     imagenes = listar_imagenes()
     if not imagenes:
         return None
 
     grupos = {imagen.group for imagen in imagenes if imagen.group}
     grupo_hint, resto = _extraer_grupo(consulta, grupos)
-    objetivo = f"{grupo_hint}__{resto}" if grupo_hint else resto
 
     exactos = [
         imagen
         for imagen in imagenes
-        if imagen.exercise_slug == resto
-        and (not grupo_hint or imagen.group == grupo_hint)
+        if imagen.exercise_slug == resto and (not grupo_hint or imagen.group == grupo_hint)
     ]
     exactos += [
         imagen
@@ -286,9 +573,7 @@ def resolver_ruta_imagen(exercise_name: str, solo_exacto: bool = False) -> Image
     ]
     if grupo_hint:
         exactos += [
-            imagen
-            for imagen in imagenes
-            if imagen.exercise_slug == resto and not imagen.group
+            imagen for imagen in imagenes if imagen.exercise_slug == resto and not imagen.group
         ]
         preferidos = [imagen for imagen in exactos if imagen.group == grupo_hint]
         if preferidos:
@@ -300,7 +585,11 @@ def resolver_ruta_imagen(exercise_name: str, solo_exacto: bool = False) -> Image
 
     exactos = _dedupe(exactos)
     if exactos:
-        return exactos[0]
+        return ImageMatch(
+            asset=exactos[0],
+            match="alias" if es_alias else "exacta",
+            confidence=100.0,
+        )
     if solo_exacto:
         return None
 
@@ -311,27 +600,36 @@ def resolver_ruta_imagen(exercise_name: str, solo_exacto: bool = False) -> Image
             sufijos = preferidos
     if sufijos:
         logger.info("Imagen por sufijo '%s' -> %s", texto, sufijos[0].relative)
-        return sufijos[0]
+        return ImageMatch(
+            asset=sufijos[0],
+            match="alias" if es_alias else "sufijo",
+            confidence=95.0,
+        )
 
     puntuados = [(_puntuar(consulta, imagen, grupo_hint), imagen) for imagen in imagenes]
     mejor_score, mejor = min(
         puntuados,
-        key=lambda item: (
-            -item[0],
-            bool(item[1].group),
-            item[1].exercise_slug,
-        ),
+        key=_orden_por_cercania(consulta),
         default=(-1.0, None),
     )
     if mejor is not None and mejor_score >= _umbral_fuzzy():
         logger.info(
-            "Imagen por keywords/fuzzy '%s' -> %s (%.1f)",
+            "Resolución aproximada consulta=%r candidato=%r puntuación=%.1f",
             texto,
             mejor.relative,
             mejor_score,
         )
-        return mejor
+        return ImageMatch(
+            asset=mejor,
+            match="alias" if es_alias else "aproximada",
+            confidence=round(float(mejor_score), 1),
+        )
     return None
+
+
+def resolver_ruta_imagen(exercise_name: str, solo_exacto: bool = False) -> ImageAsset | None:
+    coincidencia = resolver_coincidencia_imagen(exercise_name, solo_exacto=solo_exacto)
+    return coincidencia.asset if coincidencia is not None else None
 
 
 def _ruta_para_nuevo_asset(exercise_name: str) -> str:
@@ -341,48 +639,59 @@ def _ruta_para_nuevo_asset(exercise_name: str) -> str:
     return os.path.join(_ensure_dirs(), f"{normalizar_nombre_asset(resto, grupo_hint)}.png")
 
 
+def _ruta_placeholder(exercise_name: str) -> str:
+    ruta_real = _ruta_para_nuevo_asset(exercise_name)
+    return os.path.join(_ensure_dirs(), _CARPETA_PLACEHOLDERS, os.path.basename(ruta_real))
+
+
 def invalidar_cache_imagen(exercise_name: str) -> bool:
+    invalidar_indice_listado()
     imagen = resolver_ruta_imagen(exercise_name, solo_exacto=True)
     if imagen is None:
         return False
     with _lock_for(imagen.path):
         if not os.path.exists(imagen.path):
             return False
-        os.remove(imagen.path)
-        logger.info("Imagen eliminada de la caché: %s", imagen.relative)
+        archivar_imagen(imagen.path)
+        logger.info("Imagen archivada desde la caché: %s", imagen.relative)
         return True
 
 
 def regenerar_imagen(exercise_name: str) -> ImageResult:
+    invalidar_indice_listado()
     imagen = resolver_ruta_imagen(exercise_name, solo_exacto=True)
-    if imagen is not None:
-        destino = os.path.join(_ensure_dirs(), f"{imagen.slug}.png")
-    else:
-        destino = _ruta_para_nuevo_asset(exercise_name)
+    if imagen is not None and not es_placeholder(imagen.path):
+        raise ImageProviderError(
+            f"La imagen existente para '{exercise_name}' no es un placeholder. "
+            "Archívala primero en .trash si quieres reemplazarla."
+        )
+
+    destino = _ruta_placeholder(exercise_name)
 
     with _lock_for(destino):
-        _atomic_save(generate_mock_exercise_image(exercise_name), destino)
+        actual = resolver_ruta_imagen(exercise_name, solo_exacto=True)
+        if actual is not None and not es_placeholder(actual.path):
+            raise ImageProviderError(
+                f"La imagen existente para '{exercise_name}' no es un placeholder. "
+                "Archívala primero en .trash si quieres reemplazarla."
+            )
+        _atomic_save(generate_mock_exercise_image(exercise_name), destino, placeholder=True)
         if (
-            imagen is not None
-            and os.path.abspath(imagen.path) != os.path.abspath(destino)
-            and os.path.exists(imagen.path)
+            actual is not None
+            and os.path.abspath(actual.path) != os.path.abspath(destino)
+            and es_placeholder(actual.path)
         ):
             try:
-                os.remove(imagen.path)
+                archivar_imagen(actual.path)
             except OSError:
                 logger.warning(
-                    "No se pudo borrar la imagen anterior %s", imagen.path, exc_info=True
+                    "No se pudo archivar el placeholder antiguo %s",
+                    actual.path,
+                    exc_info=True,
                 )
     return ImageResult(path=destino, source="mock", exercise_name=exercise_name)
 
 
-def _load_font(size: int) -> ImageFont.ImageFont:
-    for candidate in ("DejaVuSans.ttf", "arial.ttf", "Arial.ttf"):
-        try:
-            return ImageFont.truetype(candidate, size=size)
-        except Exception:
-            continue
-    return ImageFont.load_default()
 
 
 def generate_mock_exercise_image(exercise_name: str) -> Image.Image:
@@ -399,10 +708,15 @@ def generate_mock_exercise_image(exercise_name: str) -> Image.Image:
         fill=PALETTE.surface_rgb,
     )
     draw.rectangle([margin, margin, width - margin, margin + 90], fill=PALETTE.primary_rgb)
-    draw.text((margin + 24, margin + 24), "EJERCICIO", fill=PALETTE.text_on_primary_rgb, font=_load_font(28))
+    draw.text(
+        (margin + 24, margin + 24),
+        "EJERCICIO",
+        fill=PALETTE.text_on_primary_rgb,
+        font=load_font(28),
+    )
 
     display_name = (exercise_name or "Ejercicio").strip()
-    body_font = _load_font(STYLE.font_heading_size)
+    body_font = load_font(STYLE.font_heading_size)
     max_width = width - (margin * 2) - 48
     words = display_name.split() or [display_name]
     lines: list[str] = []
@@ -426,7 +740,7 @@ def generate_mock_exercise_image(exercise_name: str) -> Image.Image:
         y += (bbox[3] - bbox[1]) + 12
 
     footer = "Mock local / caché NAS"
-    footer_font = _load_font(STYLE.font_small_size)
+    footer_font = load_font(STYLE.font_small_size)
     bbox = draw.textbbox((0, 0), footer, font=footer_font)
     draw.text(
         ((width - (bbox[2] - bbox[0])) // 2, height - margin - 48),
@@ -445,13 +759,18 @@ class LocalMockImageProvider:
         if imagen is not None:
             return ImageResult(path=imagen.path, source="cache", exercise_name=exercise_name)
 
-        path = _ruta_para_nuevo_asset(exercise_name)
+        path = _ruta_placeholder(exercise_name)
         with _lock_for(path):
             imagen = resolver_ruta_imagen(exercise_name)
             if imagen is not None:
                 return ImageResult(path=imagen.path, source="cache", exercise_name=exercise_name)
-            _atomic_save(generate_mock_exercise_image(exercise_name), path)
-            logger.info("Imagen mock generada en caché: %s", path)
+            if not os.path.exists(path) or not es_placeholder(path):
+                _atomic_save(
+                    generate_mock_exercise_image(exercise_name),
+                    path,
+                    placeholder=True,
+                )
+                logger.info("Placeholder mock aislado generado: %s", path)
             return ImageResult(path=path, source="mock", exercise_name=exercise_name)
 
 
@@ -467,14 +786,54 @@ class CacheOnlyImageProvider:
         )
 
 
-class ConfiguredAIImageProvider:
-    """Punto de extensión para una API de IA generativa real.
+def _abrir_imagen_generada(data: bytes) -> Image.Image:
+    try:
+        imagen = Image.open(io.BytesIO(data))
+        imagen.load()
+        return imagen.convert("RGB")
+    except (OSError, ValueError) as exc:
+        raise ImageProviderError("La API de imágenes devolvió datos PNG inválidos.") from exc
 
-    No se integra con ningún proveedor de pago por defecto. Para activarlo en el
-    futuro, implementar la llamada HTTP usando IMAGE_API_URL/IMAGE_API_KEY/
-    IMAGE_MODEL (o IMAGE_API_MODEL como alias) y guardar el PNG resultante con
-    ``_ruta_para_nuevo_asset``.
-    """
+
+def _descargar_respuesta_ai(response: httpx.Response) -> Image.Image:
+    content_type = response.headers.get("content-type", "").lower()
+    if "application/json" not in content_type:
+        return _abrir_imagen_generada(response.content)
+
+    try:
+        payload = response.json()
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise ImageProviderError("La API de imágenes devolvió JSON inválido.") from exc
+
+    if not isinstance(payload, dict):
+        raise ImageProviderError("La respuesta de la API de imágenes no tiene el formato esperado.")
+
+    data = payload.get("data")
+    if not isinstance(data, list) or not data or not isinstance(data[0], dict):
+        raise ImageProviderError("La API de imágenes no devolvió ninguna imagen.")
+
+    item = data[0]
+    if item.get("b64_json"):
+        try:
+            bytes_imagen = base64.b64decode(item["b64_json"], validate=True)
+        except (ValueError, binascii.Error) as exc:
+            raise ImageProviderError("La imagen base64 de la API no es válida.") from exc
+        return _abrir_imagen_generada(bytes_imagen)
+
+    url = item.get("url")
+    if not isinstance(url, str) or not url.strip():
+        raise ImageProviderError("La API no devolvió b64_json ni una URL de imagen.")
+
+    try:
+        descarga = httpx.get(url.strip(), timeout=60.0, follow_redirects=True)
+        descarga.raise_for_status()
+    except httpx.HTTPError as exc:
+        raise ImageProviderError("No se pudo descargar la imagen generada por la API.") from exc
+    return _abrir_imagen_generada(descarga.content)
+
+
+class ConfiguredAIImageProvider:
+    """Proveedor OpenAI-compatible para APIs de generación de imágenes."""
 
     mode = "ai"
 
@@ -483,10 +842,55 @@ class ConfiguredAIImageProvider:
         if imagen is not None:
             return ImageResult(path=imagen.path, source="cache", exercise_name=exercise_name)
 
-        raise ImageProviderError(
-            "IMAGE_PROVIDER_MODE=ai no tiene proveedor integrado; solo se sirven "
-            "imágenes en caché. Usa mock o cache_only, o implementa la integración."
-        )
+        if not config.IMAGE_API_URL or not config.IMAGE_API_KEY or not config.IMAGE_MODEL:
+            raise ImageProviderError(
+                "El modo ai requiere IMAGE_API_URL, IMAGE_API_KEY e IMAGE_MODEL."
+            )
+
+        payload = {
+            "model": config.IMAGE_MODEL,
+            "prompt": (
+                f"Exercise illustration for '{exercise_name}', clean fitness reference "
+                "photo, neutral background, full body, no text, no watermark"
+            ),
+            "n": 1,
+            "size": "1024x1024",
+            "response_format": "b64_json",
+        }
+        headers = {
+            "Authorization": f"Bearer {config.IMAGE_API_KEY}",
+            "Accept": "application/json",
+        }
+
+        try:
+            respuesta = httpx.post(
+                config.IMAGE_API_URL,
+                json=payload,
+                headers=headers,
+                timeout=60.0,
+                follow_redirects=True,
+            )
+            respuesta.raise_for_status()
+        except httpx.HTTPStatusError as exc:
+            raise ImageProviderError(
+                f"La API de imágenes respondió con HTTP {exc.response.status_code}."
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise ImageProviderError("No se pudo contactar con la API de imágenes.") from exc
+
+        imagen_generada = _descargar_respuesta_ai(respuesta)
+        destino = _ruta_para_nuevo_asset(exercise_name)
+        with _lock_for(destino):
+            actual = resolver_ruta_imagen(exercise_name)
+            if actual is not None:
+                return ImageResult(
+                    path=actual.path,
+                    source="cache",
+                    exercise_name=exercise_name,
+                )
+            _atomic_save(imagen_generada, destino)
+        logger.info("Imagen AI guardada en caché: %s", destino)
+        return ImageResult(path=destino, source="ai", exercise_name=exercise_name)
 
 
 def get_image_provider(mode: Optional[str] = None) -> ExerciseImageProvider:
@@ -500,14 +904,36 @@ def get_image_provider(mode: Optional[str] = None) -> ExerciseImageProvider:
     return LocalMockImageProvider()
 
 
-def resolve_exercise_image(exercise_name: str, mode: Optional[str] = None) -> ImageResult:
+def resolve_exercise_image(
+    exercise_name: str,
+    mode: Optional[str] = None,
+    grupo: str | None = None,
+    contexto: str | None = None,
+    usuario: object | None = None,
+) -> ImageResult:
     nombre = (exercise_name or "").strip()
     if not nombre:
         raise ImageProviderError("El nombre del ejercicio está vacío.")
 
-    imagen = resolver_ruta_imagen(nombre)
-    if imagen is not None:
-        return ImageResult(path=imagen.path, source="cache", exercise_name=nombre)
+    coincidencia = resolver_coincidencia_imagen(nombre)
+    if coincidencia is not None:
+        return ImageResult(
+            path=coincidencia.asset.path,
+            source="cache",
+            exercise_name=nombre,
+            match=coincidencia.match,
+            confidence=coincidencia.confidence,
+        )
 
+    registrar_ejercicio_sin_imagen(nombre, grupo=grupo, contexto=contexto, usuario=usuario)
     provider = get_image_provider(mode)
-    return provider.get_image(nombre)
+    resultado = provider.get_image(nombre)
+    if resultado.match == "sin imagen" and resultado.source == "cache":
+        return ImageResult(
+            path=resultado.path,
+            source=resultado.source,
+            exercise_name=resultado.exercise_name,
+            match="exacta",
+            confidence=100.0,
+        )
+    return resultado

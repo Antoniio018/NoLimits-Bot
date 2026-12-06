@@ -13,10 +13,10 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 |---|---:|---:|---:|---:|
 | Aplicación | 6 | 32 | 0 | 0 |
 | Handlers | 4 | 58 | 1 | 0 |
-| Servicios | 5 | 85 | 0 | 0 |
+| Servicios | 5 | 83 | 0 | 0 |
 | Modelos | 2 | 7 | 0 | 0 |
-| Utils | 3 | 12 | 0 | 0 |
-| Tests | 20 | 224 | 0 | 0 |
+| Utils | 4 | 13 | 0 | 0 |
+| Tests | 21 | 226 | 0 | 0 |
 | Infraestructura | 14 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -37,7 +37,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Coincidencias aproximadas visibles en preview y confirmación explícita.
 - Carga directa de imágenes reales desde Telegram en el panel admin.
 - Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.
-- Suite actual: 230 passed, 7 warnings informativos de PTB.
+- Suite actual: 232 passed, 7 warnings informativos de PTB.
 
 ### Mapa por archivo
 
@@ -54,14 +54,15 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `src/handlers/entreno.py` | Handlers | Flujo de generación, corrección y envío de entrenamientos | 32 | [x] Hecho | 1 |
 | `src/handlers/start.py` | Handlers | Comandos start y help y botones del teclado principal | 4 | [x] Hecho | 0 |
 | `src/services/__init__.py` | Servicios | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `src/services/image_provider.py` | Servicios | Resolución de imágenes, caché plana, fuzzy, locks y proveedores | 55 | [x] Hecho | 0 |
+| `src/services/image_provider.py` | Servicios | Resolución de imágenes, caché plana, fuzzy, locks y proveedores | 54 | [x] Hecho | 0 |
 | `src/services/workout_images.py` | Servicios | Asignación de imágenes y alternativas a ejercicios | 12 | [x] Hecho | 0 |
 | `src/services/workout_parser.py` | Servicios | Parseo del prompt en modelo Workout | 9 | [x] Hecho | 0 |
-| `src/services/workout_renderer.py` | Servicios | Renderizado Pillow de previews y fichas finales | 9 | [x] Hecho | 0 |
+| `src/services/workout_renderer.py` | Servicios | Renderizado Pillow de previews y fichas finales | 8 | [x] Hecho | 0 |
 | `src/models/__init__.py` | Modelos | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/models/workout.py` | Modelos | Modelos de ejercicio, bloque y entrenamiento | 7 | [x] Hecho | 0 |
 | `src/utils/__init__.py` | Utils | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/utils/auth.py` | Utils | Autorización de usuarios y administradores | 5 | [x] Hecho | 0 |
+| `src/utils/fonts.py` | Utils | Carga centralizada y cacheada de fuentes para Pillow | 1 | [x] Hecho | 0 |
 | `src/utils/telegram.py` | Utils | Reintentos Telegram, teclados, menú y respuestas seguras | 7 | [x] Hecho | 0 |
 | `tests/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/conftest.py` | Tests | Fábricas y fixtures compartidas de Telegram | 8 | [x] Hecho | 0 |
@@ -82,6 +83,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 8 | [x] Hecho | 0 |
 | `tests/test_utils/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_utils/test_auth.py` | Tests | Tests de autorización real | 3 | [x] Hecho | 0 |
+| `tests/test_utils/test_fonts.py` | Tests | Tests de carga cacheada y fuente empaquetada | 2 | [x] Hecho | 0 |
 | `tests/test_utils/test_telegram_retry.py` | Tests | Tests de reintentos y helpers seguros de Telegram | 15 | [x] Hecho | 0 |
 | `.dockerignore` | Infraestructura | Exclusiones del contexto Docker | 0 | [x] Hecho | 0 |
 | `.env.example` | Infraestructura | Plantilla de variables de entorno | 0 | [x] Hecho | 0 |
@@ -328,7 +330,6 @@ Estado: [x] Hecho
 - [x] Hecho `_ruta_placeholder()` — Calcula la ruta dentro de .placeholders.
 - [x] Hecho `invalidar_cache_imagen()` — Archiva en .trash solo coincidencias exactas.
 - [x] Hecho `regenerar_imagen()` — Rechaza imágenes reales y regenera solo placeholders.
-- [x] Hecho `_load_font()` — Carga la fuente Pillow disponible.
 - [x] Hecho `generate_mock_exercise_image()` — Genera un PNG mock con la paleta del club.
 - [x] Hecho `LocalMockImageProvider` — Proveedor mock con placeholders aislados.
 - [x] Hecho `LocalMockImageProvider.get_image()` — Devuelve caché real o un placeholder mock sin contaminar la raíz.
@@ -382,7 +383,6 @@ Rol: Renderizado Pillow de previews y fichas finales
 
 Estado: [x] Hecho
 
-- [x] Hecho `_load_font()` — Carga la fuente Pillow disponible.
 - [x] Hecho `_wrap_text()` — Ajusta texto al ancho disponible.
 - [x] Hecho `_text_height()` — Calcula la altura del texto ajustado.
 - [x] Hecho `_draw_wrapped()` — Dibuja texto ajustado en el canvas.
@@ -437,6 +437,14 @@ Estado: [x] Hecho
 - [x] Hecho `usuario_admin()` — Comprueba chat privado y lista de administradores.
 - [x] Hecho `rechazar_si_no_autorizado()` — Rechaza y registra accesos no autorizados.
 - [x] Hecho `rechazar_si_no_admin()` — Rechaza y registra accesos admin no autorizados.
+
+#### `src/utils/fonts.py`
+
+Rol: Carga centralizada y cacheada de fuentes para Pillow
+
+Estado: [x] Hecho
+
+- [x] Hecho `load_font()` — Busca la fuente empaquetada, configurada y del sistema con caché por tamaño.
 
 #### `src/utils/telegram.py`
 
@@ -800,6 +808,15 @@ Estado: [x] Hecho
 - [x] Hecho `test_usuario_autorizado_requiere_chat_privado()` — Cubre usuario autorizado requiere chat privado.
 - [x] Hecho `test_usuario_admin_requiere_privado_y_lista_admin()` — Cubre usuario admin requiere privado y lista admin.
 
+#### `tests/test_utils/test_fonts.py`
+
+Rol: Tests de carga cacheada y fuente empaquetada
+
+Estado: [x] Hecho
+
+- [x] Hecho `test_load_font_cachea_misma_instancia()` — Cubre load font cachea misma instancia.
+- [x] Hecho `test_load_font_funciona_sin_fuentes_del_sistema()` — Cubre load font funciona sin fuentes del sistema.
+
 #### `tests/test_utils/test_telegram_retry.py`
 
 Rol: Tests de reintentos y helpers seguros de Telegram
@@ -1026,6 +1043,7 @@ NoLimitsBot/
 │
 ├── tests/                      # Tests (pytest + pytest-asyncio)
 ├── assets/branding/            # Logo del club
+├── assets/fonts/               # DejaVuSans.ttf libre, usada por Pillow
 └── data/                       # Estado persistente (volumen en Docker/NAS)
     ├── bot_data.pickle         # Estado de usuarios (PicklePersistence)
     └── assets/exercises/       # Librería plana solo PNG: <grupo>__<ejercicio>.png | <ejercicio>.png

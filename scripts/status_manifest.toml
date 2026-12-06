@@ -16,7 +16,7 @@ highlights = [
     "Coincidencias aproximadas visibles en preview y confirmación explícita.",
     "Carga directa de imágenes reales desde Telegram en el panel admin.",
     "Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.",
-    "Suite actual: 230 passed, 7 warnings informativos de PTB.",
+    "Suite actual: 232 passed, 7 warnings informativos de PTB.",
 ]
 global_pending = [
     "Renormalizar finales de línea existentes con git add --renormalize . si se autoriza.",
@@ -293,7 +293,6 @@ _ruta_para_nuevo_asset = { status = "done", note = "Calcula la ruta del nuevo PN
 _ruta_placeholder = { status = "done", note = "Calcula la ruta dentro de .placeholders." }
 invalidar_cache_imagen = { status = "done", note = "Archiva en .trash solo coincidencias exactas." }
 regenerar_imagen = { status = "done", note = "Rechaza imágenes reales y regenera solo placeholders." }
-_load_font = { status = "done", note = "Carga la fuente Pillow disponible." }
 generate_mock_exercise_image = { status = "done", note = "Genera un PNG mock con la paleta del club." }
 LocalMockImageProvider = { status = "done", note = "Proveedor mock con placeholders aislados." }
 "LocalMockImageProvider.get_image" = { status = "done", note = "Devuelve caché real o un placeholder mock sin contaminar la raíz." }
@@ -350,7 +349,6 @@ status = "done"
 pending = []
 
 [files."src/services/workout_renderer.py".symbols]
-_load_font = { status = "done", note = "Carga la fuente Pillow disponible." }
 _wrap_text = { status = "done", note = "Ajusta texto al ancho disponible." }
 _text_height = { status = "done", note = "Calcula la altura del texto ajustado." }
 _draw_wrapped = { status = "done", note = "Dibuja texto ajustado en el canvas." }
@@ -378,6 +376,15 @@ usuario_autorizado = { status = "done", note = "Comprueba chat privado y lista d
 usuario_admin = { status = "done", note = "Comprueba chat privado y lista de administradores." }
 rechazar_si_no_autorizado = { status = "done", note = "Rechaza y registra accesos no autorizados." }
 rechazar_si_no_admin = { status = "done", note = "Rechaza y registra accesos admin no autorizados." }
+
+[files."src/utils/fonts.py"]
+area = "Utils"
+role = "Carga centralizada y cacheada de fuentes para Pillow"
+status = "done"
+pending = []
+
+[files."src/utils/fonts.py".symbols]
+load_font = { status = "done", note = "Busca la fuente empaquetada, configurada y del sistema con caché por tamaño." }
 
 [files."src/utils/telegram.py"]
 area = "Utils"
@@ -499,6 +506,12 @@ pending = []
 [files."tests/test_utils/__init__.py"]
 area = "Tests"
 role = "Paquete Python sin lógica"
+status = "done"
+pending = []
+
+[files."tests/test_utils/test_fonts.py"]
+area = "Tests"
+role = "Tests de carga cacheada y fuente empaquetada"
 status = "done"
 pending = []
 

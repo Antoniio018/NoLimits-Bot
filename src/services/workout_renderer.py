@@ -14,23 +14,11 @@ from src.club_palette import PALETTE, STYLE
 from src.models.workout import Workout, exercise_key
 from src.services.image_provider import resolve_exercise_image
 from src.services.workout_images import ExerciseImageAssignment
+from src.utils.fonts import load_font
 
 logger = logging.getLogger(__name__)
 
 
-def _load_font(size: int) -> ImageFont.ImageFont:
-    fuente_club = getattr(config, "RUTA_FUENTE_CLUB", "")
-    if fuente_club:
-        try:
-            return ImageFont.truetype(fuente_club, size=size)
-        except Exception:
-            logger.warning("No se pudo cargar la fuente configurada %s", fuente_club)
-    for candidate in ("DejaVuSans.ttf", "arial.ttf", "Arial.ttf"):
-        try:
-            return ImageFont.truetype(candidate, size=size)
-        except Exception:
-            continue
-    return ImageFont.load_default()
 
 
 def _wrap_text(
@@ -123,8 +111,8 @@ def _paste_logo(img: Image.Image) -> None:
 
 def render_assignment_preview(assignments: Sequence[ExerciseImageAssignment]) -> bytes:
     """Genera una lámina con las imágenes asignadas antes de confirmar el montaje."""
-    font = _load_font(STYLE.font_small_size)
-    heading = _load_font(STYLE.font_body_size)
+    font = load_font(STYLE.font_small_size)
+    heading = load_font(STYLE.font_body_size)
     columnas = 2
     ancho_celda = 420
     alto_celda = 250
@@ -244,10 +232,10 @@ def render_workout_image(workout: Workout, image_paths: Mapping[str, str] | None
     """Genera la ficha visual del entrenamiento usando las rutas confirmadas si se aportan."""
     width = STYLE.canvas_width
     padding = STYLE.canvas_padding
-    body_font = _load_font(STYLE.font_body_size)
-    small_font = _load_font(STYLE.font_small_size)
-    heading_font = _load_font(STYLE.font_heading_size)
-    title_font = _load_font(STYLE.font_title_size)
+    body_font = load_font(STYLE.font_body_size)
+    small_font = load_font(STYLE.font_small_size)
+    heading_font = load_font(STYLE.font_heading_size)
+    title_font = load_font(STYLE.font_title_size)
 
     # Medición en un canvas temporal
     measure_img = Image.new("RGB", (width, 200), PALETTE.background_rgb)
