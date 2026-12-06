@@ -10,27 +10,31 @@ load_dotenv()
 
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "PON_AQUI_TU_TOKEN")
 
-raw_usuarios = os.getenv("USUARIOS_AUTORIZADOS", "")
-USUARIOS_AUTORIZADOS = []
-for valor in raw_usuarios.split(","):
-    valor = valor.strip()
-    if not valor:
-        continue
-    try:
-        USUARIOS_AUTORIZADOS.append(int(valor))
-    except ValueError:
-        logging.getLogger(__name__).warning("ID de usuario inválido ignorado: %s", valor)
+def _parsear_ids(nombre_variable: str) -> list[int]:
+    ids: list[int] = []
+    for valor in os.getenv(nombre_variable, "").split(","):
+        valor = valor.strip()
+        if not valor:
+            continue
+        try:
+            ids.append(int(valor))
+        except ValueError:
+            logging.getLogger(__name__).warning(
+                "ID inválido en %s ignorado: %s", nombre_variable, valor
+            )
+    return ids
 
-raw_admins = os.getenv("USUARIOS_ADMIN", "")
-USUARIOS_ADMIN = []
-for valor in raw_admins.split(","):
-    valor = valor.strip()
-    if not valor:
-        continue
-    try:
-        USUARIOS_ADMIN.append(int(valor))
-    except ValueError:
-        logging.getLogger(__name__).warning("ID de admin inválido ignorado: %s", valor)
+
+USUARIOS_AUTORIZADOS = _parsear_ids("USUARIOS_AUTORIZADOS")
+USUARIOS_ADMIN = _parsear_ids("USUARIOS_ADMIN")
+REPLY_ON_UNAUTHORIZED = os.getenv("REPLY_ON_UNAUTHORIZED", "false").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "si",
+    "sí",
+    "on",
+}
 
 RUTA_DATA = os.path.join(BASE_DIR, "data")
 RUTA_PERSISTENCIA = os.path.join(RUTA_DATA, "bot_data.pickle")

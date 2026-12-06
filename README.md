@@ -11,12 +11,12 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 
 | Área | Archivos | Hechos | Parciales | Pendientes |
 |---|---:|---:|---:|---:|
-| Aplicación | 6 | 32 | 0 | 0 |
+| Aplicación | 6 | 33 | 0 | 0 |
 | Handlers | 4 | 58 | 1 | 0 |
 | Servicios | 5 | 80 | 0 | 0 |
 | Modelos | 2 | 7 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
-| Tests | 21 | 226 | 0 | 0 |
+| Tests | 21 | 228 | 0 | 0 |
 | Infraestructura | 14 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -37,7 +37,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Coincidencias aproximadas visibles en preview y confirmación explícita.
 - Carga directa de imágenes reales desde Telegram en el panel admin.
 - Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.
-- Suite actual: 232 passed, 7 warnings informativos de PTB.
+- Suite actual: 235 passed, 7 warnings informativos de PTB.
 
 ### Mapa por archivo
 
@@ -47,7 +47,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `src/__init__.py` | Aplicación | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/bot.py` | Aplicación | Bootstrap, registro de handlers, heartbeat y apagado | 12 | [x] Hecho | 0 |
 | `src/club_palette.py` | Aplicación | Paletas HEX y estilo visual del club | 13 | [x] Hecho | 0 |
-| `src/config.py` | Aplicación | Variables de entorno, rutas, validación y logging | 5 | [x] Hecho | 0 |
+| `src/config.py` | Aplicación | Variables de entorno, rutas, validación y logging | 6 | [x] Hecho | 0 |
 | `src/health.py` | Aplicación | Healthcheck local basado en el heartbeat | 2 | [x] Hecho | 0 |
 | `src/handlers/__init__.py` | Handlers | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/handlers/admin.py` | Handlers | Panel de administración, estado, listado y regeneración | 23 | [x] Hecho | 0 |
@@ -67,7 +67,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/conftest.py` | Tests | Fábricas y fixtures compartidas de Telegram | 8 | [x] Hecho | 0 |
 | `tests/test_bot.py` | Tests | Tests de handlers, escritura, heartbeat, errores y códigos de salida | 13 | [x] Hecho | 0 |
-| `tests/test_config.py` | Tests | Tests de validación de configuración y logging | 13 | [x] Hecho | 0 |
+| `tests/test_config.py` | Tests | Tests de validación de configuración y logging | 14 | [x] Hecho | 0 |
 | `tests/test_handlers/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_handlers/test_admin.py` | Tests | Tests del panel de administración | 25 | [x] Hecho | 0 |
 | `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 21 | [x] Hecho | 0 |
@@ -82,7 +82,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_services/test_workout_parser_anexo_b.py` | Tests | Batería completa de casos del Anexo B para el parser | 40 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 8 | [x] Hecho | 0 |
 | `tests/test_utils/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `tests/test_utils/test_auth.py` | Tests | Tests de autorización real | 3 | [x] Hecho | 0 |
+| `tests/test_utils/test_auth.py` | Tests | Tests de autorización real | 4 | [x] Hecho | 0 |
 | `tests/test_utils/test_fonts.py` | Tests | Tests de carga cacheada y fuente empaquetada | 2 | [x] Hecho | 0 |
 | `tests/test_utils/test_telegram_retry.py` | Tests | Tests de reintentos y helpers seguros de Telegram | 15 | [x] Hecho | 0 |
 | `.dockerignore` | Infraestructura | Exclusiones del contexto Docker | 0 | [x] Hecho | 0 |
@@ -166,6 +166,7 @@ Rol: Variables de entorno, rutas, validación y logging
 
 Estado: [x] Hecho
 
+- [x] Hecho `_parsear_ids()` — Factoriza el parseo de IDs desde variables de entorno.
 - [x] Hecho `_OcultarTokenFilter` — Filtro de logging que enmascara el token del bot.
 - [x] Hecho `_OcultarTokenFilter.__init__()` — Guarda el token a ocultar en los registros.
 - [x] Hecho `_OcultarTokenFilter.filter()` — Sustituye el token por *** en mensajes y argumentos.
@@ -509,6 +510,7 @@ Rol: Tests de validación de configuración y logging
 Estado: [x] Hecho
 
 - [x] Hecho `_config_valida()` — Cubre  config valida.
+- [x] Hecho `test_parsear_ids_factoriza_variables_y_rechaza_invalidos()` — Cubre parsear ids factoriza variables y rechaza invalidos.
 - [x] Hecho `test_configuracion_valida_no_falla()` — Cubre configuracion valida no falla.
 - [x] Hecho `test_configuracion_sin_usuarios_falla()` — Cubre configuracion sin usuarios falla.
 - [x] Hecho `test_configuracion_con_modo_desconocido_falla()` — Cubre configuracion con modo desconocido falla.
@@ -803,6 +805,7 @@ Estado: [x] Hecho
 
 - [x] Hecho `test_chat_privado_solo_acepta_privados()` — Cubre chat privado solo acepta privados.
 - [x] Hecho `test_usuario_autorizado_requiere_chat_privado()` — Cubre usuario autorizado requiere chat privado.
+- [x] Hecho `test_desconocido_no_responde_por_defecto_pero_es_configurable()` — Cubre desconocido no responde por defecto pero es configurable.
 - [x] Hecho `test_usuario_admin_requiere_privado_y_lista_admin()` — Cubre usuario admin requiere privado y lista admin.
 
 #### `tests/test_utils/test_fonts.py`
@@ -1071,6 +1074,7 @@ Copia `.env.example` a `.env` y completa:
 TELEGRAM_BOT_TOKEN=123456789:ABCDEF1234567890
 USUARIOS_AUTORIZADOS=123456789,987654321
 USUARIOS_ADMIN=987654321
+REPLY_ON_UNAUTHORIZED=false  # true responde una vez a desconocidos
 
 IMAGE_PROVIDER_MODE=mock        # mock | cache_only | ai (futuro)
 IMAGE_FUZZY_MIN_SCORE=85        # Umbral 0-100 del matching difuso

@@ -34,7 +34,7 @@ def usuario_admin(update: Update) -> bool:
 
 async def rechazar_si_no_autorizado(update: Update) -> bool:
     if not usuario_autorizado(update):
-        if update.effective_message:
+        if getattr(config, "REPLY_ON_UNAUTHORIZED", False) and update.effective_message:
             await api_call_with_retry(
                 lambda: update.effective_message.reply_text(
                     "Acceso denegado. No tienes permisos para usar este bot."
