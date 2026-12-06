@@ -16,7 +16,7 @@ highlights = [
     "Coincidencias aproximadas visibles en preview y confirmación explícita.",
     "Carga directa de imágenes reales desde Telegram en el panel admin.",
     "Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.",
-    "Suite actual: 226 passed, 7 warnings informativos de PTB.",
+    "Suite actual: 230 passed, 7 warnings informativos de PTB.",
 ]
 global_pending = [
     "Renormalizar finales de línea existentes con git add --renormalize . si se autoriza.",

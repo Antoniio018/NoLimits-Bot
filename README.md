@@ -16,7 +16,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | Servicios | 5 | 85 | 0 | 0 |
 | Modelos | 2 | 7 | 0 | 0 |
 | Utils | 3 | 12 | 0 | 0 |
-| Tests | 20 | 221 | 0 | 0 |
+| Tests | 20 | 224 | 0 | 0 |
 | Infraestructura | 14 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -37,7 +37,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Coincidencias aproximadas visibles en preview y confirmación explícita.
 - Carga directa de imágenes reales desde Telegram en el panel admin.
 - Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.
-- Suite actual: 226 passed, 7 warnings informativos de PTB.
+- Suite actual: 230 passed, 7 warnings informativos de PTB.
 
 ### Mapa por archivo
 
@@ -72,12 +72,12 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 21 | [x] Hecho | 0 |
 | `tests/test_handlers/test_start_help.py` | Tests | Tests de start, help y teclado principal | 4 | [x] Hecho | 0 |
 | `tests/test_health.py` | Tests | Tests del healthcheck | 5 | [x] Hecho | 0 |
-| `tests/test_persistence.py` | Tests | Tests de versionado de sesiones, recuperación de pickle corrupto y reintento de arranque | 9 | [x] Hecho | 0 |
+| `tests/test_persistence.py` | Tests | Tests de versionado de sesiones, recuperación de pickle corrupto y reintento de arranque | 10 | [x] Hecho | 0 |
 | `tests/test_readme_status.py` | Tests | Tests de coherencia del bloque de estado del README | 3 | [x] Hecho | 0 |
 | `tests/test_services/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_services/test_image_provider.py` | Tests | Tests de caché, fuzzy, locks y regeneración de imágenes | 23 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_images.py` | Tests | Tests de asignación y alternativas de imágenes | 6 | [x] Hecho | 0 |
-| `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 25 | [x] Hecho | 0 |
+| `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 27 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_parser_anexo_b.py` | Tests | Batería completa de casos del Anexo B para el parser | 40 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 8 | [x] Hecho | 0 |
 | `tests/test_utils/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
@@ -617,6 +617,7 @@ Estado: [x] Hecho
 - [x] Hecho `_workout()` — Cubre  workout.
 - [x] Hecho `_sesion()` — Cubre  sesion.
 - [x] Hecho `test_sesion_actual_es_valida()` — Cubre sesion actual es valida.
+- [x] Hecho `test_campo_load_nuevo_es_compatible_con_sesiones_existentes()` — Cubre campo load nuevo es compatible con sesiones existentes.
 - [x] Hecho `test_sesion_sin_version_se_descarta_al_recuperarla()` — Cubre sesion sin version se descarta al recuperarla.
 - [x] Hecho `test_mapa_de_sesiones_con_tipo_inesperado_se_reinicia()` — Cubre mapa de sesiones con tipo inesperado se reinicia.
 - [x] Hecho `test_cuarentena_pickle_corrupto()` — Cubre cuarentena pickle corrupto.
@@ -706,7 +707,9 @@ Estado: [x] Hecho
 - [x] Hecho `test_series_por_metros_con_palabra_completa()` — Cubre series por metros con palabra completa.
 - [x] Hecho `test_coma_decimal_no_separa_ejercicios()` — Cubre coma decimal no separa ejercicios.
 - [x] Hecho `test_no_se_pierde_conector_intermedio()` — Cubre no se pierde conector intermedio.
-- [x] Hecho `test_peso_no_contamina_el_nombre()` — Cubre peso no contamina el nombre.
+- [x] Hecho `test_peso_se_guarda_en_load_sin_contaminar_nombre()` — Cubre peso se guarda en load sin contaminar nombre.
+- [x] Hecho `test_porcentaje_queda_como_intensidad()` — Cubre porcentaje queda como intensidad.
+- [x] Hecho `test_load_aparece_en_resumen_y_linea_telegram()` — Cubre load aparece en resumen y linea telegram.
 - [x] Hecho `test_conectores_al_inicio_o_final_se_limpian()` — Cubre conectores al inicio o final se limpian.
 - [x] Hecho `test_rondas_con_varios_ejercicios_se_dividen()` — Cubre rondas con varios ejercicios se dividen.
 - [x] Hecho `test_ejemplo_de_la_ayuda_del_bot()` — Cubre ejemplo de la ayuda del bot.

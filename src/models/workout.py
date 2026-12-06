@@ -20,6 +20,8 @@ class Exercise:
     distance: Optional[str] = None
     rest: Optional[str] = None
     notes: Optional[str] = None
+    intensity: Optional[str] = None
+    load: Optional[str] = None
 
     def summary_parts(self) -> List[str]:
         parts: List[str] = []
@@ -37,6 +39,10 @@ class Exercise:
             parts.append(f"descanso {self.rest}")
         if self.notes:
             parts.append(self.notes)
+        if self.load:
+            parts.append(self.load)
+        if self.intensity:
+            parts.append(self.intensity)
         return parts
 
     def to_telegram_line(self) -> str:
@@ -51,6 +57,9 @@ class WorkoutBlock:
     name: str
     exercises: List[Exercise] = field(default_factory=list)
     notes: Optional[str] = None
+    rounds: Optional[str] = None
+    format: Optional[str] = None
+    time_limit: Optional[str] = None
 
 
 @dataclass
@@ -64,7 +73,17 @@ class Workout:
         lines: List[str] = [f"🏋️ {self.title}"]
         for block in self.blocks:
             lines.append("")
-            lines.append(f"{block.name}:")
+            cabecera = block.name
+            metadatos = []
+            if block.format:
+                metadatos.append(block.format)
+            if block.time_limit:
+                metadatos.append(block.time_limit)
+            if block.rounds:
+                metadatos.append(f"{block.rounds} rondas")
+            if metadatos:
+                cabecera += f" ({'; '.join(metadatos)})"
+            lines.append(f"{cabecera}:")
             if block.notes:
                 lines.append(f"  Nota: {block.notes}")
             for exercise in block.exercises:

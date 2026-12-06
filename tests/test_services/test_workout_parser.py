@@ -133,12 +133,34 @@ def test_no_se_pierde_conector_intermedio():
     assert workout.blocks[0].exercises[0].name == "sentadilla con salto"
 
 
-def test_peso_no_contamina_el_nombre():
-    workout = parse_workout_prompt("4x8 sentadilla 80kg")
-    ejercicio = workout.blocks[0].exercises[0]
+@pytest.mark.parametrize(
+    ("prompt", "nombre", "load"),
+    [
+        ("3x10 press banca 80kg", "press banca", "80kg"),
+        ("4x8 sentadilla 100 kg descanso 90s", "sentadilla", "100kg"),
+    ],
+)
+def test_peso_se_guarda_en_load_sin_contaminar_nombre(prompt, nombre, load):
+    ejercicio = parse_workout_prompt(prompt).blocks[0].exercises[0]
 
-    assert ejercicio.name == "sentadilla"
-    assert ejercicio.notes == "80kg"
+    assert ejercicio.name == nombre
+    assert ejercicio.load == load
+    assert ejercicio.notes is None
+
+
+def test_porcentaje_queda_como_intensidad():
+    ejercicio = parse_workout_prompt("press banca al 75%").blocks[0].exercises[0]
+
+    assert ejercicio.name == "press banca"
+    assert ejercicio.intensity == "75%"
+    assert ejercicio.load is None
+
+
+def test_load_aparece_en_resumen_y_linea_telegram():
+    ejercicio = parse_workout_prompt("3x10 press banca 80kg").blocks[0].exercises[0]
+
+    assert "80kg" in ejercicio.summary_parts()
+    assert "80kg" in ejercicio.to_telegram_line()
 
 
 def test_conectores_al_inicio_o_final_se_limpian():

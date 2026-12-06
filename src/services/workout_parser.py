@@ -38,7 +38,8 @@ _DISTANCE_RE = re.compile(
 _SPLIT_COMMA_RE = re.compile(r"(?<!\d),(?=\s*\d)")
 _DISTANCE_UNIT_RE = re.compile(r"(?:km|kil[oó]metros?|metros?|m)$", re.I)
 _INTENSITY_RE = re.compile(
-    r"(?<![\w.])(?:@\s*)?(RPE\s*\d+(?:\.\d)?|RIR\s*\d+)(?!\d|[A-Za-z])",
+    r"(?<![\w.])(?:@\s*)?(RPE\s*\d+(?:[.,]\d)?|RIR\s*\d+|"
+    r"\d+(?:[.,]\d)?\s*%)(?!\d|[A-Za-z])",
     re.I,
 )
 _BLOCK_FORMAT_RE = re.compile(
@@ -100,10 +101,10 @@ def _extract_exercise(line: str) -> Optional[Exercise]:
     if rest_match:
         work = (work[: rest_match.start()] + " " + work[rest_match.end() :]).strip(" ,-")
 
-    sets = reps = duration = distance = notes = None
+    sets = reps = duration = distance = notes = load = None
     weight_match = _WEIGHT_RE.search(work)
     if weight_match:
-        notes = (_normalize_token(weight_match.group(1)) or "").replace(" ", "")
+        load = (_normalize_token(weight_match.group(1)) or "").replace(" ", "")
         work = (work[: weight_match.start()] + " " + work[weight_match.end() :]).strip(" ,-")
 
     sets_qty = _SETS_QTY_RE.search(work)
@@ -140,7 +141,12 @@ def _extract_exercise(line: str) -> Optional[Exercise]:
         duration = _normalize_token(dur_match.group(1))
         work = (work[: dur_match.start()] + " " + work[dur_match.end() :]).strip(" ,-")
 
-    name = re.sub(r"^(?:de|con|a|por)\s+|\s+(?:de|con|a|por)$", " ", work, flags=re.I)
+    name = re.sub(
+        r"^(?:de|con|a|por)\s+|\s+(?:de|con|a|por|al)$",
+        " ",
+        work,
+        flags=re.I,
+    )
     name = re.sub(r"\s+", " ", name).strip(" :-,")
     if not name:
         name = line.strip()
@@ -156,6 +162,7 @@ def _extract_exercise(line: str) -> Optional[Exercise]:
         rest=rest,
         notes=notes,
         intensity=intensity,
+        load=load,
     )
 
 
