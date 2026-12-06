@@ -1,0 +1,85 @@
+[[plantillas]]
+id = "musculo_principal_secundario"
+nombre = "Músculo principal + secundario"
+alias = ["pecho y bíceps", "espalda y tríceps", "pierna y hombro"]
+
+[[plantillas.bloques]]
+nombre = "Principal"
+descripcion = "Trabajo del músculo principal de la sesión."
+
+[[plantillas.bloques]]
+nombre = "Accesorio"
+descripcion = "Trabajo del músculo secundario."
+
+[[plantillas]]
+id = "principales_core"
+nombre = "Principales + Core"
+alias = ["principales y core", "fuerza y abdomen"]
+
+[[plantillas.bloques]]
+nombre = "Principal"
+
+[[plantillas.bloques]]
+nombre = "Core"
+descripcion = "Trabajo de core y abdominales."
+
+[[plantillas]]
+id = "fuerza_finisher"
+nombre = "Fuerza + Finisher"
+alias = ["fuerza y metcon", "fuerza más finisher"]
+
+[[plantillas.bloques]]
+nombre = "Fuerza"
+
+[[plantillas.bloques]]
+nombre = "Metcon"
+descripcion = "Finisher AMRAP, EMOM o Tabata con trineo o ergómetro."
+
+[[plantillas]]
+id = "calentamiento_fuerza_accesorios"
+nombre = "Calentamiento + Fuerza + Accesorios"
+alias = ["calentamiento y fuerza", "fuerza con accesorios"]
+
+[[plantillas.bloques]]
+nombre = "Calentamiento"
+
+[[plantillas.bloques]]
+nombre = "Fuerza"
+
+[[plantillas.bloques]]
+nombre = "Accesorio"
+
+[[plantillas]]
+id = "full_body_circuito"
+nombre = "Full body en circuito"
+alias = ["circuito full body", "cuerpo completo por rondas"]
+
+[[plantillas.bloques]]
+nombre = "Principal"
+formato = "Circuito por estaciones o tiempos"
+descripcion = "Organiza los ejercicios por rondas."
+
+[[plantillas]]
+id = "superseries"
+nombre = "Superseries"
+alias = ["superseries A1/A2", "parejas de ejercicios"]
+
+[[plantillas.bloques]]
+nombre = "Principal"
+descripcion = "Empareja ejercicios A1/A2 y B1/B2."
+
+[[plantillas.bloques]]
+nombre = "Accesorio"
+
+[[plantillas]]
+id = "hibrida"
+nombre = "Sesión híbrida"
+alias = ["híbrida", "ergómetros y fuerza"]
+
+[[plantillas.bloques]]
+nombre = "Fuerza"
+descripcion = "Combina fuerza con ergómetros, wall balls, carries y carrera."
+
+[[plantillas.bloques]]
+nombre = "Metcon"
+descripcion = "Estaciones de ergómetro, wall balls, carries y carrera."

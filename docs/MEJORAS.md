@@ -14,7 +14,7 @@ Estado de los hallazgos pendientes de la evaluación técnica:
   - [x] 1. Cargador TOML validado, inmutable y cacheado por mtime.
   - [x] 2. Aplicación de plantillas, distribución ordenada y bloques vacíos eliminados.
   - [x] 3. Activación por prefijo, título en cualquier orden y ayuda.
-  - [ ] 4. Plantillas iniciales incluidas en Docker.
+  - [x] 4. Siete plantillas iniciales incluidas en Docker y editables por ruta.
   - [ ] 5. Superseries A1/A2.
 
-Validación actual: `277 passed`, con 7 advertencias informativas de PTB.
+Validación actual: `278 passed`, con 7 advertencias informativas de PTB.

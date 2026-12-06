@@ -117,6 +117,22 @@ def test_excede_limite_de_bloques_desactiva_plantilla(tmp_path, caplog):
     assert "excede el máximo" in caplog.text
 
 
+def test_archivo_inicial_contiene_siete_plantillas_y_alias_en_espanol():
+    plantillas = templates.cargar_plantillas()
+
+    assert [plantilla.id for plantilla in plantillas] == [
+        "musculo_principal_secundario",
+        "principales_core",
+        "fuerza_finisher",
+        "calentamiento_fuerza_accesorios",
+        "full_body_circuito",
+        "superseries",
+        "hibrida",
+    ]
+    assert templates.buscar_plantilla("espalda y tríceps", plantillas) == plantillas[0]
+    assert all(plantilla.bloques for plantilla in plantillas)
+
+
 def test_cache_se_invalida_al_cambiar_mtime(tmp_path):
     ruta = _escribir(
         tmp_path,
