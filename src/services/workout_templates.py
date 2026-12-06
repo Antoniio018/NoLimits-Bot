@@ -94,9 +94,7 @@ def _parsear_datos(datos: dict[str, Any]) -> tuple[Plantilla, ...]:
         if not isinstance(bloques_datos, list) or not bloques_datos:
             raise ValueError(f"{contexto}: debe definir al menos un bloque")
         if len(bloques_datos) > LIMITE_BLOQUES:
-            raise ValueError(
-                f"{contexto}: excede el máximo de {LIMITE_BLOQUES} bloques"
-            )
+            raise ValueError(f"{contexto}: excede el máximo de {LIMITE_BLOQUES} bloques")
         bloques: list[BloquePlantilla] = []
         for numero, bloque in enumerate(bloques_datos, start=1):
             bloque_contexto = f"{contexto}, bloque {numero}"
@@ -114,9 +112,7 @@ def _parsear_datos(datos: dict[str, Any]) -> tuple[Plantilla, ...]:
                     nombre=bloque_nombre,
                     formato=formato.strip() if formato and formato.strip() else None,
                     descripcion=(
-                        descripcion.strip()
-                        if descripcion and descripcion.strip()
-                        else None
+                        descripcion.strip() if descripcion and descripcion.strip() else None
                     ),
                 )
             )
@@ -182,23 +178,23 @@ def aplicar_plantilla(workout: Workout, plantilla: Plantilla) -> Workout:
         for bloque in plantilla.bloques
     ]
     indices_por_nombre: dict[str, int] = {}
-    for indice, bloque in enumerate(plantilla.bloques):
-        indices_por_nombre.setdefault(_normalizar(bloque.nombre), indice)
+    for indice_plantilla, bloque in enumerate(plantilla.bloques):
+        indices_por_nombre.setdefault(_normalizar(bloque.nombre), indice_plantilla)
 
     indices_con_cabecera: set[int] = set()
     ejercicios_sueltos: list[Exercise] = []
     for bloque_origen in workout.blocks:
-        indice = indices_por_nombre.get(_normalizar(bloque_origen.name))
-        if indice is None:
+        indice_destino = indices_por_nombre.get(_normalizar(bloque_origen.name))
+        if indice_destino is None:
             ejercicios_sueltos.extend(bloque_origen.exercises)
             continue
-        destino = bloques[indice]
+        destino = bloques[indice_destino]
         destino.exercises.extend(bloque_origen.exercises)
         destino.notes = bloque_origen.notes or destino.notes
         destino.rounds = bloque_origen.rounds
         destino.format = bloque_origen.format or destino.format
         destino.time_limit = bloque_origen.time_limit
-        indices_con_cabecera.add(indice)
+        indices_con_cabecera.add(indice_destino)
 
     destinos_sueltos = [
         indice for indice in range(len(bloques)) if indice not in indices_con_cabecera

@@ -66,9 +66,7 @@ def test_render_workout_image_no_muestra_prompt_por_defecto(tmp_path, monkeypatc
     assert not any(texto.startswith("Prompt:") for texto in textos)
 
 
-def test_render_muestra_etiquetas_de_superserie_y_omite_etiquetas_normales(
-    tmp_path, monkeypatch
-):
+def test_render_muestra_etiquetas_de_superserie_y_omite_etiquetas_normales(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
     monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
     monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
@@ -117,9 +115,7 @@ def test_render_workout_image_muestra_prompt_si_se_activa(tmp_path, monkeypatch)
 
 
 @pytest.mark.parametrize("mostrar_prompt", [False, True])
-def test_layout_cabecera_separa_titulo_y_primer_bloque(
-    tmp_path, monkeypatch, mostrar_prompt
-):
+def test_layout_cabecera_separa_titulo_y_primer_bloque(tmp_path, monkeypatch, mostrar_prompt):
     monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
     monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
     monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))

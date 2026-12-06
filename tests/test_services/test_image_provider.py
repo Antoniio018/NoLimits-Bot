@@ -261,18 +261,14 @@ def test_resolucion_aproximada_registra_consulta_y_candidato(tmp_path, monkeypat
     assert "press_banca.png" in caplog.text
 
 
-def test_coincidencia_parcial_reduce_confianza_segun_partes_resueltas(
-    tmp_path, monkeypatch
-):
+def test_coincidencia_parcial_reduce_confianza_segun_partes_resueltas(tmp_path, monkeypatch):
     assets = tmp_path / "assets"
     assets.mkdir()
     monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(assets))
     monkeypatch.setattr(config, "IMAGE_FUZZY_MIN_SCORE", 100.0)
     Image.new("RGB", (10, 10), "white").save(assets / "flexiones.png")
 
-    coincidencia = image_provider.resolver_coincidencia_imagen(
-        "flexiones y abdominales"
-    )
+    coincidencia = image_provider.resolver_coincidencia_imagen("flexiones y abdominales")
 
     assert coincidencia is not None
     assert coincidencia.asset.relative == "flexiones.png"
@@ -344,8 +340,7 @@ def test_consultas_biceps_resuelven_con_cobertura_completa(
     monkeypatch.setattr(config, "IMAGE_FUZZY_MIN_SCORE", 85.0)
     aliases = tmp_path / "aliases.json"
     aliases.write_text(
-        '{"predicador": "biceps__curl_predicador_barra_z", '
-        '"biceps polea alias": "biceps polea"}',
+        '{"predicador": "biceps__curl_predicador_barra_z", "biceps polea alias": "biceps polea"}',
         encoding="utf-8",
     )
     monkeypatch.setattr(config, "RUTA_ALIASES_IMAGENES", str(aliases))

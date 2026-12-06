@@ -15,9 +15,7 @@ def load_font(size: int) -> ImageFont.ImageFont:
     if size <= 0:
         raise ValueError("El tamaño de fuente debe ser positivo.")
 
-    candidates: list[str] = [
-        os.path.join(config.BASE_DIR, "assets", "fonts", "DejaVuSans.ttf")
-    ]
+    candidates: list[str] = [os.path.join(config.BASE_DIR, "assets", "fonts", "DejaVuSans.ttf")]
 
     configured = getattr(config, "RUTA_FUENTE_CLUB", "")
     if configured:

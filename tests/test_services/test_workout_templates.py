@@ -172,9 +172,7 @@ nombre = "Metcon"
 
 
 def test_aplicar_plantilla_conserva_y_distribuye_en_orden_ejercicios_por_y():
-    workout = parse_workout_prompt(
-        "3x10 sentadilla y 4x8 zancadas y 5x6 peso muerto y 3x12 prensa"
-    )
+    workout = parse_workout_prompt("3x10 sentadilla y 4x8 zancadas y 5x6 peso muerto y 3x12 prensa")
     plantilla = templates.Plantilla(
         id="pierna",
         nombre="Pierna",
@@ -199,9 +197,7 @@ def test_aplicar_plantilla_conserva_y_distribuye_en_orden_ejercicios_por_y():
 
 
 def test_aplicar_plantilla_respeta_cabecera_y_metadatos_existentes():
-    workout = parse_workout_prompt(
-        "3x10 press banca; Core: EMOM 8 min: 3x30s plancha"
-    )
+    workout = parse_workout_prompt("3x10 press banca; Core: EMOM 8 min: 3x30s plancha")
     plantilla = templates.Plantilla(
         id="principales_core",
         nombre="Principales y core",
@@ -222,9 +218,7 @@ def test_aplicar_plantilla_respeta_cabecera_y_metadatos_existentes():
     assert resultado.blocks[1].time_limit == "8 min"
 
 
-def test_aplicar_plantilla_elimina_bloques_vacios_y_recalcula_claves(
-    tmp_path, monkeypatch
-):
+def test_aplicar_plantilla_elimina_bloques_vacios_y_recalcula_claves(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path))
     monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "cache_only")
     workout = parse_workout_prompt("Principal: 3x10 sentadilla; Core: 4x8 plancha")

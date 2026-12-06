@@ -150,8 +150,7 @@ def buscar_alternativas(
             partes_resueltas.append(parte)
     if partes_resueltas:
         candidatos_por_parte = [
-            buscar_candidatos_imagen(parte, limite=limite * 2)
-            for parte in partes_resueltas
+            buscar_candidatos_imagen(parte, limite=limite * 2) for parte in partes_resueltas
         ]
         alternativas: list[ImageAsset] = []
         for candidatos in candidatos_por_parte:

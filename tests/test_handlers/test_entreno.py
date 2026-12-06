@@ -833,9 +833,7 @@ async def test_editar_o_responder_fragmenta_texto_largo():
         "Título: Martes | Plantilla: p+c",
     ],
 )
-async def test_cmd_entreno_aplica_plantilla_por_alias_y_extrae_titulo(
-    monkeypatch, prefijos
-):
+async def test_cmd_entreno_aplica_plantilla_por_alias_y_extrae_titulo(monkeypatch, prefijos):
     from src.handlers import entreno as modulo
     from src.handlers.entreno import CONFIRMAR, cmd_entreno
     from src.services.workout_templates import BloquePlantilla, Plantilla
@@ -854,9 +852,7 @@ async def test_cmd_entreno_aplica_plantilla_por_alias_y_extrae_titulo(
     monkeypatch.setattr(modulo, "_enviar_preview", AsyncMock())
 
     msg = make_fake_message()
-    msg.text = (
-        f"/entreno {prefijos} | 3x10 sentadilla y 4x8 zancadas"
-    )
+    msg.text = f"/entreno {prefijos} | 3x10 sentadilla y 4x8 zancadas"
     update = make_fake_update(msg=msg, user=make_fake_user())
     context = make_fake_context()
     context.args = []
@@ -945,9 +941,7 @@ async def test_limite_de_ejercicios_se_aplica_despues_de_la_plantilla(monkeypatc
     resolver = MagicMock(side_effect=AssertionError("no debe resolver imágenes"))
     monkeypatch.setattr(modulo, "cargar_plantillas", lambda: (plantilla,))
     monkeypatch.setattr(modulo, "resolve_workout_images", resolver)
-    ejercicios = " y ".join(
-        f"3x10 ejercicio {indice}" for indice in range(LIMITE_EJERCICIOS + 1)
-    )
+    ejercicios = " y ".join(f"3x10 ejercicio {indice}" for indice in range(LIMITE_EJERCICIOS + 1))
     msg = make_fake_message()
     msg.text = f"/entreno Plantilla: Fuerza | {ejercicios}"
     update = make_fake_update(msg=msg, user=make_fake_user())

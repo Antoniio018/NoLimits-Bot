@@ -307,9 +307,7 @@ def _texto_opciones(asignacion: ExerciseImageAssignment, opciones) -> str:
         lineas.append("Opciones en caché:")
         for indice, opcion in enumerate(opciones):
             etiqueta = opcion.relative
-            if opcion.group and not etiqueta.casefold().startswith(
-                f"{opcion.group}__".casefold()
-            ):
+            if opcion.group and not etiqueta.casefold().startswith(f"{opcion.group}__".casefold()):
                 etiqueta = f"{opcion.group}/{etiqueta}"
             lineas.append(f"{indice}. {etiqueta}")
     else:
@@ -397,9 +395,7 @@ async def cmd_entreno(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
         if plantilla is None:
             workout = await asyncio.to_thread(parse_workout_prompt, prompt_parseo)
         else:
-            workout = await asyncio.to_thread(
-                parse_workout_prompt, prompt_parseo, title=titulo
-            )
+            workout = await asyncio.to_thread(parse_workout_prompt, prompt_parseo, title=titulo)
             workout.source_prompt = prompt
             workout = aplicar_plantilla(workout, plantilla)
     except Exception:

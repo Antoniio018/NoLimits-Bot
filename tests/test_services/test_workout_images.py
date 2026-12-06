@@ -91,9 +91,7 @@ def test_buscar_alternativas_usa_grupo_y_excluye_actual(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("conector", ["y", "+"])
-def test_nombre_compuesto_resuelve_una_parte_y_ofrece_la_otra(
-    tmp_path, monkeypatch, conector
-):
+def test_nombre_compuesto_resuelve_una_parte_y_ofrece_la_otra(tmp_path, monkeypatch, conector):
     monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path))
     monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "cache_only")
     _crear_assets(tmp_path, ["flexiones.png", "extensiones_triceps.png"])
@@ -106,7 +104,9 @@ def test_nombre_compuesto_resuelve_una_parte_y_ofrece_la_otra(
     assert asignacion.match == "aproximada"
     assert opciones
     assert all(opcion.path != asignacion.path for opcion in opciones)
-    assert any(opcion.relative in {"flexiones.png", "extensiones_triceps.png"} for opcion in opciones)
+    assert any(
+        opcion.relative in {"flexiones.png", "extensiones_triceps.png"} for opcion in opciones
+    )
     assert len(opciones) == 1
 
 
@@ -124,9 +124,7 @@ def test_nombre_compuesto_sin_imagenes_usa_placeholder(tmp_path, monkeypatch):
     assert es_placeholder(asignacion.path)
 
 
-def test_prompt_biceps_con_polea_y_concentrado_resuelve_cache_y_alternativas(
-    tmp_path, monkeypatch
-):
+def test_prompt_biceps_con_polea_y_concentrado_resuelve_cache_y_alternativas(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path))
     monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "cache_only")
     _crear_assets(
@@ -143,9 +141,7 @@ def test_prompt_biceps_con_polea_y_concentrado_resuelve_cache_y_alternativas(
         ],
     )
 
-    workout = parse_workout_prompt(
-        "Principal: 3 x 12 biceps polea y 4 x 10 concentrado biceps"
-    )
+    workout = parse_workout_prompt("Principal: 3 x 12 biceps polea y 4 x 10 concentrado biceps")
     asignaciones = resolve_workout_images(workout)
     alternativas = buscar_alternativas(asignaciones[0])
 

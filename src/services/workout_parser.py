@@ -212,7 +212,7 @@ def _default_block_name(index: int) -> str:
 
 
 _TITLE_RE = re.compile(
-    r'^\s*t[ií]tulo\s*:\s*([^|;\n]+?)\s*(?:[|;\n]\s*|$)(.*)$',
+    r"^\s*t[ií]tulo\s*:\s*([^|;\n]+?)\s*(?:[|;\n]\s*|$)(.*)$",
     re.I | re.S,
 )
 

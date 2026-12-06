@@ -34,6 +34,7 @@ from rapidfuzz import fuzz
 from src import config
 from src.club_palette import PALETTE, STYLE
 from src.utils.fonts import load_font
+
 logger = logging.getLogger(__name__)
 
 _EXTENSIONES = (".png",)
@@ -483,9 +484,7 @@ def _tokens_con_alias(slug: str) -> set[str]:
 
 def _partes_consulta_compuesta(texto: str) -> list[str]:
     partes = [
-        parte.strip()
-        for parte in _SEPARADOR_NOMBRE_COMPUESTO_RE.split(texto)
-        if parte.strip()
+        parte.strip() for parte in _SEPARADOR_NOMBRE_COMPUESTO_RE.split(texto) if parte.strip()
     ]
     return partes if len(partes) > 1 else []
 
@@ -638,9 +637,7 @@ def resolver_coincidencia_imagen(
 
     puntuados = [(_puntuar(consulta, imagen, grupo_hint), imagen) for imagen in imagenes]
     puntuados.sort(key=_orden_por_cercania(consulta, grupo_hint))
-    mejor_score, mejor = (
-        puntuados[0] if puntuados else (-1.0, None)
-    )
+    mejor_score, mejor = puntuados[0] if puntuados else (-1.0, None)
     hay_empate = sum(score == mejor_score for score, _ in puntuados) > 1
     if mejor is not None and mejor_score >= _umbral_fuzzy():
         logger.info(
@@ -667,9 +664,7 @@ def resolver_coincidencia_imagen(
             asset=mejor_parcial.asset,
             match="aproximada",
             confidence=round(
-                mejor_parcial.confidence
-                * len(coincidencias_parciales)
-                / len(partes_compuestas),
+                mejor_parcial.confidence * len(coincidencias_parciales) / len(partes_compuestas),
                 1,
             ),
         )
@@ -739,8 +734,6 @@ def regenerar_imagen(exercise_name: str) -> ImageResult:
                     exc_info=True,
                 )
     return ImageResult(path=destino, source="mock", exercise_name=exercise_name)
-
-
 
 
 def generate_mock_exercise_image(exercise_name: str) -> Image.Image:

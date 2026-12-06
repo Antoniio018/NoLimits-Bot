@@ -10,6 +10,7 @@ load_dotenv()
 
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "PON_AQUI_TU_TOKEN")
 
+
 def _parsear_ids(nombre_variable: str) -> list[int]:
     ids: list[int] = []
     for valor in os.getenv(nombre_variable, "").split(","):

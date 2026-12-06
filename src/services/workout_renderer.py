@@ -19,8 +19,6 @@ from src.utils.fonts import load_font
 logger = logging.getLogger(__name__)
 
 
-
-
 def _wrap_text(
     draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont, max_width: int
 ) -> List[str]:
@@ -88,9 +86,7 @@ def _layout_cabecera(
     y = fin_titulo + 12
     if getattr(config, "SHOW_PROMPT_ON_CARD", False):
         prompt_y = y
-        y += _text_height(
-            draw, f"Prompt: {workout.source_prompt}", small_font, content_width
-        )
+        y += _text_height(draw, f"Prompt: {workout.source_prompt}", small_font, content_width)
     return fin_titulo, prompt_y, y + STYLE.section_spacing
 
 
@@ -265,9 +261,7 @@ def render_workout_image(workout: Workout, image_paths: Mapping[str, str] | None
         logo_reserved = STYLE.logo_size[0] + 24
     content_width = width - padding * 2 - logo_reserved
 
-    _, _, y = _layout_cabecera(
-        md, workout, title_font, small_font, content_width, padding
-    )
+    _, _, y = _layout_cabecera(md, workout, title_font, small_font, content_width, padding)
 
     thumb_w, thumb_h = STYLE.workout_exercise_thumb_size
     for block in workout.blocks:
@@ -305,9 +299,7 @@ def render_workout_image(workout: Workout, image_paths: Mapping[str, str] | None
 
     # Header
     draw.rectangle([0, 0, width, 14], fill=PALETTE.primary_rgb)
-    _, prompt_y, y = _layout_cabecera(
-        draw, workout, title_font, small_font, content_width, padding
-    )
+    _, prompt_y, y = _layout_cabecera(draw, workout, title_font, small_font, content_width, padding)
     _draw_wrapped(
         draw, workout.title, padding, padding, title_font, PALETTE.text_primary_rgb, content_width
     )
