@@ -10,6 +10,11 @@ Estado de los hallazgos pendientes de la evaluación técnica:
 - [x] H-15: IDs de entorno factorizados y respuesta a desconocidos configurable.
 - [x] H-08: locks por chat para confirmación y reintento de envío.
 - [x] A: conjunción «y» como separador condicional de ejercicios en el parser.
-- [ ] B: plantillas de sesión (aplazado a petición del usuario).
+- [~] B: plantillas de sesión.
+  - [x] 1. Cargador TOML validado, inmutable y cacheado por mtime.
+  - [ ] 2. Aplicación de plantillas y alineación de imágenes.
+  - [ ] 3. Activación por prefijo y ayuda.
+  - [ ] 4. Plantillas iniciales incluidas en Docker.
+  - [ ] 5. Superseries A1/A2.
 
-Validación actual: `261 passed`, con 7 advertencias informativas de PTB.
+Validación actual: `268 passed`, con 7 advertencias informativas de PTB.

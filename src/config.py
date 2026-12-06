@@ -40,6 +40,7 @@ RUTA_DATA = os.path.join(BASE_DIR, "data")
 RUTA_PERSISTENCIA = os.path.join(RUTA_DATA, "bot_data.pickle")
 RUTA_EJERCICIOS_SIN_IMAGEN = os.path.join(RUTA_DATA, "ejercicios_sin_imagen.jsonl")
 RUTA_LATIDO = os.path.join(RUTA_DATA, "heartbeat")
+LIMITE_BLOQUES = 6
 LOG_DIR = os.path.join(BASE_DIR, "logs")
 SHOW_PROMPT_ON_CARD = os.getenv("SHOW_PROMPT_ON_CARD", "false").strip().lower() in {
     "1",
@@ -73,6 +74,15 @@ RUTA_ALIASES_IMAGENES = (
     _ALIASES_FILE_RAW
     if os.path.isabs(_ALIASES_FILE_RAW)
     else os.path.join(BASE_DIR, _ALIASES_FILE_RAW)
+)
+# TEMPLATES_PATH admite una ruta absoluta o relativa a la raíz del proyecto.
+_TEMPLATES_PATH_RAW = os.getenv("TEMPLATES_PATH", "assets/templates.toml").strip()
+if not _TEMPLATES_PATH_RAW:
+    _TEMPLATES_PATH_RAW = "assets/templates.toml"
+TEMPLATES_PATH = (
+    _TEMPLATES_PATH_RAW
+    if os.path.isabs(_TEMPLATES_PATH_RAW)
+    else os.path.join(BASE_DIR, _TEMPLATES_PATH_RAW)
 )
 
 # Branding del club

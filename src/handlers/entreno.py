@@ -16,6 +16,7 @@ from telegram.ext import (
     filters,
 )
 
+from src.config import LIMITE_BLOQUES
 from src.models.workout import Workout
 from src.services.workout_images import (
     ExerciseImageAssignment,
@@ -50,7 +51,6 @@ VERSION_SESION = 1
 TAMANO_PAGINA_EJERCICIOS = 8
 LIMITE_ETIQUETA_BOTON = 60
 LIMITE_PROMPT = 1200
-LIMITE_BLOQUES = 6
 LIMITE_EJERCICIOS = 20
 LIMITE_BUSQUEDA = 120
 MAXIMO_LOCKS_ENVIO = 128

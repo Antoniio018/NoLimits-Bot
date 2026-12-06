@@ -9,6 +9,8 @@ services:
       - ./data:/app/data
       # Opcional: monta una librería externa de ejercicios del NAS si no usas data/assets/exercises
       # - /ruta/nas/ejercicios:/app/data/assets/exercises
+      # Para editar plantillas en el NAS, usa TEMPLATES_PATH=/app/data/templates.toml en .env.
+      # El volumen ./data:/app/data ya permite guardar data/templates.toml.
     logging:
       driver: "json-file"
       options:
