@@ -2,8 +2,9 @@ import pytest
 from PIL import Image
 
 from src import config
-from src.services.image_provider import es_placeholder, listar_imagenes
+from src.services.image_provider import ImageAsset, es_placeholder, listar_imagenes
 from src.services.workout_images import (
+    ExerciseImageAssignment,
     aplicar_reemplazo,
     buscar_alternativas,
     formatear_resumen,
@@ -16,6 +17,33 @@ from src.services.workout_parser import parse_workout_prompt
 def _crear_assets(tmp_path, nombres):
     for nombre in nombres:
         Image.new("RGB", (12, 12), (20, 20, 20)).save(tmp_path / nombre)
+
+
+@pytest.mark.parametrize(
+    ("grupo", "relative", "etiqueta"),
+    [
+        ("pecho", "pecho__flexiones.png", "pecho__flexiones.png"),
+        ("pecho", "flexiones.png", "pecho/flexiones.png"),
+        ("", "flexiones.png", "flexiones.png"),
+    ],
+)
+def test_etiqueta_asignacion_no_repite_grupo(grupo, relative, etiqueta):
+    asset = ImageAsset(
+        slug="pecho__flexiones",
+        path=relative,
+        relative=relative,
+        group=grupo,
+        extension=".png",
+        size=0,
+    )
+    asignacion = ExerciseImageAssignment(
+        key="0:0",
+        exercise_name="flexiones",
+        asset=asset,
+        source="cache",
+    )
+
+    assert asignacion.label == etiqueta
 
 
 def test_resolve_workout_images_mantiene_orden_y_origen(tmp_path, monkeypatch):

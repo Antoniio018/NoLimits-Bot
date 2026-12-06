@@ -75,6 +75,25 @@ def _draw_wrapped(
     return y
 
 
+def _layout_cabecera(
+    draw: ImageDraw.ImageDraw,
+    workout: Workout,
+    title_font: ImageFont.ImageFont,
+    small_font: ImageFont.ImageFont,
+    content_width: int,
+    padding: int,
+) -> tuple[int, int | None, int]:
+    fin_titulo = padding + _text_height(draw, workout.title, title_font, content_width)
+    prompt_y = None
+    y = fin_titulo + 12
+    if getattr(config, "SHOW_PROMPT_ON_CARD", False):
+        prompt_y = y
+        y += _text_height(
+            draw, f"Prompt: {workout.source_prompt}", small_font, content_width
+        )
+    return fin_titulo, prompt_y, y + STYLE.section_spacing
+
+
 def _logo_position(canvas_w: int, canvas_h: int, logo_w: int, logo_h: int) -> tuple[int, int]:
     margin = STYLE.logo_margin
     corner = (STYLE.logo_corner or "top-right").lower()
@@ -246,13 +265,9 @@ def render_workout_image(workout: Workout, image_paths: Mapping[str, str] | None
         logo_reserved = STYLE.logo_size[0] + 24
     content_width = width - padding * 2 - logo_reserved
 
-    y = padding
-    y += _text_height(md, workout.title, title_font, content_width) + 12
-    if getattr(config, "SHOW_PROMPT_ON_CARD", False):
-        y += (
-            _text_height(md, f"Prompt: {workout.source_prompt}", small_font, content_width)
-            + STYLE.section_spacing
-        )
+    _, _, y = _layout_cabecera(
+        md, workout, title_font, small_font, content_width, padding
+    )
 
     thumb_w, thumb_h = STYLE.workout_exercise_thumb_size
     for block in workout.blocks:
@@ -290,23 +305,22 @@ def render_workout_image(workout: Workout, image_paths: Mapping[str, str] | None
 
     # Header
     draw.rectangle([0, 0, width, 14], fill=PALETTE.primary_rgb)
-    y = padding
-    y = _draw_wrapped(
-        draw, workout.title, padding, y, title_font, PALETTE.text_primary_rgb, content_width
+    _, prompt_y, y = _layout_cabecera(
+        draw, workout, title_font, small_font, content_width, padding
     )
-    y += 4
-    if getattr(config, "SHOW_PROMPT_ON_CARD", False):
-        y = _draw_wrapped(
+    _draw_wrapped(
+        draw, workout.title, padding, padding, title_font, PALETTE.text_primary_rgb, content_width
+    )
+    if prompt_y is not None:
+        _draw_wrapped(
             draw,
             f"Prompt: {workout.source_prompt}",
             padding,
-            y,
+            prompt_y,
             small_font,
             PALETTE.text_secondary_rgb,
             content_width,
         )
-        y += STYLE.section_spacing
-
     for block_index, block in enumerate(workout.blocks):
         draw.rounded_rectangle(
             [padding - 12, y - 10, width - padding + 12, y + 34],

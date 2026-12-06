@@ -13,10 +13,10 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 |---|---:|---:|---:|---:|
 | Aplicación | 6 | 33 | 0 | 0 |
 | Handlers | 4 | 59 | 1 | 0 |
-| Servicios | 5 | 82 | 0 | 0 |
+| Servicios | 5 | 83 | 0 | 0 |
 | Modelos | 2 | 7 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
-| Tests | 21 | 234 | 0 | 0 |
+| Tests | 21 | 237 | 0 | 0 |
 | Infraestructura | 14 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -37,7 +37,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Coincidencias aproximadas visibles en preview y confirmación explícita.
 - Carga directa de imágenes reales desde Telegram en el panel admin.
 - Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.
-- Suite actual: 254 passed, 7 warnings informativos de PTB.
+- Suite actual: 261 passed, 7 warnings informativos de PTB.
 
 ### Mapa por archivo
 
@@ -57,7 +57,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `src/services/image_provider.py` | Servicios | Resolución de imágenes, caché plana, fuzzy, locks y proveedores | 54 | [x] Hecho | 0 |
 | `src/services/workout_images.py` | Servicios | Asignación de imágenes y alternativas a ejercicios | 12 | [x] Hecho | 0 |
 | `src/services/workout_parser.py` | Servicios | Parseo del prompt en modelo Workout | 8 | [x] Hecho | 0 |
-| `src/services/workout_renderer.py` | Servicios | Renderizado Pillow de previews y fichas finales | 8 | [x] Hecho | 0 |
+| `src/services/workout_renderer.py` | Servicios | Renderizado Pillow de previews y fichas finales | 9 | [x] Hecho | 0 |
 | `src/models/__init__.py` | Modelos | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/models/workout.py` | Modelos | Modelos de ejercicio, bloque y entrenamiento | 7 | [x] Hecho | 0 |
 | `src/utils/__init__.py` | Utils | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
@@ -70,17 +70,17 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_config.py` | Tests | Tests de validación de configuración y logging | 14 | [x] Hecho | 0 |
 | `tests/test_handlers/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_handlers/test_admin.py` | Tests | Tests del panel de administración | 25 | [x] Hecho | 0 |
-| `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 22 | [x] Hecho | 0 |
+| `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 23 | [x] Hecho | 0 |
 | `tests/test_handlers/test_start_help.py` | Tests | Tests de start, help y teclado principal | 4 | [x] Hecho | 0 |
 | `tests/test_health.py` | Tests | Tests del healthcheck | 5 | [x] Hecho | 0 |
 | `tests/test_persistence.py` | Tests | Tests de versionado de sesiones, recuperación de pickle corrupto y reintento de arranque | 10 | [x] Hecho | 0 |
 | `tests/test_readme_status.py` | Tests | Tests de coherencia del bloque de estado del README | 3 | [x] Hecho | 0 |
 | `tests/test_services/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_services/test_image_provider.py` | Tests | Tests de caché, fuzzy, locks y regeneración de imágenes | 24 | [x] Hecho | 0 |
-| `tests/test_services/test_workout_images.py` | Tests | Tests de asignación y alternativas de imágenes | 9 | [x] Hecho | 0 |
+| `tests/test_services/test_workout_images.py` | Tests | Tests de asignación y alternativas de imágenes | 10 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 28 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_parser_anexo_b.py` | Tests | Batería completa de casos del Anexo B para el parser | 40 | [x] Hecho | 0 |
-| `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 8 | [x] Hecho | 0 |
+| `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 9 | [x] Hecho | 0 |
 | `tests/test_utils/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_utils/test_auth.py` | Tests | Tests de autorización real | 4 | [x] Hecho | 0 |
 | `tests/test_utils/test_fonts.py` | Tests | Tests de carga cacheada y fuente empaquetada | 2 | [x] Hecho | 0 |
@@ -244,7 +244,7 @@ Estado: [x] Hecho
 - [x] Hecho `_teclado_ejercicios()` — Paginación de 8 ejercicios con etiquetas limitadas.
 - [x] Hecho `_teclado_opciones()` — Opciones alternativas con etiquetas limitadas.
 - [x] Hecho `_texto_ejercicios()` — Renderiza el texto de la lista de ejercicios.
-- [x] Hecho `_texto_opciones()` — Renderiza el texto de las alternativas.
+- [x] Hecho `_texto_opciones()` — Renderiza opciones sin duplicar grupos ya presentes en el nombre del asset.
 - [x] Hecho `_asignacion_objetivo()` — Resuelve la asignación objetivo de un callback.
 - [x] Hecho `_enviar_preview()` — Envía la imagen de vista previa.
 - [x] Hecho `cmd_entreno()` — Valida límites, genera el entrenamiento y guarda la sesión versionada.
@@ -353,7 +353,7 @@ Estado: [x] Hecho
 - [x] Hecho `ExerciseImageAssignment` — Representa un ejercicio con su imagen asignada.
 - [x] Hecho `ExerciseImageAssignment.path()` — Propiedad de ruta de la imagen.
 - [x] Hecho `ExerciseImageAssignment.group()` — Propiedad de grupo muscular.
-- [x] Hecho `ExerciseImageAssignment.label()` — Propiedad de etiqueta del ejercicio.
+- [x] Hecho `ExerciseImageAssignment.label()` — Muestra el nombre del asset sin repetir un grupo ya incluido.
 - [x] Hecho `_asset_desde_ruta()` — Construye un ImageAsset desde una ruta.
 - [x] Hecho `resolve_workout_images()` — Asigna imágenes a todos los ejercicios.
 - [x] Hecho `_sin_actual()` — Filtra alternativas excluyendo la imagen actual.
@@ -387,6 +387,7 @@ Estado: [x] Hecho
 - [x] Hecho `_wrap_text()` — Ajusta texto al ancho disponible.
 - [x] Hecho `_text_height()` — Calcula la altura del texto ajustado.
 - [x] Hecho `_draw_wrapped()` — Dibuja texto ajustado en el canvas.
+- [x] Hecho `_layout_cabecera()` — Comparte márgenes y posiciones de título, prompt y primer bloque.
 - [x] Hecho `_logo_position()` — Calcula la posición del logo.
 - [x] Hecho `_paste_logo()` — Inserta el logo y avisa si falta.
 - [x] Hecho `render_assignment_preview()` — Genera la vista previa de asignaciones.
@@ -573,6 +574,7 @@ Rol: Tests del flujo de entrenamientos
 
 Estado: [x] Hecho
 
+- [x] Hecho `test_texto_opciones_no_duplica_grupo_del_nombre_de_asset()` — Cubre texto opciones no duplica grupo del nombre de asset.
 - [x] Hecho `test_callback_entreno_caducado_avisa_al_usuario()` — Cubre callback entreno caducado avisa al usuario.
 - [x] Hecho `test_cmd_entreno_sin_prompt_muestra_uso()` — Cubre cmd entreno sin prompt muestra uso.
 - [x] Hecho `test_cmd_entreno_previsualiza_y_pide_confirmacion_sin_render_final()` — Cubre cmd entreno previsualiza y pide confirmacion sin render final.
@@ -692,6 +694,7 @@ Rol: Tests de asignación y alternativas de imágenes
 Estado: [x] Hecho
 
 - [x] Hecho `_crear_assets()` — Cubre  crear assets.
+- [x] Hecho `test_etiqueta_asignacion_no_repite_grupo()` — Cubre etiqueta asignacion no repite grupo.
 - [x] Hecho `test_resolve_workout_images_mantiene_orden_y_origen()` — Cubre resolve workout images mantiene orden y origen.
 - [x] Hecho `test_resolve_workout_images_marca_sin_imagen_en_cache_only()` — Cubre resolve workout images marca sin imagen en cache only.
 - [x] Hecho `test_buscar_alternativas_usa_grupo_y_excluye_actual()` — Cubre buscar alternativas usa grupo y excluye actual.
@@ -793,6 +796,7 @@ Estado: [x] Hecho
 - [x] Hecho `test_render_workout_image_includes_logo()` — Cubre render workout image includes logo.
 - [x] Hecho `test_render_workout_image_no_muestra_prompt_por_defecto()` — Cubre render workout image no muestra prompt por defecto.
 - [x] Hecho `test_render_workout_image_muestra_prompt_si_se_activa()` — Cubre render workout image muestra prompt si se activa.
+- [x] Hecho `test_layout_cabecera_separa_titulo_y_primer_bloque()` — Cubre layout cabecera separa titulo y primer bloque.
 - [x] Hecho `test_render_workout_image_without_logo()` — Cubre render workout image without logo.
 - [x] Hecho `test_render_assignment_preview_genera_png()` — Cubre render assignment preview genera png.
 - [x] Hecho `test_render_workout_image_usa_rutas_confirmadas()` — Cubre render workout image usa rutas confirmadas.

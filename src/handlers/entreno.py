@@ -290,7 +290,11 @@ def _texto_opciones(asignacion: ExerciseImageAssignment, opciones) -> str:
     if opciones:
         lineas.append("Opciones en caché:")
         for indice, opcion in enumerate(opciones):
-            etiqueta = f"{opcion.group}/{opcion.relative}" if opcion.group else opcion.relative
+            etiqueta = opcion.relative
+            if opcion.group and not etiqueta.casefold().startswith(
+                f"{opcion.group}__".casefold()
+            ):
+                etiqueta = f"{opcion.group}/{etiqueta}"
             lineas.append(f"{indice}. {etiqueta}")
     else:
         lineas.append("No encontré alternativas con esa búsqueda.")

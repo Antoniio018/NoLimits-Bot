@@ -16,7 +16,7 @@ highlights = [
     "Coincidencias aproximadas visibles en preview y confirmación explícita.",
     "Carga directa de imágenes reales desde Telegram en el panel admin.",
     "Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.",
-    "Suite actual: 254 passed, 7 warnings informativos de PTB.",
+    "Suite actual: 261 passed, 7 warnings informativos de PTB.",
 ]
 global_pending = [
     "Renormalizar finales de línea existentes con git add --renormalize . si se autoriza.",
@@ -178,7 +178,7 @@ _total_paginas = { status = "done", note = "Calcula páginas de ejercicios." }
 _teclado_ejercicios = { status = "done", note = "Paginación de 8 ejercicios con etiquetas limitadas." }
 _teclado_opciones = { status = "done", note = "Opciones alternativas con etiquetas limitadas." }
 _texto_ejercicios = { status = "done", note = "Renderiza el texto de la lista de ejercicios." }
-_texto_opciones = { status = "done", note = "Renderiza el texto de las alternativas." }
+_texto_opciones = { status = "done", note = "Renderiza opciones sin duplicar grupos ya presentes en el nombre del asset." }
 _asignacion_objetivo = { status = "done", note = "Resuelve la asignación objetivo de un callback." }
 _enviar_preview = { status = "done", note = "Envía la imagen de vista previa." }
 cmd_entreno = { status = "done", note = "Valida límites, genera el entrenamiento y guarda la sesión versionada." }
@@ -317,7 +317,7 @@ pending = []
 ExerciseImageAssignment = { status = "done", note = "Representa un ejercicio con su imagen asignada." }
 "ExerciseImageAssignment.path" = { status = "done", note = "Propiedad de ruta de la imagen." }
 "ExerciseImageAssignment.group" = { status = "done", note = "Propiedad de grupo muscular." }
-"ExerciseImageAssignment.label" = { status = "done", note = "Propiedad de etiqueta del ejercicio." }
+"ExerciseImageAssignment.label" = { status = "done", note = "Muestra el nombre del asset sin repetir un grupo ya incluido." }
 _asset_desde_ruta = { status = "done", note = "Construye un ImageAsset desde una ruta." }
 resolve_workout_images = { status = "done", note = "Asigna imágenes a todos los ejercicios." }
 _sin_actual = { status = "done", note = "Filtra alternativas excluyendo la imagen actual." }
@@ -353,6 +353,7 @@ pending = []
 _wrap_text = { status = "done", note = "Ajusta texto al ancho disponible." }
 _text_height = { status = "done", note = "Calcula la altura del texto ajustado." }
 _draw_wrapped = { status = "done", note = "Dibuja texto ajustado en el canvas." }
+_layout_cabecera = { status = "done", note = "Comparte márgenes y posiciones de título, prompt y primer bloque." }
 _logo_position = { status = "done", note = "Calcula la posición del logo." }
 _paste_logo = { status = "done", note = "Inserta el logo y avisa si falta." }
 render_assignment_preview = { status = "done", note = "Genera la vista previa de asignaciones." }

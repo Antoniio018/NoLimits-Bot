@@ -12,4 +12,4 @@ Estado de los hallazgos pendientes de la evaluación técnica:
 - [x] A: conjunción «y» como separador condicional de ejercicios en el parser.
 - [ ] B: plantillas de sesión (aplazado a petición del usuario).
 
-Validación actual: `254 passed`, con 7 advertencias informativas de PTB.
+Validación actual: `261 passed`, con 7 advertencias informativas de PTB.

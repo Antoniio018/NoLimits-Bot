@@ -16,6 +16,40 @@ from tests.conftest import (
 )
 
 
+@pytest.mark.parametrize(
+    ("relative", "etiqueta"),
+    [
+        ("pecho__flexiones.png", "pecho__flexiones.png"),
+        ("flexiones.png", "pecho/flexiones.png"),
+    ],
+)
+def test_texto_opciones_no_duplica_grupo_del_nombre_de_asset(relative, etiqueta):
+    from src.handlers.entreno import _texto_opciones
+    from src.services.image_provider import ImageAsset
+    from src.services.workout_images import ExerciseImageAssignment
+
+    asset = ImageAsset(
+        slug="pecho__flexiones",
+        path=relative,
+        relative=relative,
+        group="pecho",
+        extension=".png",
+        size=0,
+    )
+    asignacion = ExerciseImageAssignment(
+        key="0:0",
+        exercise_name="flexiones",
+        asset=asset,
+        source="cache",
+    )
+
+    texto = _texto_opciones(asignacion, [asset])
+
+    assert f"Imagen actual: {asignacion.label}" in texto
+    assert f"0. {etiqueta}" in texto
+    assert "pecho/pecho__flexiones.png" not in texto
+
+
 @pytest.mark.asyncio
 async def test_callback_entreno_caducado_avisa_al_usuario():
     from src.handlers.entreno import callback_entreno_caducado

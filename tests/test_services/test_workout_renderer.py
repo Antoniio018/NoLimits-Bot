@@ -1,6 +1,7 @@
 from io import BytesIO
 from unittest.mock import MagicMock
 
+import pytest
 from PIL import Image
 
 from src import config
@@ -85,6 +86,37 @@ def test_render_workout_image_muestra_prompt_si_se_activa(tmp_path, monkeypatch)
     renderer.render_workout_image(workout)
 
     assert "Prompt: Título: Pierna | 4x8 sentadilla" in textos
+
+
+@pytest.mark.parametrize("mostrar_prompt", [False, True])
+def test_layout_cabecera_separa_titulo_y_primer_bloque(
+    tmp_path, monkeypatch, mostrar_prompt
+):
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+    monkeypatch.setattr(config, "SHOW_PROMPT_ON_CARD", mostrar_prompt)
+
+    import src.services.workout_renderer as renderer
+
+    layouts = []
+    layout_original = renderer._layout_cabecera
+
+    def capturar_layout(*args, **kwargs):
+        layout = layout_original(*args, **kwargs)
+        layouts.append(layout)
+        return layout
+
+    monkeypatch.setattr(renderer, "_layout_cabecera", capturar_layout)
+    workout = parse_workout_prompt("Título: Pierna | Principal: 4x8 sentadilla")
+    png = renderer.render_workout_image(workout)
+
+    assert Image.open(BytesIO(png)).format == "PNG"
+    assert len(layouts) == 2
+    assert layouts[0] == layouts[1]
+    fin_titulo, prompt_y, primer_bloque_y = layouts[0]
+    assert primer_bloque_y - 10 >= fin_titulo + 20
+    assert (prompt_y is not None) is mostrar_prompt
 
 
 def test_render_workout_image_without_logo(tmp_path, monkeypatch):

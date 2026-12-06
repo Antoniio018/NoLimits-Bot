@@ -48,7 +48,11 @@ class ExerciseImageAssignment:
     def label(self) -> str:
         if self.asset is None:
             return "sin imagen"
-        return f"{self.group}/{self.asset.relative}" if self.group else self.asset.relative
+        if self.group and not self.asset.relative.casefold().startswith(
+            f"{self.group}__".casefold()
+        ):
+            return f"{self.group}/{self.asset.relative}"
+        return self.asset.relative
 
 
 def _asset_desde_ruta(path: str) -> ImageAsset:
