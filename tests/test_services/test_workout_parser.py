@@ -33,6 +33,13 @@ def test_parse_workout_prompt_extrae_titulo_con_punto_y_coma():
     assert workout.blocks[0].exercises[0].name == "sentadilla"
 
 
+def test_titulo_puede_terminar_en_salto_de_linea():
+    workout = parse_workout_prompt("Título: Pierna\n4x8 sentadilla")
+
+    assert workout.title == "Pierna"
+    assert workout.blocks[0].exercises[0].name == "sentadilla"
+
+
 def test_parse_workout_prompt_titulo_solo_se_extrae_al_inicio():
     workout = parse_workout_prompt("Principal: 4x8 sentadilla | Título: Pierna")
     assert workout.title == "Entrenamiento generado"

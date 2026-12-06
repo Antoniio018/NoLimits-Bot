@@ -133,6 +133,14 @@ def test_archivo_inicial_contiene_siete_plantillas_y_alias_en_espanol():
     assert all(plantilla.bloques for plantilla in plantillas)
 
 
+def test_prefijos_pueden_separarse_con_saltos_de_linea():
+    nombre, titulo, cuerpo = templates.extraer_prefijos_prompt(
+        "Plantilla: p+c\nTítulo: Martes\n3x10 sentadilla"
+    )
+
+    assert (nombre, titulo, cuerpo) == ("p+c", "Martes", "3x10 sentadilla")
+
+
 def test_cache_se_invalida_al_cambiar_mtime(tmp_path):
     ruta = _escribir(
         tmp_path,

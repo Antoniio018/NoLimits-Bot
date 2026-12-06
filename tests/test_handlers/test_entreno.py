@@ -17,6 +17,44 @@ from tests.conftest import (
 
 
 @pytest.mark.parametrize(
+    ("texto", "esperado"),
+    [
+        ("/entreno 4x8 sentadilla", "4x8 sentadilla"),
+        ("/entreno@NoLimitsBot 4x8 sentadilla", "4x8 sentadilla"),
+        ("/ENTRENO   4x8 sentadilla  ", "4x8 sentadilla"),
+        (
+            "/entreno\nCalentamiento: 10 min bici\nPrincipal: 4x8 sentadilla",
+            "Calentamiento: 10 min bici\nPrincipal: 4x8 sentadilla",
+        ),
+        ("/entreno", ""),
+        ("/entreno@NoLimitsBot", ""),
+    ],
+)
+def test_extraer_prompt_usa_el_texto_del_mensaje(texto, esperado):
+    from src.handlers.entreno import _extraer_prompt
+
+    msg = make_fake_message()
+    msg.text = texto
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    context = make_fake_context()
+    context.args = ["ignorado"]
+
+    assert _extraer_prompt(update, context) == esperado
+
+
+def test_extraer_prompt_cae_a_args_si_no_es_el_comando():
+    from src.handlers.entreno import _extraer_prompt
+
+    msg = make_fake_message()
+    msg.text = "🤖 Generar entrenamiento"
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    context = make_fake_context()
+    context.args = ["4x8", "sentadilla"]
+
+    assert _extraer_prompt(update, context) == "4x8 sentadilla"
+
+
+@pytest.mark.parametrize(
     ("relative", "etiqueta"),
     [
         ("pecho__flexiones.png", "pecho__flexiones.png"),
@@ -78,6 +116,28 @@ async def test_cmd_entreno_sin_prompt_muestra_uso():
     assert estado == ConversationHandler.END
     assert msg.texts
     assert "/entreno" in msg.texts[0]
+
+
+@pytest.mark.asyncio
+async def test_cmd_entreno_conserva_bloques_en_prompt_multilinea(monkeypatch):
+    from src.handlers import entreno as modulo
+    from src.handlers.entreno import CONFIRMAR, cmd_entreno
+
+    monkeypatch.setattr(modulo, "resolve_workout_images", lambda workout, **kwargs: [])
+    monkeypatch.setattr(modulo, "_enviar_preview", AsyncMock())
+
+    msg = make_fake_message()
+    msg.text = "/entreno@NoLimitsBot\nCalentamiento: 10 min bici\nPrincipal: 4x8 sentadilla"
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    context = make_fake_context()
+    context.args = ["Calentamiento:", "10", "min", "bici", "Principal:", "4x8", "sentadilla"]
+
+    estado = await cmd_entreno(update, context)
+
+    workout = context.user_data["entreno_sesiones"][1]["workout"]
+    assert estado == CONFIRMAR
+    assert [b.name for b in workout.blocks] == ["Calentamiento", "Principal"]
+    assert workout.blocks[1].exercises[0].name == "sentadilla"
 
 
 @pytest.mark.asyncio

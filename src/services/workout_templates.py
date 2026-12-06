@@ -15,7 +15,7 @@ from src.models.workout import Exercise, Workout, WorkoutBlock
 
 logger = logging.getLogger(__name__)
 _PREFIJO_PROMPT_RE = re.compile(
-    r"^\s*(Plantilla|T[ií]tulo)\s*:\s*([^|;]*?)\s*(?:[|;]\s*|$)",
+    r"^\s*(Plantilla|T[ií]tulo)\s*:\s*([^|;\n]*?)\s*(?:[|;\n]\s*|$)",
     re.IGNORECASE,
 )
 

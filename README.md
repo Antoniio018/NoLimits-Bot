@@ -12,11 +12,11 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | Área | Archivos | Hechos | Parciales | Pendientes |
 |---|---:|---:|---:|---:|
 | Aplicación | 6 | 33 | 0 | 0 |
-| Handlers | 4 | 59 | 1 | 0 |
+| Handlers | 4 | 60 | 1 | 0 |
 | Servicios | 6 | 92 | 0 | 0 |
 | Modelos | 2 | 8 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
-| Tests | 22 | 258 | 0 | 0 |
+| Tests | 22 | 263 | 0 | 0 |
 | Infraestructura | 14 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -37,7 +37,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Coincidencias aproximadas visibles en preview y confirmación explícita.
 - Carga directa de imágenes reales desde Telegram en el panel admin.
 - Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.
-- Suite actual: 284 passed, 7 warnings informativos de PTB.
+- Suite actual: 294 passed, 7 warnings informativos de PTB.
 
 ### Mapa por archivo
 
@@ -51,7 +51,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `src/health.py` | Aplicación | Healthcheck local basado en el heartbeat | 2 | [x] Hecho | 0 |
 | `src/handlers/__init__.py` | Handlers | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/handlers/admin.py` | Handlers | Panel de administración, estado, listado y regeneración | 23 | [x] Hecho | 0 |
-| `src/handlers/entreno.py` | Handlers | Flujo de generación, corrección y envío de entrenamientos | 33 | [x] Hecho | 1 |
+| `src/handlers/entreno.py` | Handlers | Flujo de generación, corrección y envío de entrenamientos | 34 | [x] Hecho | 1 |
 | `src/handlers/start.py` | Handlers | Comandos start y help y botones del teclado principal | 4 | [x] Hecho | 0 |
 | `src/services/__init__.py` | Servicios | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/services/image_provider.py` | Servicios | Resolución de imágenes, caché plana, fuzzy, locks y proveedores | 54 | [x] Hecho | 0 |
@@ -71,7 +71,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_config.py` | Tests | Tests de validación de configuración y logging | 14 | [x] Hecho | 0 |
 | `tests/test_handlers/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_handlers/test_admin.py` | Tests | Tests del panel de administración | 25 | [x] Hecho | 0 |
-| `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 27 | [x] Hecho | 0 |
+| `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 30 | [x] Hecho | 0 |
 | `tests/test_handlers/test_start_help.py` | Tests | Tests de start, help y teclado principal | 5 | [x] Hecho | 0 |
 | `tests/test_health.py` | Tests | Tests del healthcheck | 5 | [x] Hecho | 0 |
 | `tests/test_persistence.py` | Tests | Tests de versionado de sesiones, recuperación de pickle corrupto y reintento de arranque | 11 | [x] Hecho | 0 |
@@ -79,10 +79,10 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_services/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_services/test_image_provider.py` | Tests | Tests de caché, fuzzy, locks y regeneración de imágenes | 24 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_images.py` | Tests | Tests de asignación y alternativas de imágenes | 10 | [x] Hecho | 0 |
-| `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 30 | [x] Hecho | 0 |
+| `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 31 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_parser_anexo_b.py` | Tests | Batería completa de casos del Anexo B para el parser | 40 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 10 | [x] Hecho | 0 |
-| `tests/test_services/test_workout_templates.py` | Tests | Tests de validación y caché de plantillas TOML | 12 | [x] Hecho | 0 |
+| `tests/test_services/test_workout_templates.py` | Tests | Tests de validación y caché de plantillas TOML | 13 | [x] Hecho | 0 |
 | `tests/test_utils/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_utils/test_auth.py` | Tests | Tests de autorización real | 4 | [x] Hecho | 0 |
 | `tests/test_utils/test_fonts.py` | Tests | Tests de carga cacheada y fuente empaquetada | 2 | [x] Hecho | 0 |
@@ -232,6 +232,7 @@ Estado: [x] Hecho
 
 - [x] Hecho `_lock_envio()` — Devuelve un asyncio.Lock acotado por chat para confirmación y reintento.
 - [x] Hecho `_chat_id()` — Obtiene el chat id de la actualización.
+- [x] Hecho `_extraer_prompt()` — Obtiene el prompt del texto del mensaje, conservando saltos de línea y /entreno@bot.
 - [x] Hecho `_sesion_valida()` — Valida versión y campos de la sesión persistida.
 - [x] Hecho `_obtener_sesiones()` — Obtiene o reinicia el mapa de sesiones del usuario.
 - [x] Hecho `_obtener_sesion()` — Descarta sesiones incompatibles y devuelve la activa.
@@ -593,9 +594,12 @@ Rol: Tests del flujo de entrenamientos
 
 Estado: [x] Hecho
 
+- [x] Hecho `test_extraer_prompt_usa_el_texto_del_mensaje()` — Cubre extraer prompt usa el texto del mensaje.
+- [x] Hecho `test_extraer_prompt_cae_a_args_si_no_es_el_comando()` — Cubre extraer prompt cae a args si no es el comando.
 - [x] Hecho `test_texto_opciones_no_duplica_grupo_del_nombre_de_asset()` — Cubre texto opciones no duplica grupo del nombre de asset.
 - [x] Hecho `test_callback_entreno_caducado_avisa_al_usuario()` — Cubre callback entreno caducado avisa al usuario.
 - [x] Hecho `test_cmd_entreno_sin_prompt_muestra_uso()` — Cubre cmd entreno sin prompt muestra uso.
+- [x] Hecho `test_cmd_entreno_conserva_bloques_en_prompt_multilinea()` — Cubre cmd entreno conserva bloques en prompt multilinea.
 - [x] Hecho `test_cmd_entreno_previsualiza_y_pide_confirmacion_sin_render_final()` — Cubre cmd entreno previsualiza y pide confirmacion sin render final.
 - [x] Hecho `test_flujo_corregir_sustituye_y_confirma_con_rutas_finales()` — Cubre flujo corregir sustituye y confirma con rutas finales.
 - [x] Hecho `test_confirmar_fallo_mantiene_sesion_y_reintento_usa_buffer_nuevo()` — Cubre confirmar fallo mantiene sesion y reintento usa buffer nuevo.
@@ -738,6 +742,7 @@ Estado: [x] Hecho
 - [x] Hecho `test_parse_workout_prompt_extracts_sets_reps_distance_rest()` — Cubre parse workout prompt extracts sets reps distance rest.
 - [x] Hecho `test_parse_workout_prompt_extrae_titulo_al_inicio()` — Cubre parse workout prompt extrae titulo al inicio.
 - [x] Hecho `test_parse_workout_prompt_extrae_titulo_con_punto_y_coma()` — Cubre parse workout prompt extrae titulo con punto y coma.
+- [x] Hecho `test_titulo_puede_terminar_en_salto_de_linea()` — Cubre titulo puede terminar en salto de linea.
 - [x] Hecho `test_parse_workout_prompt_titulo_solo_se_extrae_al_inicio()` — Cubre parse workout prompt titulo solo se extrae al inicio.
 - [x] Hecho `test_parse_workout_prompt_fallback_single_exercise()` — Cubre parse workout prompt fallback single exercise.
 - [x] Hecho `test_workout_to_telegram_text_contains_structure()` — Cubre workout to telegram text contains structure.
@@ -844,6 +849,7 @@ Estado: [x] Hecho
 - [x] Hecho `test_toml_corrupto_desactiva_plantillas_sin_lanzar_error()` — Cubre toml corrupto desactiva plantillas sin lanzar error.
 - [x] Hecho `test_excede_limite_de_bloques_desactiva_plantilla()` — Cubre excede limite de bloques desactiva plantilla.
 - [x] Hecho `test_archivo_inicial_contiene_siete_plantillas_y_alias_en_espanol()` — Cubre archivo inicial contiene siete plantillas y alias en espanol.
+- [x] Hecho `test_prefijos_pueden_separarse_con_saltos_de_linea()` — Cubre prefijos pueden separarse con saltos de linea.
 - [x] Hecho `test_cache_se_invalida_al_cambiar_mtime()` — Cubre cache se invalida al cambiar mtime.
 - [x] Hecho `test_aplicar_plantilla_conserva_y_distribuye_en_orden_ejercicios_por_y()` — Cubre aplicar plantilla conserva y distribuye en orden ejercicios por y.
 - [x] Hecho `test_aplicar_plantilla_respeta_cabecera_y_metadatos_existentes()` — Cubre aplicar plantilla respeta cabecera y metadatos existentes.

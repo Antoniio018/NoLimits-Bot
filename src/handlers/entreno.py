@@ -3,6 +3,7 @@
 import asyncio
 import io
 import logging
+import re
 from typing import Any
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
@@ -57,6 +58,7 @@ VERSION_SESION = 1
 TAMANO_PAGINA_EJERCICIOS = 8
 LIMITE_ETIQUETA_BOTON = 60
 LIMITE_PROMPT = 1200
+_COMANDO_ENTRENO_RE = re.compile(r"^\s*/entreno(?:@\w+)?(?:\s+|$)", re.IGNORECASE)
 LIMITE_EJERCICIOS = 20
 LIMITE_BUSQUEDA = 120
 MAXIMO_LOCKS_ENVIO = 128
@@ -79,6 +81,14 @@ def _chat_id(update: Update) -> int:
     if update.effective_chat:
         return update.effective_chat.id
     return update.effective_user.id if update.effective_user else 0
+
+
+def _extraer_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE) -> str:
+    """Prefiere el texto del mensaje: context.args pierde los saltos de línea."""
+    texto = getattr(update.message, "text", None)
+    if isinstance(texto, str) and _COMANDO_ENTRENO_RE.match(texto):
+        return _COMANDO_ENTRENO_RE.sub("", texto, count=1).strip()
+    return " ".join(context.args).strip() if context.args else ""
 
 
 def _sesion_valida(sesion: Any) -> bool:
@@ -341,13 +351,7 @@ async def cmd_entreno(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
     if await rechazar_si_no_autorizado(update):
         return ConversationHandler.END
 
-    prompt = " ".join(context.args).strip() if context.args else ""
-    if not prompt and update.message:
-        texto = getattr(update.message, "text", None)
-        if isinstance(texto, str):
-            texto = texto.strip()
-            if texto.lower().startswith("/entreno"):
-                prompt = texto[len("/entreno") :].strip()
+    prompt = _extraer_prompt(update, context)
 
     if not prompt:
         await responder_con_teclado(
