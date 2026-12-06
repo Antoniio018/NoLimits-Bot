@@ -17,7 +17,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | Modelos | 2 | 8 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
 | Tests | 22 | 266 | 0 | 0 |
-| Infraestructura | 14 | 8 | 0 | 0 |
+| Infraestructura | 13 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
 ### Hitos completados
@@ -90,8 +90,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `.dockerignore` | Infraestructura | Exclusiones del contexto Docker | 0 | [x] Hecho | 0 |
 | `.env.example` | Infraestructura | Plantilla de variables de entorno | 0 | [x] Hecho | 0 |
 | `.gitattributes` | Infraestructura | Normalización de finales de línea y reglas binarias | 0 | [x] Hecho | 0 |
-| `.github/workflows/docker.yml` | Infraestructura | Workflow de tests, build y publicación de la imagen Docker | 0 | [x] Hecho | 0 |
-| `.github/workflows/docs-status.yml` | Infraestructura | Workflow de estado, lint, type-check y tests | 0 | [x] Hecho | 0 |
+| `.github/workflows/ci.yml` | Infraestructura | Workflow unificado de calidad, tests y publicación de la imagen Docker | 0 | [x] Hecho | 0 |
 | `.gitignore` | Infraestructura | Exclusiones de Git | 0 | [x] Hecho | 0 |
 | `Dockerfile` | Infraestructura | Imagen Python 3.13-slim con usuario uid 1000 y healthcheck | 0 | [x] Hecho | 0 |
 | `docker-compose.nas.yml` | Infraestructura | Orquestación para NAS UGREEN con imagen GHCR | 0 | [x] Hecho | 0 |
@@ -936,17 +935,9 @@ Estado: [x] Hecho
 
 - Sin símbolos Python.
 
-#### `.github/workflows/docker.yml`
+#### `.github/workflows/ci.yml`
 
-Rol: Workflow de tests, build y publicación de la imagen Docker
-
-Estado: [x] Hecho
-
-- Sin símbolos Python.
-
-#### `.github/workflows/docs-status.yml`
-
-Rol: Workflow de estado, lint, type-check y tests
+Rol: Workflow unificado de calidad, tests y publicación de la imagen Docker
 
 Estado: [x] Hecho
 
@@ -1220,7 +1211,7 @@ python scripts/generate_readme_status.py --write
 python scripts/generate_readme_status.py --check
 ```
 
-El generador descubre archivos, funciones, clases y métodos con `ast`; `scripts/status_manifest.toml` aporta el rol, el estado y las notas. Si se añade o elimina un símbolo de `src/` o `scripts/`, actualiza el manifest y vuelve a generar el bloque. El workflow `.github/workflows/docs-status.yml` verifica que el bloque esté alineado y ejecuta la suite de tests.
+El generador descubre archivos, funciones, clases y métodos con `ast`; `scripts/status_manifest.toml` aporta el rol, el estado y las notas. Si se añade o elimina un símbolo de `src/` o `scripts/`, actualiza el manifest y vuelve a generar el bloque. El workflow `.github/workflows/ci.yml` verifica que el bloque esté alineado y ejecuta la suite de tests.
 
 ## Docker
 
@@ -1236,7 +1227,7 @@ docker compose up --build
 
 ### Despliegue en NAS UGREEN (UGOS Pro)
 
-El flujo recomendado es usar la imagen precompilada que publica `.github/workflows/docker.yml` en `ghcr.io/antoniio018/nolimits-bot:latest` en cada `git push` a `main`.
+El flujo recomendado es usar la imagen precompilada que publica `.github/workflows/ci.yml` en `ghcr.io/antoniio018/nolimits-bot:latest` en cada `git push` a `main`.
 
 1. En la app **Docker** del NAS: **Proyecto → Crear** → nombre `nolimits-bot`.
 2. Pega el contenido de `docker-compose.nas.yml` y pulsa **Implementar**.

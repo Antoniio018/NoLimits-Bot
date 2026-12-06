@@ -568,21 +568,15 @@ role = "Plantilla de variables de entorno"
 status = "done"
 pending = []
 
-[files.".github/workflows/docker.yml"]
+[files.".github/workflows/ci.yml"]
 area = "Infraestructura"
-role = "Workflow de tests, build y publicación de la imagen Docker"
+role = "Workflow unificado de calidad, tests y publicación de la imagen Docker"
 status = "done"
 pending = []
 
 [files.".gitattributes"]
 area = "Infraestructura"
 role = "Normalización de finales de línea y reglas binarias"
-status = "done"
-pending = []
-
-[files.".github/workflows/docs-status.yml"]
-area = "Infraestructura"
-role = "Workflow de estado, lint, type-check y tests"
 status = "done"
 pending = []
 
