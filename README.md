@@ -13,10 +13,10 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 |---|---:|---:|---:|---:|
 | Aplicación | 6 | 33 | 0 | 0 |
 | Handlers | 4 | 59 | 1 | 0 |
-| Servicios | 6 | 90 | 0 | 0 |
+| Servicios | 6 | 91 | 0 | 0 |
 | Modelos | 2 | 7 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
-| Tests | 22 | 245 | 0 | 0 |
+| Tests | 22 | 248 | 0 | 0 |
 | Infraestructura | 14 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -37,7 +37,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Coincidencias aproximadas visibles en preview y confirmación explícita.
 - Carga directa de imágenes reales desde Telegram en el panel admin.
 - Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.
-- Suite actual: 268 passed, 7 warnings informativos de PTB.
+- Suite actual: 271 passed, 7 warnings informativos de PTB.
 
 ### Mapa por archivo
 
@@ -58,7 +58,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `src/services/workout_images.py` | Servicios | Asignación de imágenes y alternativas a ejercicios | 12 | [x] Hecho | 0 |
 | `src/services/workout_parser.py` | Servicios | Parseo del prompt en modelo Workout | 8 | [x] Hecho | 0 |
 | `src/services/workout_renderer.py` | Servicios | Renderizado Pillow de previews y fichas finales | 9 | [x] Hecho | 0 |
-| `src/services/workout_templates.py` | Servicios | Carga validada, caché y búsqueda de plantillas de entrenamiento | 7 | [x] Hecho | 0 |
+| `src/services/workout_templates.py` | Servicios | Carga validada, caché y búsqueda de plantillas de entrenamiento | 8 | [x] Hecho | 0 |
 | `src/models/__init__.py` | Modelos | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/models/workout.py` | Modelos | Modelos de ejercicio, bloque y entrenamiento | 7 | [x] Hecho | 0 |
 | `src/utils/__init__.py` | Utils | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
@@ -82,7 +82,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 28 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_parser_anexo_b.py` | Tests | Batería completa de casos del Anexo B para el parser | 40 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 9 | [x] Hecho | 0 |
-| `tests/test_services/test_workout_templates.py` | Tests | Tests de validación y caché de plantillas TOML | 8 | [x] Hecho | 0 |
+| `tests/test_services/test_workout_templates.py` | Tests | Tests de validación y caché de plantillas TOML | 11 | [x] Hecho | 0 |
 | `tests/test_utils/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_utils/test_auth.py` | Tests | Tests de autorización real | 4 | [x] Hecho | 0 |
 | `tests/test_utils/test_fonts.py` | Tests | Tests de carga cacheada y fuente empaquetada | 2 | [x] Hecho | 0 |
@@ -409,6 +409,7 @@ Estado: [x] Hecho
 - [x] Hecho `_parsear_datos()` — Valida y convierte los datos TOML en modelos.
 - [x] Hecho `cargar_plantillas()` — Carga y cachea las plantillas validadas por mtime.
 - [x] Hecho `buscar_plantilla()` — Busca plantillas por ID, nombre o alias.
+- [x] Hecho `aplicar_plantilla()` — Distribuye ejercicios y elimina bloques vacíos.
 
 ### Modelos
 
@@ -832,6 +833,9 @@ Estado: [x] Hecho
 - [x] Hecho `test_toml_corrupto_desactiva_plantillas_sin_lanzar_error()` — Cubre toml corrupto desactiva plantillas sin lanzar error.
 - [x] Hecho `test_excede_limite_de_bloques_desactiva_plantilla()` — Cubre excede limite de bloques desactiva plantilla.
 - [x] Hecho `test_cache_se_invalida_al_cambiar_mtime()` — Cubre cache se invalida al cambiar mtime.
+- [x] Hecho `test_aplicar_plantilla_conserva_y_distribuye_en_orden_ejercicios_por_y()` — Cubre aplicar plantilla conserva y distribuye en orden ejercicios por y.
+- [x] Hecho `test_aplicar_plantilla_respeta_cabecera_y_metadatos_existentes()` — Cubre aplicar plantilla respeta cabecera y metadatos existentes.
+- [x] Hecho `test_aplicar_plantilla_elimina_bloques_vacios_y_recalcula_claves()` — Cubre aplicar plantilla elimina bloques vacios y recalcula claves.
 
 #### `tests/test_utils/__init__.py`
 

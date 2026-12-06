@@ -2,7 +2,10 @@ import logging
 
 import pytest
 
+from src import config
 from src.services import workout_templates as templates
+from src.services.workout_images import resolve_workout_images
+from src.services.workout_parser import parse_workout_prompt
 
 
 def _escribir(tmp_path, contenido):
@@ -142,3 +145,81 @@ nombre = "Metcon"
 
     assert templates.cargar_plantillas(ruta)[0].id == "resistencia"
     assert original[0].id == "fuerza"
+
+
+def test_aplicar_plantilla_conserva_y_distribuye_en_orden_ejercicios_por_y():
+    workout = parse_workout_prompt(
+        "3x10 sentadilla y 4x8 zancadas y 5x6 peso muerto y 3x12 prensa"
+    )
+    plantilla = templates.Plantilla(
+        id="pierna",
+        nombre="Pierna",
+        alias=(),
+        bloques=(
+            templates.BloquePlantilla("Principal"),
+            templates.BloquePlantilla("Accesorio"),
+            templates.BloquePlantilla("Core"),
+        ),
+    )
+
+    resultado = templates.aplicar_plantilla(workout, plantilla)
+
+    assert [ejercicio.name for bloque in resultado.blocks for ejercicio in bloque.exercises] == [
+        "sentadilla",
+        "zancadas",
+        "peso muerto",
+        "prensa",
+    ]
+    assert [len(bloque.exercises) for bloque in resultado.blocks] == [2, 1, 1]
+    assert len(resultado.blocks) <= config.LIMITE_BLOQUES
+
+
+def test_aplicar_plantilla_respeta_cabecera_y_metadatos_existentes():
+    workout = parse_workout_prompt(
+        "3x10 press banca; Core: EMOM 8 min: 3x30s plancha"
+    )
+    plantilla = templates.Plantilla(
+        id="principales_core",
+        nombre="Principales y core",
+        alias=(),
+        bloques=(
+            templates.BloquePlantilla("Principal"),
+            templates.BloquePlantilla("Core", descripcion="Estabilidad"),
+            templates.BloquePlantilla("Accesorio"),
+        ),
+    )
+
+    resultado = templates.aplicar_plantilla(workout, plantilla)
+
+    assert [bloque.name for bloque in resultado.blocks] == ["Principal", "Core"]
+    assert resultado.blocks[0].exercises[0].name == "press banca"
+    assert resultado.blocks[1].exercises[0].name == "plancha"
+    assert resultado.blocks[1].format == "EMOM"
+    assert resultado.blocks[1].time_limit == "8 min"
+
+
+def test_aplicar_plantilla_elimina_bloques_vacios_y_recalcula_claves(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "cache_only")
+    workout = parse_workout_prompt("Principal: 3x10 sentadilla; Core: 4x8 plancha")
+    plantilla = templates.Plantilla(
+        id="fuerza",
+        nombre="Fuerza",
+        alias=(),
+        bloques=(
+            templates.BloquePlantilla("Principal"),
+            templates.BloquePlantilla("Accesorio"),
+            templates.BloquePlantilla("Core"),
+        ),
+    )
+
+    resultado = templates.aplicar_plantilla(workout, plantilla)
+    asignaciones = resolve_workout_images(resultado)
+
+    assert [bloque.name for bloque in resultado.blocks] == ["Principal", "Core"]
+    assert [asignacion.key for asignacion in asignaciones] == ["0:0", "1:0"]
+    assert [asignacion.exercise_name for asignacion in asignaciones] == [
+        ejercicio.name for bloque in resultado.blocks for ejercicio in bloque.exercises
+    ]

@@ -16,7 +16,7 @@ highlights = [
     "Coincidencias aproximadas visibles en preview y confirmación explícita.",
     "Carga directa de imágenes reales desde Telegram en el panel admin.",
     "Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.",
-    "Suite actual: 268 passed, 7 warnings informativos de PTB.",
+    "Suite actual: 271 passed, 7 warnings informativos de PTB.",
 ]
 global_pending = [
     "Renormalizar finales de línea existentes con git add --renormalize . si se autoriza.",
@@ -341,6 +341,7 @@ _texto_requerido = { status = "done", note = "Valida campos de texto requeridos 
 _parsear_datos = { status = "done", note = "Valida y convierte los datos TOML en modelos." }
 cargar_plantillas = { status = "done", note = "Carga y cachea las plantillas validadas por mtime." }
 buscar_plantilla = { status = "done", note = "Busca plantillas por ID, nombre o alias." }
+aplicar_plantilla = { status = "done", note = "Distribuye ejercicios y elimina bloques vacíos." }
 
 [files."src/services/workout_parser.py"]
 area = "Servicios"

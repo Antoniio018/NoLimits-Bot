@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from src.config import LIMITE_BLOQUES, TEMPLATES_PATH
+from src.models.workout import Exercise, Workout, WorkoutBlock
 
 logger = logging.getLogger(__name__)
 
@@ -163,3 +164,52 @@ def buscar_plantilla(
         }:
             return plantilla
     return None
+
+
+def aplicar_plantilla(workout: Workout, plantilla: Plantilla) -> Workout:
+    """Reubica ejercicios en los bloques de plantilla y descarta bloques vacíos."""
+    bloques = [
+        WorkoutBlock(
+            name=bloque.nombre,
+            notes=bloque.descripcion,
+            format=bloque.formato,
+        )
+        for bloque in plantilla.bloques
+    ]
+    indices_por_nombre: dict[str, int] = {}
+    for indice, bloque in enumerate(plantilla.bloques):
+        indices_por_nombre.setdefault(_normalizar(bloque.nombre), indice)
+
+    indices_con_cabecera: set[int] = set()
+    ejercicios_sueltos: list[Exercise] = []
+    for bloque_origen in workout.blocks:
+        indice = indices_por_nombre.get(_normalizar(bloque_origen.name))
+        if indice is None:
+            ejercicios_sueltos.extend(bloque_origen.exercises)
+            continue
+        destino = bloques[indice]
+        destino.exercises.extend(bloque_origen.exercises)
+        destino.notes = bloque_origen.notes or destino.notes
+        destino.rounds = bloque_origen.rounds
+        destino.format = bloque_origen.format or destino.format
+        destino.time_limit = bloque_origen.time_limit
+        indices_con_cabecera.add(indice)
+
+    destinos_sueltos = [
+        indice for indice in range(len(bloques)) if indice not in indices_con_cabecera
+    ] or [0]
+    cursor = 0
+    for posicion, indice in enumerate(destinos_sueltos):
+        restantes = len(ejercicios_sueltos) - cursor
+        bloques_restantes = len(destinos_sueltos) - posicion
+        cantidad = (restantes + bloques_restantes - 1) // bloques_restantes
+        bloques[indice].exercises.extend(ejercicios_sueltos[cursor : cursor + cantidad])
+        cursor += cantidad
+
+    bloques_con_ejercicios = [bloque for bloque in bloques if bloque.exercises]
+    return Workout(
+        title=workout.title,
+        source_prompt=workout.source_prompt,
+        blocks=bloques_con_ejercicios,
+        notes=list(workout.notes),
+    )
