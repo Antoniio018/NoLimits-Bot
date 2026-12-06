@@ -11,12 +11,12 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 
 | Área | Archivos | Hechos | Parciales | Pendientes |
 |---|---:|---:|---:|---:|
-| Aplicación | 6 | 29 | 0 | 0 |
-| Handlers | 4 | 45 | 6 | 0 |
-| Servicios | 5 | 64 | 0 | 0 |
+| Aplicación | 6 | 32 | 0 | 0 |
+| Handlers | 4 | 58 | 1 | 0 |
+| Servicios | 5 | 85 | 0 | 0 |
 | Modelos | 2 | 7 | 0 | 0 |
 | Utils | 3 | 12 | 0 | 0 |
-| Tests | 19 | 128 | 0 | 0 |
+| Tests | 20 | 220 | 0 | 0 |
 | Infraestructura | 14 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -32,7 +32,12 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Persistencia versionada: sesiones incompatibles se descartan y pickle corrupto se cuarentena.
 - Límites de prompt, bloques y ejercicios en /entreno antes de renderizar.
 - Modo ai explícito como solo caché y paleta leída desde config validado.
-- Suite actual: 116 passed, 7 warnings informativos de PTB.
+- Placeholders aislados, imágenes reales archivadas y parser de unidades y pesos pegados.
+- Ficha final enviada como foto y como PNG sin pérdida, paginada en PNG legibles.
+- Coincidencias aproximadas visibles en preview y confirmación explícita.
+- Carga directa de imágenes reales desde Telegram en el panel admin.
+- Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.
+- Suite actual: 219 passed, 7 warnings informativos de PTB.
 
 ### Mapa por archivo
 
@@ -40,40 +45,41 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 |---|---|---|---:|---|---:|
 | `main.py` | Aplicación | Entry point que delega en src.bot y propaga el código de salida | 0 | [x] Hecho | 0 |
 | `src/__init__.py` | Aplicación | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `src/bot.py` | Aplicación | Bootstrap, registro de handlers, heartbeat y apagado | 12 | [x] Hecho | 1 |
+| `src/bot.py` | Aplicación | Bootstrap, registro de handlers, heartbeat y apagado | 12 | [x] Hecho | 0 |
 | `src/club_palette.py` | Aplicación | Paletas HEX y estilo visual del club | 13 | [x] Hecho | 0 |
-| `src/config.py` | Aplicación | Variables de entorno, rutas, validación y logging | 2 | [x] Hecho | 0 |
+| `src/config.py` | Aplicación | Variables de entorno, rutas, validación y logging | 5 | [x] Hecho | 0 |
 | `src/health.py` | Aplicación | Healthcheck local basado en el heartbeat | 2 | [x] Hecho | 0 |
 | `src/handlers/__init__.py` | Handlers | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `src/handlers/admin.py` | Handlers | Panel de administración, estado, listado y regeneración | 16 | [x] Hecho | 4 |
-| `src/handlers/entreno.py` | Handlers | Flujo de generación, corrección y envío de entrenamientos | 31 | [x] Hecho | 4 |
+| `src/handlers/admin.py` | Handlers | Panel de administración, estado, listado y regeneración | 23 | [x] Hecho | 0 |
+| `src/handlers/entreno.py` | Handlers | Flujo de generación, corrección y envío de entrenamientos | 32 | [x] Hecho | 1 |
 | `src/handlers/start.py` | Handlers | Comandos start y help y botones del teclado principal | 4 | [x] Hecho | 0 |
 | `src/services/__init__.py` | Servicios | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `src/services/image_provider.py` | Servicios | Resolución de imágenes, caché plana, fuzzy, locks y proveedores | 37 | [x] Hecho | 1 |
-| `src/services/workout_images.py` | Servicios | Asignación de imágenes y alternativas a ejercicios | 11 | [x] Hecho | 0 |
-| `src/services/workout_parser.py` | Servicios | Parseo del prompt en modelo Workout | 8 | [x] Hecho | 0 |
-| `src/services/workout_renderer.py` | Servicios | Renderizado Pillow de previews y fichas finales | 8 | [x] Hecho | 0 |
+| `src/services/image_provider.py` | Servicios | Resolución de imágenes, caché plana, fuzzy, locks y proveedores | 55 | [x] Hecho | 0 |
+| `src/services/workout_images.py` | Servicios | Asignación de imágenes y alternativas a ejercicios | 12 | [x] Hecho | 0 |
+| `src/services/workout_parser.py` | Servicios | Parseo del prompt en modelo Workout | 9 | [x] Hecho | 0 |
+| `src/services/workout_renderer.py` | Servicios | Renderizado Pillow de previews y fichas finales | 9 | [x] Hecho | 0 |
 | `src/models/__init__.py` | Modelos | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/models/workout.py` | Modelos | Modelos de ejercicio, bloque y entrenamiento | 7 | [x] Hecho | 0 |
 | `src/utils/__init__.py` | Utils | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/utils/auth.py` | Utils | Autorización de usuarios y administradores | 5 | [x] Hecho | 0 |
 | `src/utils/telegram.py` | Utils | Reintentos Telegram, teclados, menú y respuestas seguras | 7 | [x] Hecho | 0 |
 | `tests/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `tests/conftest.py` | Tests | Fábricas y fixtures compartidas de Telegram | 7 | [x] Hecho | 0 |
+| `tests/conftest.py` | Tests | Fábricas y fixtures compartidas de Telegram | 8 | [x] Hecho | 0 |
 | `tests/test_bot.py` | Tests | Tests de handlers, escritura, heartbeat, errores y códigos de salida | 13 | [x] Hecho | 0 |
-| `tests/test_config.py` | Tests | Tests de validación de configuración y logging | 9 | [x] Hecho | 0 |
+| `tests/test_config.py` | Tests | Tests de validación de configuración y logging | 13 | [x] Hecho | 0 |
 | `tests/test_handlers/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `tests/test_handlers/test_admin.py` | Tests | Tests del panel de administración | 18 | [x] Hecho | 0 |
-| `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 14 | [x] Hecho | 0 |
+| `tests/test_handlers/test_admin.py` | Tests | Tests del panel de administración | 25 | [x] Hecho | 0 |
+| `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 20 | [x] Hecho | 0 |
 | `tests/test_handlers/test_start_help.py` | Tests | Tests de start, help y teclado principal | 4 | [x] Hecho | 0 |
 | `tests/test_health.py` | Tests | Tests del healthcheck | 5 | [x] Hecho | 0 |
-| `tests/test_persistence.py` | Tests | Tests de versionado de sesiones, recuperación de pickle corrupto y reintento de arranque | 8 | [x] Hecho | 0 |
+| `tests/test_persistence.py` | Tests | Tests de versionado de sesiones, recuperación de pickle corrupto y reintento de arranque | 9 | [x] Hecho | 0 |
 | `tests/test_readme_status.py` | Tests | Tests de coherencia del bloque de estado del README | 3 | [x] Hecho | 0 |
 | `tests/test_services/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `tests/test_services/test_image_provider.py` | Tests | Tests de caché, fuzzy, locks y regeneración de imágenes | 15 | [x] Hecho | 0 |
+| `tests/test_services/test_image_provider.py` | Tests | Tests de caché, fuzzy, locks y regeneración de imágenes | 23 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_images.py` | Tests | Tests de asignación y alternativas de imágenes | 6 | [x] Hecho | 0 |
-| `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 3 | [x] Hecho | 0 |
-| `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 5 | [x] Hecho | 0 |
+| `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 25 | [x] Hecho | 0 |
+| `tests/test_services/test_workout_parser_anexo_b.py` | Tests | Batería completa de casos del Anexo B para el parser | 40 | [x] Hecho | 0 |
+| `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 8 | [x] Hecho | 0 |
 | `tests/test_utils/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_utils/test_auth.py` | Tests | Tests de autorización real | 3 | [x] Hecho | 0 |
 | `tests/test_utils/test_telegram_retry.py` | Tests | Tests de reintentos y helpers seguros de Telegram | 15 | [x] Hecho | 0 |
@@ -81,13 +87,13 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `.env.example` | Infraestructura | Plantilla de variables de entorno | 0 | [x] Hecho | 0 |
 | `.gitattributes` | Infraestructura | Normalización de finales de línea y reglas binarias | 0 | [x] Hecho | 0 |
 | `.github/workflows/docker.yml` | Infraestructura | Workflow de tests, build y publicación de la imagen Docker | 0 | [x] Hecho | 0 |
-| `.github/workflows/docs-status.yml` | Infraestructura | Workflow de verificación del bloque de estado y tests | 0 | [x] Hecho | 0 |
+| `.github/workflows/docs-status.yml` | Infraestructura | Workflow de estado, lint, type-check y tests | 0 | [x] Hecho | 0 |
 | `.gitignore` | Infraestructura | Exclusiones de Git | 0 | [x] Hecho | 0 |
 | `Dockerfile` | Infraestructura | Imagen Python 3.13-slim con usuario uid 1000 y healthcheck | 0 | [x] Hecho | 0 |
 | `docker-compose.nas.yml` | Infraestructura | Orquestación para NAS UGREEN con imagen GHCR | 0 | [x] Hecho | 0 |
 | `docker-compose.yml` | Infraestructura | Orquestación local con volumen de datos y healthcheck | 0 | [x] Hecho | 0 |
 | `docker-entrypoint.sh` | Infraestructura | Ajusta propietario de data y baja privilegios | 0 | [x] Hecho | 0 |
-| `pyproject.toml` | Infraestructura | Metadatos, dependencias y extras de desarrollo | 0 | [~] Parcial | 1 |
+| `pyproject.toml` | Infraestructura | Metadatos, dependencias y extras de desarrollo | 0 | [x] Hecho | 0 |
 | `requirements.txt` | Infraestructura | Dependencias de ejecución fijadas | 0 | [x] Hecho | 0 |
 | `scripts/generate_readme_status.py` | Infraestructura | Generador del bloque de estado del README | 8 | [x] Hecho | 0 |
 | `scripts/status_manifest.toml` | Infraestructura | Fuente curada de estados, roles, hitos y pendientes | 0 | [x] Hecho | 0 |
@@ -158,6 +164,9 @@ Rol: Variables de entorno, rutas, validación y logging
 
 Estado: [x] Hecho
 
+- [x] Hecho `_OcultarTokenFilter` — Filtro de logging que enmascara el token del bot.
+- [x] Hecho `_OcultarTokenFilter.__init__()` — Guarda el token a ocultar en los registros.
+- [x] Hecho `_OcultarTokenFilter.filter()` — Sustituye el token por *** en mensajes y argumentos.
 - [x] Hecho `validar_configuracion()` — Valida listas, modos, umbral, paleta y avisa de ai sin integrar.
 - [x] Hecho `configurar_logging()` — Configura StreamHandler y FileHandler tolerante.
 
@@ -186,20 +195,27 @@ Rol: Panel de administración, estado, listado y regeneración
 
 Estado: [x] Hecho
 
-- [x] Hecho `_teclado_admin()` — Construye el teclado del panel.
+- [x] Hecho `_teclado_admin()` — Construye el teclado del panel con listado y pendientes.
+- [x] Hecho `_teclado_confirmar_regenerar()` — Pide confirmación antes de archivar una imagen real.
 - [x] Hecho `_ruta_relativa()` — Convierte rutas absolutas a relativas para mostrar.
 - [x] Hecho `_nombre_para_lista()` — Recorta nombres de lista a 80 caracteres.
 - [x] Hecho `_pagina_de()` — Parsea el índice de paginación del callback.
 - [x] Hecho `_teclado_lista()` — Construye paginación de 30 imágenes.
 - [x] Hecho `_imagenes_en_cache()` — Lista imágenes en caché fuera del bucle de eventos.
 - [x] Hecho `cmd_admin()` — Abre el panel para administradores.
-- [x] Hecho `admin_estado()` — Muestra estado sin secretos y etiqueta ai como no integrado.
+- [x] Hecho `admin_estado()` — Muestra estado sin secretos, modo, caché y pendientes.
 - [x] Hecho `admin_listar()` — Lista imágenes paginadas con nombres recortados.
-- [~] Parcial `volver_menu_admin()` — Implementado; sin test específico.
+- [x] Hecho `admin_pendientes()` — Resume los ejercicios sin imagen real registrados.
+- [x] Hecho `volver_menu_admin()` — Restaura el menú y está cubierto por tests.
 - [x] Hecho `pedir_regenerar()` — Pide el nombre del ejercicio a regenerar.
-- [x] Hecho `recibir_ejercicio()` — Valida longitud máxima y regenera en un hilo.
-- [~] Parcial `cerrar_admin()` — Implementado; sin test específico.
-- [~] Parcial `cancelar_admin()` — Implementado; sin test específico.
+- [x] Hecho `recibir_ejercicio()` — Valida longitud, regenera placeholders y pide confirmación para imágenes reales.
+- [x] Hecho `confirmar_regenerar()` — Archiva una imagen real y genera su placeholder aislado.
+- [x] Hecho `cancelar_regenerar()` — Cancela el reemplazo sin tocar la imagen real.
+- [x] Hecho `pedir_subir_imagen()` — Inicia el flujo de carga de una imagen real.
+- [x] Hecho `_nombre_archivo_desde_subida()` — Valida ejercicio o grupo__ejercicio.
+- [x] Hecho `recibir_imagen_real()` — Descarga, valida y guarda fotos o documentos reales.
+- [x] Hecho `cerrar_admin()` — Cierra la conversación y está cubierto por tests.
+- [x] Hecho `cancelar_admin()` — Cancela desde texto y está cubierto por tests.
 - [x] Hecho `timeout_admin()` — Cierra la conversación por inactividad.
 - [x] Hecho `construir_conversacion_admin()` — MessageHandler privado y per_message=False explícito.
 
@@ -217,6 +233,7 @@ Estado: [x] Hecho
 - [x] Hecho `_indice_de()` — Parsea índices de callback con prefijo.
 - [x] Hecho `_etiqueta_boton()` — Recorta etiquetas de botón a 60 caracteres.
 - [x] Hecho `_rechazar_callback()` — Rechaza callbacks de usuarios no autorizados.
+- [x] Hecho `callback_entreno_caducado()` — Responde callbacks huérfanos tras reiniciar el bot.
 - [~] Parcial `_editar_o_responder()` — Fallback implementado; falta test de fragmentación de texto.
 - [x] Hecho `_teclado_confirmacion()` — Construye el teclado de confirmación de la sesión.
 - [x] Hecho `_total_paginas()` — Calcula páginas de ejercicios.
@@ -233,10 +250,10 @@ Estado: [x] Hecho
 - [x] Hecho `pedir_corregir()` — Inicia el flujo de corrección.
 - [x] Hecho `elegir_ejercicio()` — Selecciona el ejercicio a corregir.
 - [x] Hecho `cambiar_pagina_ejercicios()` — Cambia la página de ejercicios.
-- [~] Parcial `solicitar_busqueda()` — Implementado; sin test específico.
+- [x] Hecho `solicitar_busqueda()` — Pide el texto de búsqueda y está cubierto por tests.
 - [x] Hecho `recibir_busqueda()` — Valida la longitud de la búsqueda y aplica alternativas.
 - [x] Hecho `elegir_alternativa()` — Reemplaza el ejercicio por una alternativa.
-- [~] Parcial `volver()` — Implementado; sin test específico.
+- [x] Hecho `volver()` — Retrocede al listado o confirmación y está cubierto por tests.
 - [x] Hecho `cancelar_entreno()` — Cancela la conversación y limpia la sesión.
 - [x] Hecho `timeout_entreno()` — Cierra la conversación por inactividad.
 - [x] Hecho `construir_conversacion_entreno()` — MessageHandler privado y per_message=False explícito.
@@ -271,6 +288,7 @@ Estado: [x] Hecho
 - [x] Hecho `ImageProviderError` — Error específico del proveedor de imágenes.
 - [x] Hecho `ImageResult` — Resultado de resolución de una imagen.
 - [x] Hecho `ImageAsset` — Representa un PNG de la librería local.
+- [x] Hecho `ImageMatch` — Representa un asset con su nivel de coincidencia.
 - [x] Hecho `ExerciseImageProvider` — Protocolo del proveedor de imágenes.
 - [x] Hecho `ExerciseImageProvider.get_image()` — Contrato para obtener una imagen por ejercicio.
 - [x] Hecho `normalizar_slug()` — Normaliza texto a slug sin acentos.
@@ -279,30 +297,47 @@ Estado: [x] Hecho
 - [x] Hecho `asset_filename()` — Genera el nombre canónico del PNG.
 - [x] Hecho `exercise_filename()` — Genera el nombre de archivo de un ejercicio.
 - [x] Hecho `_ensure_dirs()` — Asegura directorios de assets y locks.
+- [x] Hecho `invalidar_indice_listado()` — Fuerza a reconstruir el índice de assets.
+- [x] Hecho `_ruta_alias()` — Resuelve la ruta del archivo de alias.
+- [x] Hecho `_cargar_alias()` — Carga alias con caché basada en mtime.
 - [x] Hecho `_lock_for()` — Crea un FileLock por ejercicio.
-- [x] Hecho `_atomic_save()` — Escritura atómica con limpieza del temporal.
+- [x] Hecho `_atomic_save()` — Escritura atómica con marca opcional de placeholder.
+- [x] Hecho `es_placeholder()` — Lee de forma segura el metadato club-placeholder.
+- [x] Hecho `archivar_imagen()` — Mueve imágenes a .trash con marca de tiempo.
+- [x] Hecho `_ruta_registro_sin_imagen()` — Resuelve la ruta del JSONL de ausencias.
+- [x] Hecho `registrar_ejercicio_sin_imagen()` — Añade una línea JSON con fecha, ejercicio, grupo y usuario.
+- [x] Hecho `_leer_registros_sin_imagen()` — Lee y tolera líneas corruptas del JSONL.
+- [x] Hecho `resumen_ejercicios_sin_imagen()` — Agrupa ausencias únicas para el panel admin.
 - [x] Hecho `_parse_stem()` — Separa grupo y ejercicio del nombre del archivo.
+- [x] Hecho `_firma_directorio()` — Obtiene la firma usada para invalidar el índice.
+- [x] Hecho `_escanear_directorio()` — Construye la lista de assets leyendo la raíz una sola vez.
 - [x] Hecho `listar_imagenes()` — Lista PNG de la raíz e ignora entradas no archivo.
 - [x] Hecho `_umbral_fuzzy()` — Lee el umbral de matching difuso.
 - [x] Hecho `_dedupe()` — Elimina imágenes duplicadas.
 - [x] Hecho `_extraer_grupo()` — Extrae pista de grupo del texto.
+- [x] Hecho `_singularizar()` — Normaliza plurales simples para scoring.
 - [x] Hecho `_tokens()` — Tokeniza un slug.
 - [x] Hecho `_score_keywords()` — Puntúa coincidencias por palabras clave.
 - [x] Hecho `_score_fuzzy()` — Puntúa coincidencias difusas con rapidfuzz.
 - [x] Hecho `_puntuar()` — Combina grupo, keywords y fuzzy.
+- [x] Hecho `_orden_por_cercania()` — Desempata candidatos por cercanía de longitud.
 - [x] Hecho `buscar_candidatos_imagen()` — Busca candidatos en la librería local.
+- [x] Hecho `resolver_coincidencia_imagen()` — Devuelve el asset y su nivel de confianza.
 - [x] Hecho `resolver_ruta_imagen()` — Resuelve exacto, sufijo, keywords y fuzzy.
-- [x] Hecho `_ruta_para_nuevo_asset()` — Calcula la ruta del nuevo PNG.
-- [x] Hecho `invalidar_cache_imagen()` — Invalida solo coincidencias exactas.
-- [x] Hecho `regenerar_imagen()` — Conserva la original hasta guardar la nueva imagen.
+- [x] Hecho `_ruta_para_nuevo_asset()` — Calcula la ruta del nuevo PNG real.
+- [x] Hecho `_ruta_placeholder()` — Calcula la ruta dentro de .placeholders.
+- [x] Hecho `invalidar_cache_imagen()` — Archiva en .trash solo coincidencias exactas.
+- [x] Hecho `regenerar_imagen()` — Rechaza imágenes reales y regenera solo placeholders.
 - [x] Hecho `_load_font()` — Carga la fuente Pillow disponible.
 - [x] Hecho `generate_mock_exercise_image()` — Genera un PNG mock con la paleta del club.
-- [x] Hecho `LocalMockImageProvider` — Proveedor mock que genera imágenes locales.
-- [x] Hecho `LocalMockImageProvider.get_image()` — Devuelve o genera la imagen mock.
+- [x] Hecho `LocalMockImageProvider` — Proveedor mock con placeholders aislados.
+- [x] Hecho `LocalMockImageProvider.get_image()` — Devuelve caché real o un placeholder mock sin contaminar la raíz.
 - [x] Hecho `CacheOnlyImageProvider` — Proveedor que solo usa la caché local.
 - [x] Hecho `CacheOnlyImageProvider.get_image()` — Falla si no existe imagen en caché.
-- [x] Hecho `ConfiguredAIImageProvider` — Proveedor ai explícito: solo caché, sin API integrada.
-- [x] Hecho `ConfiguredAIImageProvider.get_image()` — Sirve caché y lanza un error único de no integrado.
+- [x] Hecho `_abrir_imagen_generada()` — Valida y convierte bytes generados a RGB.
+- [x] Hecho `_descargar_respuesta_ai()` — Interpreta respuestas PNG, base64 o URL.
+- [x] Hecho `ConfiguredAIImageProvider` — Proveedor ai compatible con APIs OpenAI de imágenes.
+- [x] Hecho `ConfiguredAIImageProvider.get_image()` — Genera, valida y guarda una imagen AI en caché.
 - [x] Hecho `get_image_provider()` — Selecciona el proveedor según configuración.
 - [x] Hecho `resolve_exercise_image()` — Consulta siempre la caché local antes del proveedor.
 
@@ -322,6 +357,7 @@ Estado: [x] Hecho
 - [x] Hecho `buscar_alternativas()` — Busca alternativas por grupo y fuzzy.
 - [x] Hecho `aplicar_reemplazo()` — Reemplaza una asignación de forma inmutable.
 - [x] Hecho `rutas_confirmadas()` — Devuelve las rutas finales confirmadas.
+- [x] Hecho `descripcion_coincidencia()` — Etiqueta legible del origen y la confianza.
 - [x] Hecho `formatear_resumen()` — Formatea el resumen de imágenes asignadas.
 
 #### `src/services/workout_parser.py`
@@ -336,6 +372,7 @@ Estado: [x] Hecho
 - [x] Hecho `_extract_exercise()` — Extrae un ejercicio de una línea.
 - [x] Hecho `_looks_like_rest_only()` — Detecta líneas que solo indican descanso.
 - [x] Hecho `_default_block_name()` — Genera un nombre por defecto para bloques.
+- [x] Hecho `_extraer_titulo()` — Extrae un título personalizado solo al inicio del prompt.
 - [x] Hecho `parse_workout_prompt()` — Convierte el prompt en un Workout.
 - [x] Hecho `format_workout_text()` — Formatea el texto del entrenamiento.
 
@@ -353,6 +390,7 @@ Estado: [x] Hecho
 - [x] Hecho `_paste_logo()` — Inserta el logo y avisa si falta.
 - [x] Hecho `render_assignment_preview()` — Genera la vista previa de asignaciones.
 - [x] Hecho `render_workout_image()` — Renderiza fichas con los límites validados en /entreno.
+- [x] Hecho `render_workout_pages()` — Divide fichas largas en páginas PNG legibles de 1600 px.
 
 ### Modelos
 
@@ -437,6 +475,7 @@ Estado: [x] Hecho
 - [x] Hecho `make_fake_context()` — Cubre make fake context.
 - [x] Hecho `patch_auth()` — Cubre patch auth.
 - [x] Hecho `patch_usuarios()` — Cubre patch usuarios.
+- [x] Hecho `patch_registro_sin_imagen()` — Cubre patch registro sin imagen.
 
 #### `tests/test_bot.py`
 
@@ -470,9 +509,13 @@ Estado: [x] Hecho
 - [x] Hecho `test_configuracion_con_modo_desconocido_falla()` — Cubre configuracion con modo desconocido falla.
 - [x] Hecho `test_configuracion_con_umbral_fuera_de_rango_falla()` — Cubre configuracion con umbral fuera de rango falla.
 - [x] Hecho `test_configuracion_con_paleta_desconocida_falla()` — Cubre configuracion con paleta desconocida falla.
-- [x] Hecho `test_configuracion_ai_avisa_de_solo_cache_sin_secretos()` — Cubre configuracion ai avisa de solo cache sin secretos.
+- [x] Hecho `test_configuracion_ai_requiere_credenciales_sin_incluirlas()` — Cubre configuracion ai requiere credenciales sin incluirlas.
 - [x] Hecho `test_palette_se_resuelve_desde_config_no_desde_entorno()` — Cubre palette se resuelve desde config no desde entorno.
 - [x] Hecho `test_configurar_logging_tolera_directorio_de_logs_invalido()` — Cubre configurar logging tolera directorio de logs invalido.
+- [x] Hecho `test_configurar_logging_silencia_httpx_y_httpcore()` — Cubre configurar logging silencia httpx y httpcore.
+- [x] Hecho `test_filtro_oculta_token_en_mensaje_y_argumentos()` — Cubre filtro oculta token en mensaje y argumentos.
+- [x] Hecho `test_filtro_no_rompe_mensajes_sin_token_o_con_placeholder()` — Cubre filtro no rompe mensajes sin token o con placeholder.
+- [x] Hecho `test_configurar_logging_aplica_filtro_a_handlers()` — Cubre configurar logging aplica filtro a handlers.
 
 #### `tests/test_handlers/__init__.py`
 
@@ -492,10 +535,10 @@ Estado: [x] Hecho
 - [x] Hecho `test_cmd_admin_muestra_menu_para_admin()` — Cubre cmd admin muestra menu para admin.
 - [x] Hecho `test_cmd_admin_rechaza_no_admin()` — Cubre cmd admin rechaza no admin.
 - [x] Hecho `test_admin_estado_muestra_modo_sin_secretos()` — Cubre admin estado muestra modo sin secretos.
-- [x] Hecho `test_admin_estado_marca_modo_ai_como_no_integrado()` — Cubre admin estado marca modo ai como no integrado.
+- [x] Hecho `test_admin_estado_marca_modo_ai_integrado()` — Cubre admin estado marca modo ai integrado.
 - [x] Hecho `test_admin_estado_rechaza_callback_no_admin()` — Cubre admin estado rechaza callback no admin.
 - [x] Hecho `test_admin_listar_muestra_imagenes()` — Cubre admin listar muestra imagenes.
-- [x] Hecho `test_admin_regenera_imagen_existente_en_modo_mock()` — Cubre admin regenera imagen existente en modo mock.
+- [x] Hecho `test_admin_regenera_placeholder_existente_en_modo_mock()` — Cubre admin regenera placeholder existente en modo mock.
 - [x] Hecho `test_admin_no_regenera_en_cache_only()` — Cubre admin no regenera en cache only.
 - [x] Hecho `test_admin_listar_muestra_nombres_planos()` — Cubre admin listar muestra nombres planos.
 - [x] Hecho `test_admin_listar_pagina_resultados()` — Cubre admin listar pagina resultados.
@@ -503,9 +546,16 @@ Estado: [x] Hecho
 - [x] Hecho `test_timeout_admin_avisa_y_cierra()` — Cubre timeout admin avisa y cierra.
 - [x] Hecho `test_timeout_admin_sin_callback_avisa()` — Cubre timeout admin sin callback avisa.
 - [x] Hecho `test_conversacion_admin_incluye_timeout_y_reentrada()` — Cubre conversacion admin incluye timeout y reentrada.
-- [x] Hecho `test_admin_regenera_imagen_plana()` — Cubre admin regenera imagen plana.
+- [x] Hecho `test_admin_pide_confirmacion_para_reemplazar_imagen_real()` — Cubre admin pide confirmacion para reemplazar imagen real.
+- [x] Hecho `test_admin_cancela_reemplazo_de_imagen_real()` — Cubre admin cancela reemplazo de imagen real.
+- [x] Hecho `test_admin_pendientes_muestra_ausencias()` — Cubre admin pendientes muestra ausencias.
 - [x] Hecho `test_admin_listar_recorta_nombres_largos()` — Cubre admin listar recorta nombres largos.
 - [x] Hecho `test_admin_rechaza_nombre_de_ejercicio_demasiado_largo()` — Cubre admin rechaza nombre de ejercicio demasiado largo.
+- [x] Hecho `test_admin_sube_imagen_real_desde_foto()` — Cubre admin sube imagen real desde foto.
+- [x] Hecho `test_admin_rechaza_documento_no_imagen()` — Cubre admin rechaza documento no imagen.
+- [x] Hecho `test_volver_menu_admin_restaura_el_menu()` — Cubre volver menu admin restaura el menu.
+- [x] Hecho `test_cerrar_admin_cierra_la_conversacion()` — Cubre cerrar admin cierra la conversacion.
+- [x] Hecho `test_cancelar_admin_cierra_desde_texto()` — Cubre cancelar admin cierra desde texto.
 
 #### `tests/test_handlers/test_entreno.py`
 
@@ -513,20 +563,26 @@ Rol: Tests del flujo de entrenamientos
 
 Estado: [x] Hecho
 
+- [x] Hecho `test_callback_entreno_caducado_avisa_al_usuario()` — Cubre callback entreno caducado avisa al usuario.
 - [x] Hecho `test_cmd_entreno_sin_prompt_muestra_uso()` — Cubre cmd entreno sin prompt muestra uso.
 - [x] Hecho `test_cmd_entreno_previsualiza_y_pide_confirmacion_sin_render_final()` — Cubre cmd entreno previsualiza y pide confirmacion sin render final.
 - [x] Hecho `test_flujo_corregir_sustituye_y_confirma_con_rutas_finales()` — Cubre flujo corregir sustituye y confirma con rutas finales.
 - [x] Hecho `test_confirmar_fallo_mantiene_sesion_y_reintento_usa_buffer_nuevo()` — Cubre confirmar fallo mantiene sesion y reintento usa buffer nuevo.
+- [x] Hecho `test_envio_final_reintenta_foto_y_documento_con_buffers_nuevos()` — Cubre envio final reintenta foto y documento con buffers nuevos.
 - [x] Hecho `test_indice_obsoleto_no_descarta_la_sesion()` — Cubre indice obsoleto no descarta la sesion.
 - [x] Hecho `test_cancelarytimeout_limpian_el_estado()` — Cubre cancelarytimeout limpian el estado.
 - [x] Hecho `test_timeout_entreno_sin_callback_avisa()` — Cubre timeout entreno sin callback avisa.
 - [x] Hecho `test_paginacion_de_ejercicios_en_correccion()` — Cubre paginacion de ejercicios en correccion.
+- [x] Hecho `test_teclado_confirmacion_resalta_coincidencias_aproximadas()` — Cubre teclado confirmacion resalta coincidencias aproximadas.
 - [x] Hecho `test_reentrada_reemplaza_la_sesion_anterior()` — Cubre reentrada reemplaza la sesion anterior.
 - [x] Hecho `test_teclado_ejercicios_recorta_etiquetas_largas()` — Cubre teclado ejercicios recorta etiquetas largas.
 - [x] Hecho `test_cmd_entreno_rechaza_prompt_demasiado_largo()` — Cubre cmd entreno rechaza prompt demasiado largo.
 - [x] Hecho `test_cmd_entreno_rechaza_demasiados_bloques()` — Cubre cmd entreno rechaza demasiados bloques.
 - [x] Hecho `test_cmd_entreno_rechaza_demasiados_ejercicios()` — Cubre cmd entreno rechaza demasiados ejercicios.
 - [x] Hecho `test_recibir_busqueda_rechaza_texto_demasiado_largo()` — Cubre recibir busqueda rechaza texto demasiado largo.
+- [x] Hecho `test_solicitar_busqueda_pide_texto_libre()` — Cubre solicitar busqueda pide texto libre.
+- [x] Hecho `test_volver_desde_alternativas_retorna_al_listado()` — Cubre volver desde alternativas retorna al listado.
+- [x] Hecho `test_editar_o_responder_fragmenta_texto_largo()` — Cubre editar o responder fragmenta texto largo.
 
 #### `tests/test_handlers/test_start_help.py`
 
@@ -565,6 +621,7 @@ Estado: [x] Hecho
 - [x] Hecho `test_cuarentena_pickle_corrupto()` — Cubre cuarentena pickle corrupto.
 - [x] Hecho `test_construir_app_usa_persistencia_con_escrituras_periodicas()` — Cubre construir app usa persistencia con escrituras periodicas.
 - [x] Hecho `test_arrancar_app_cuarentena_pickle_y_reintenta()` — Cubre arrancar app cuarentena pickle y reintenta.
+- [x] Hecho `test_arrancar_app_ciclo_normal_registra_heartbeat_y_apaga()` — Cubre arrancar app ciclo normal registra heartbeat y apaga.
 
 #### `tests/test_readme_status.py`
 
@@ -592,17 +649,25 @@ Estado: [x] Hecho
 
 - [x] Hecho `test_normaliza_nombres_y_archivos()` — Cubre normaliza nombres y archivos.
 - [x] Hecho `test_resolve_uses_local_cache_before_provider()` — Cubre resolve uses local cache before provider.
-- [x] Hecho `test_mock_provider_generates_and_caches()` — Cubre mock provider generates and caches.
+- [x] Hecho `test_mock_provider_aisla_placeholders_y_no_los_reporta_como_cache()` — Cubre mock provider aisla placeholders y no los reporta como cache.
 - [x] Hecho `test_cache_only_missing_raises()` — Cubre cache only missing raises.
-- [x] Hecho `test_ai_provider_sirve_cache_y_rechaza_generacion()` — Cubre ai provider sirve cache y rechaza generacion.
+- [x] Hecho `test_ai_provider_sirve_cache_y_genera_imagen()` — Cubre ai provider sirve cache y genera imagen.
+- [x] Hecho `test_ai_provider_rechaza_respuesta_sin_imagen()` — Cubre ai provider rechaza respuesta sin imagen.
 - [x] Hecho `test_concurrent_mock_generation_creates_single_file()` — Cubre concurrent mock generation creates single file.
-- [x] Hecho `test_invalidar_cache_imagen()` — Cubre invalidar cache imagen.
+- [x] Hecho `test_invalidar_cache_imagen_archiva_en_vez_de_borrar()` — Cubre invalidar cache imagen archiva en vez de borrar.
 - [x] Hecho `test_resuelve_grupo_en_carpeta_plana()` — Cubre resuelve grupo en carpeta plana.
 - [x] Hecho `test_listar_imagenes_filtra_por_grupo_y_ignora_webp()` — Cubre listar imagenes filtra por grupo y ignora webp.
 - [x] Hecho `test_busca_por_palabras_clave_y_fuzzy()` — Cubre busca por palabras clave y fuzzy.
+- [x] Hecho `test_resolucion_aproximada_registra_consulta_y_candidato()` — Cubre resolucion aproximada registra consulta y candidato.
 - [x] Hecho `test_invalidar_cache_imagen_solo_exacto()` — Cubre invalidar cache imagen solo exacto.
-- [x] Hecho `test_regenerar_imagen_mantiene_nombre_plano()` — Cubre regenerar imagen mantiene nombre plano.
-- [x] Hecho `test_regenerar_imagen_fallida_conserva_la_original()` — Cubre regenerar imagen fallida conserva la original.
+- [x] Hecho `test_regenerar_imagen_no_sobrescribe_una_imagen_real()` — Cubre regenerar imagen no sobrescribe una imagen real.
+- [x] Hecho `test_regenerar_imagen_actualiza_placeholder_aislado()` — Cubre regenerar imagen actualiza placeholder aislado.
+- [x] Hecho `test_regenerar_imagen_retira_placeholder_antiguo_de_la_raiz()` — Cubre regenerar imagen retira placeholder antiguo de la raiz.
+- [x] Hecho `test_archivar_imagen_mueve_a_carpeta_oculta()` — Cubre archivar imagen mueve a carpeta oculta.
+- [x] Hecho `test_es_placeholder_distingue_png_real_y_archivo_invalido()` — Cubre es placeholder distingue png real y archivo invalido.
+- [x] Hecho `test_registra_y_resume_ejercicios_sin_imagen()` — Cubre registra y resume ejercicios sin imagen.
+- [x] Hecho `test_resolve_exercise_image_registra_ausencia_real()` — Cubre resolve exercise image registra ausencia real.
+- [x] Hecho `test_regenerar_imagen_fallida_conserva_el_placeholder()` — Cubre regenerar imagen fallida conserva el placeholder.
 - [x] Hecho `test_atomic_save_limpia_temporal_si_falla()` — Cubre atomic save limpia temporal si falla.
 - [x] Hecho `test_listar_imagenes_ignora_entradas_inaccesibles()` — Cubre listar imagenes ignora entradas inaccesibles.
 
@@ -626,8 +691,77 @@ Rol: Tests del parseo de prompts
 Estado: [x] Hecho
 
 - [x] Hecho `test_parse_workout_prompt_extracts_sets_reps_distance_rest()` — Cubre parse workout prompt extracts sets reps distance rest.
+- [x] Hecho `test_parse_workout_prompt_extrae_titulo_al_inicio()` — Cubre parse workout prompt extrae titulo al inicio.
+- [x] Hecho `test_parse_workout_prompt_extrae_titulo_con_punto_y_coma()` — Cubre parse workout prompt extrae titulo con punto y coma.
+- [x] Hecho `test_parse_workout_prompt_titulo_solo_se_extrae_al_inicio()` — Cubre parse workout prompt titulo solo se extrae al inicio.
 - [x] Hecho `test_parse_workout_prompt_fallback_single_exercise()` — Cubre parse workout prompt fallback single exercise.
 - [x] Hecho `test_workout_to_telegram_text_contains_structure()` — Cubre workout to telegram text contains structure.
+- [x] Hecho `test_series_por_segundos_pegado()` — Cubre series por segundos pegado.
+- [x] Hecho `test_series_por_metros_pegado()` — Cubre series por metros pegado.
+- [x] Hecho `test_series_por_minutos_pegado()` — Cubre series por minutos pegado.
+- [x] Hecho `test_series_por_kilometros_pegado()` — Cubre series por kilometros pegado.
+- [x] Hecho `test_varios_ejercicios_separados_por_coma_sin_cabecera()` — Cubre varios ejercicios separados por coma sin cabecera.
+- [x] Hecho `test_series_con_espacio_entre_numero_y_unidad()` — Cubre series con espacio entre numero y unidad.
+- [x] Hecho `test_series_por_metros_con_palabra_completa()` — Cubre series por metros con palabra completa.
+- [x] Hecho `test_coma_decimal_no_separa_ejercicios()` — Cubre coma decimal no separa ejercicios.
+- [x] Hecho `test_no_se_pierde_conector_intermedio()` — Cubre no se pierde conector intermedio.
+- [x] Hecho `test_peso_no_contamina_el_nombre()` — Cubre peso no contamina el nombre.
+- [x] Hecho `test_conectores_al_inicio_o_final_se_limpian()` — Cubre conectores al inicio o final se limpian.
+- [x] Hecho `test_rondas_con_varios_ejercicios_se_dividen()` — Cubre rondas con varios ejercicios se dividen.
+- [x] Hecho `test_ejemplo_de_la_ayuda_del_bot()` — Cubre ejemplo de la ayuda del bot.
+- [x] Hecho `test_nombres_de_bloque_conservan_siglas()` — Cubre nombres de bloque conservan siglas.
+- [x] Hecho `test_prompt_vacio_lanza_value_error()` — Cubre prompt vacio lanza value error.
+- [x] Hecho `test_entrada_larga_y_hostil_no_crashea()` — Cubre entrada larga y hostil no crashea.
+- [x] Hecho `test_amrap_con_limite_y_lista_de_ejercicios()` — Cubre amrap con limite y lista de ejercicios.
+- [x] Hecho `test_emom_con_limite()` — Cubre emom con limite.
+- [x] Hecho `test_rpe_y_rir_se_guardan_como_intensidad()` — Cubre rpe y rir se guardan como intensidad.
+
+#### `tests/test_services/test_workout_parser_anexo_b.py`
+
+Rol: Batería completa de casos del Anexo B para el parser
+
+Estado: [x] Hecho
+
+- [x] Hecho `ejercicios()` — Cubre ejercicios.
+- [x] Hecho `uno()` — Cubre uno.
+- [x] Hecho `test_prompt_vacio_lanza_valueerror()` — Cubre prompt vacio lanza valueerror.
+- [x] Hecho `test_texto_sin_estructura_se_trata_como_un_ejercicio()` — Cubre texto sin estructura se trata como un ejercicio.
+- [x] Hecho `test_series_por_repeticiones()` — Cubre series por repeticiones.
+- [x] Hecho `test_series_por_segundos_pegado()` — Cubre series por segundos pegado.
+- [x] Hecho `test_series_por_metros_pegado()` — Cubre series por metros pegado.
+- [x] Hecho `test_series_por_minutos_pegado()` — Cubre series por minutos pegado.
+- [x] Hecho `test_series_por_kilometros()` — Cubre series por kilometros.
+- [x] Hecho `test_series_solo()` — Cubre series solo.
+- [x] Hecho `test_rondas()` — Cubre rondas.
+- [x] Hecho `test_reps_solo()` — Cubre reps solo.
+- [x] Hecho `test_descansos()` — Cubre descansos.
+- [x] Hecho `test_el_descanso_no_se_confunde_con_duracion()` — Cubre el descanso no se confunde con duracion.
+- [x] Hecho `test_duracion_suelta()` — Cubre duracion suelta.
+- [x] Hecho `test_duracion_con_decimal_y_coma()` — Cubre duracion con decimal y coma.
+- [x] Hecho `test_distancia_suelta()` — Cubre distancia suelta.
+- [x] Hecho `test_distancia_en_metros()` — Cubre distancia en metros.
+- [x] Hecho `test_bloques_con_cabecera()` — Cubre bloques con cabecera.
+- [x] Hecho `test_bloques_en_lineas_separadas()` — Cubre bloques en lineas separadas.
+- [x] Hecho `test_cabecera_en_ingles()` — Cubre cabecera en ingles.
+- [x] Hecho `test_sin_cabecera_un_solo_bloque_por_defecto()` — Cubre sin cabecera un solo bloque por defecto.
+- [x] Hecho `test_bloque_vacio_no_se_genera()` — Cubre bloque vacio no se genera.
+- [x] Hecho `test_varios_ejercicios_separados_por_coma_sin_cabecera()` — Cubre varios ejercicios separados por coma sin cabecera.
+- [x] Hecho `test_varios_ejercicios_separados_por_coma_con_cabecera()` — Cubre varios ejercicios separados por coma con cabecera.
+- [x] Hecho `test_varios_ejercicios_con_punto_y_coma_y_saltos_de_linea()` — Cubre varios ejercicios con punto y coma y saltos de linea.
+- [x] Hecho `test_comas_dentro_del_nombre_no_parten_el_ejercicio()` — Cubre comas dentro del nombre no parten el ejercicio.
+- [x] Hecho `test_rondas_con_varios_ejercicios()` — Cubre rondas con varios ejercicios.
+- [x] Hecho `test_no_se_pierden_preposiciones_significativas()` — Cubre no se pierden preposiciones significativas.
+- [x] Hecho `test_peso_no_contamina_el_nombre()` — Cubre peso no contamina el nombre.
+- [x] Hecho `test_numeracion_de_lista_se_elimina()` — Cubre numeracion de lista se elimina.
+- [x] Hecho `test_el_numero_inicial_de_las_series_no_se_confunde_con_lista()` — Cubre el numero inicial de las series no se confunde con lista.
+- [x] Hecho `test_acentos_y_mayusculas_se_conservan()` — Cubre acentos y mayusculas se conservan.
+- [x] Hecho `test_espacios_y_tabuladores_extra()` — Cubre espacios y tabuladores extra.
+- [x] Hecho `test_entradas_hostiles_no_rompen_ni_cuelgan()` — Cubre entradas hostiles no rompen ni cuelgan.
+- [x] Hecho `test_prompt_largo_termina_en_tiempo_razonable()` — Cubre prompt largo termina en tiempo razonable.
+- [x] Hecho `test_titulo_por_defecto_y_personalizado()` — Cubre titulo por defecto y personalizado.
+- [x] Hecho `test_se_conserva_el_prompt_original()` — Cubre se conserva el prompt original.
+- [x] Hecho `test_ejemplo_de_la_ayuda_del_bot()` — Cubre ejemplo de la ayuda del bot.
+- [x] Hecho `test_to_telegram_text_incluye_todos_los_ejercicios()` — Cubre to telegram text incluye todos los ejercicios.
 
 #### `tests/test_services/test_workout_renderer.py`
 
@@ -637,9 +771,12 @@ Estado: [x] Hecho
 
 - [x] Hecho `test_render_workout_image_smoke()` — Cubre render workout image smoke.
 - [x] Hecho `test_render_workout_image_includes_logo()` — Cubre render workout image includes logo.
+- [x] Hecho `test_render_workout_image_no_muestra_prompt_por_defecto()` — Cubre render workout image no muestra prompt por defecto.
+- [x] Hecho `test_render_workout_image_muestra_prompt_si_se_activa()` — Cubre render workout image muestra prompt si se activa.
 - [x] Hecho `test_render_workout_image_without_logo()` — Cubre render workout image without logo.
 - [x] Hecho `test_render_assignment_preview_genera_png()` — Cubre render assignment preview genera png.
 - [x] Hecho `test_render_workout_image_usa_rutas_confirmadas()` — Cubre render workout image usa rutas confirmadas.
+- [x] Hecho `test_render_workout_pages_divide_ficha_larga()` — Cubre render workout pages divide ficha larga.
 
 #### `tests/test_utils/__init__.py`
 
@@ -717,7 +854,7 @@ Estado: [x] Hecho
 
 #### `.github/workflows/docs-status.yml`
 
-Rol: Workflow de verificación del bloque de estado y tests
+Rol: Workflow de estado, lint, type-check y tests
 
 Estado: [x] Hecho
 
@@ -767,7 +904,7 @@ Estado: [x] Hecho
 
 Rol: Metadatos, dependencias y extras de desarrollo
 
-Estado: [~] Parcial
+Estado: [x] Hecho
 
 - Sin símbolos Python.
 
@@ -815,22 +952,8 @@ Estado: [x] Hecho
 
 ### Pendientes agregados
 
-- Global — Implementar proveedor AI real; ConfiguredAIImageProvider sigue sin API integrada.
-- Global — Añadir lint y type-check a CI cuando existan herramientas configuradas.
 - Global — Renormalizar finales de línea existentes con git add --renormalize . si se autoriza.
-- Global — Ampliar tests: arrancar_app completo, volver, cerrar, cancelar y volver_menu, y fragmentación de texto.
-- `pyproject.toml` — Añadir configuración de lint y type-check.
-- `pyproject.toml` — estado [~] Parcial
-- `src/bot.py` — Añadir test de ciclo completo de arrancar_app.
-- `src/handlers/admin.py::volver_menu_admin` — Implementado; sin test específico.
-- `src/handlers/admin.py::cerrar_admin` — Implementado; sin test específico.
-- `src/handlers/admin.py::cancelar_admin` — Implementado; sin test específico.
-- `src/handlers/admin.py` — Añadir tests de volver_menu_admin, cerrar_admin y cancelar_admin.
 - `src/handlers/entreno.py::_editar_o_responder` — Fallback implementado; falta test de fragmentación de texto.
-- `src/handlers/entreno.py::solicitar_busqueda` — Implementado; sin test específico.
-- `src/handlers/entreno.py::volver` — Implementado; sin test específico.
-- `src/handlers/entreno.py` — Añadir tests de solicitar_busqueda y volver.
-- `src/services/image_provider.py` — Implementar API real en ConfiguredAIImageProvider.
 <!-- STATUS:END -->
 
 > El bloque anterior describe el estado real del bot archivo a archivo y función a función. Se genera desde el código y `scripts/status_manifest.toml`; no se edita a mano.
@@ -936,6 +1059,7 @@ IMAGE_API_URL=
 IMAGE_API_KEY=
 IMAGE_MODEL=
 EXERCISE_ASSETS_DIR=data/assets/exercises
+SHOW_PROMPT_ON_CARD=false  # true muestra el prompt original completo en la ficha
 
 CLUB_PALETTE=yellow_accent      # yellow_accent | black_dominant | yellow_black_blocks
 CLUB_LOGO_PATH=assets/branding/icono.png

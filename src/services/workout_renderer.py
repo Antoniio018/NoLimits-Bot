@@ -19,6 +19,12 @@ logger = logging.getLogger(__name__)
 
 
 def _load_font(size: int) -> ImageFont.ImageFont:
+    fuente_club = getattr(config, "RUTA_FUENTE_CLUB", "")
+    if fuente_club:
+        try:
+            return ImageFont.truetype(fuente_club, size=size)
+        except Exception:
+            logger.warning("No se pudo cargar la fuente configurada %s", fuente_club)
     for candidate in ("DejaVuSans.ttf", "arial.ttf", "Arial.ttf"):
         try:
             return ImageFont.truetype(candidate, size=size)
@@ -27,7 +33,9 @@ def _load_font(size: int) -> ImageFont.ImageFont:
     return ImageFont.load_default()
 
 
-def _wrap_text(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont, max_width: int) -> List[str]:
+def _wrap_text(
+    draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont, max_width: int
+) -> List[str]:
     words = text.split()
     if not words:
         return [""]
@@ -45,18 +53,33 @@ def _wrap_text(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont, 
     return lines
 
 
-def _text_height(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont, max_width: int, line_spacing: int = 6) -> int:
+def _text_height(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    font: ImageFont.ImageFont,
+    max_width: int,
+    line_spacing: int = 6,
+) -> int:
     lines = _wrap_text(draw, text, font, max_width)
     height = 0
     for i, line in enumerate(lines):
         bbox = draw.textbbox((0, 0), line or " ", font=font)
-        height += (bbox[3] - bbox[1])
+        height += bbox[3] - bbox[1]
         if i < len(lines) - 1:
             height += line_spacing
     return max(height, 1)
 
 
-def _draw_wrapped(draw: ImageDraw.ImageDraw, text: str, x: int, y: int, font: ImageFont.ImageFont, fill, max_width: int, line_spacing: int = 6) -> int:
+def _draw_wrapped(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    x: int,
+    y: int,
+    font: ImageFont.ImageFont,
+    fill,
+    max_width: int,
+    line_spacing: int = 6,
+) -> int:
     for line in _wrap_text(draw, text, font, max_width):
         bbox = draw.textbbox((0, 0), line or " ", font=font)
         draw.text((x, y), line, fill=fill, font=font)
@@ -199,7 +222,11 @@ def render_assignment_preview(assignments: Sequence[ExerciseImageAssignment]) ->
         )
         _draw_wrapped(
             draw,
-            f"origen: {asignacion.source}",
+            (
+                f"coincidencia: aproximada {asignacion.confidence:.0f} %"
+                if asignacion.match == "aproximada"
+                else f"coincidencia: {asignacion.match or asignacion.source}"
+            ),
             text_x,
             ty + 4,
             font,
@@ -213,9 +240,7 @@ def render_assignment_preview(assignments: Sequence[ExerciseImageAssignment]) ->
     return out.getvalue()
 
 
-def render_workout_image(
-    workout: Workout, image_paths: Mapping[str, str] | None = None
-) -> bytes:
+def render_workout_image(workout: Workout, image_paths: Mapping[str, str] | None = None) -> bytes:
     """Genera la ficha visual del entrenamiento usando las rutas confirmadas si se aportan."""
     width = STYLE.canvas_width
     padding = STYLE.canvas_padding
@@ -235,11 +260,25 @@ def render_workout_image(
 
     y = padding
     y += _text_height(md, workout.title, title_font, content_width) + 12
-    y += _text_height(md, f"Prompt: {workout.source_prompt}", small_font, content_width) + STYLE.section_spacing
+    if getattr(config, "SHOW_PROMPT_ON_CARD", False):
+        y += (
+            _text_height(md, f"Prompt: {workout.source_prompt}", small_font, content_width)
+            + STYLE.section_spacing
+        )
 
     thumb_w, thumb_h = STYLE.workout_exercise_thumb_size
     for block in workout.blocks:
-        y += _text_height(md, block.name, heading_font, content_width) + 14
+        block_label = block.name
+        block_meta = []
+        if block.format:
+            block_meta.append(block.format)
+        if block.time_limit:
+            block_meta.append(block.time_limit)
+        if block.rounds:
+            block_meta.append(f"{block.rounds} rondas")
+        if block_meta:
+            block_label += f" ({'; '.join(block_meta)})"
+        y += _text_height(md, block_label, heading_font, content_width) + 14
         if block.notes:
             y += _text_height(md, f"Nota: {block.notes}", small_font, content_width - 24) + 8
         for exercise in block.exercises:
@@ -264,10 +303,21 @@ def render_workout_image(
     # Header
     draw.rectangle([0, 0, width, 14], fill=PALETTE.primary_rgb)
     y = padding
-    y = _draw_wrapped(draw, workout.title, padding, y, title_font, PALETTE.text_primary_rgb, content_width)
+    y = _draw_wrapped(
+        draw, workout.title, padding, y, title_font, PALETTE.text_primary_rgb, content_width
+    )
     y += 4
-    y = _draw_wrapped(draw, f"Prompt: {workout.source_prompt}", padding, y, small_font, PALETTE.text_secondary_rgb, content_width)
-    y += STYLE.section_spacing
+    if getattr(config, "SHOW_PROMPT_ON_CARD", False):
+        y = _draw_wrapped(
+            draw,
+            f"Prompt: {workout.source_prompt}",
+            padding,
+            y,
+            small_font,
+            PALETTE.text_secondary_rgb,
+            content_width,
+        )
+        y += STYLE.section_spacing
 
     for block_index, block in enumerate(workout.blocks):
         draw.rounded_rectangle(
@@ -277,10 +327,28 @@ def render_workout_image(
             outline=PALETTE.border_rgb,
             width=1,
         )
-        draw.text((padding, y - 2), block.name, fill=PALETTE.primary_rgb, font=heading_font)
+        block_label = block.name
+        block_meta = []
+        if block.format:
+            block_meta.append(block.format)
+        if block.time_limit:
+            block_meta.append(block.time_limit)
+        if block.rounds:
+            block_meta.append(f"{block.rounds} rondas")
+        if block_meta:
+            block_label += f" ({'; '.join(block_meta)})"
+        draw.text((padding, y - 2), block_label, fill=PALETTE.primary_rgb, font=heading_font)
         y += 48
         if block.notes:
-            y = _draw_wrapped(draw, f"Nota: {block.notes}", padding, y, small_font, PALETTE.warning_rgb, content_width)
+            y = _draw_wrapped(
+                draw,
+                f"Nota: {block.notes}",
+                padding,
+                y,
+                small_font,
+                PALETTE.warning_rgb,
+                content_width,
+            )
             y += 4
 
         for exercise_index, exercise in enumerate(block.exercises):
@@ -309,8 +377,11 @@ def render_workout_image(
                 if not ruta:
                     ruta = resolve_exercise_image(exercise.name).path
                 with Image.open(ruta) as ex_img:
-                    ex_thumb = ex_img.convert("RGB").resize((thumb_w, thumb_h))
-                img.paste(ex_thumb, (img_x, img_y))
+                    ex_thumb = ex_img.convert("RGB")
+                    ex_thumb.thumbnail((thumb_w, thumb_h), Image.LANCZOS)
+                thumb_x = img_x + (thumb_w - ex_thumb.size[0]) // 2
+                thumb_y = img_y + (thumb_h - ex_thumb.size[1]) // 2
+                img.paste(ex_thumb, (thumb_x, thumb_y))
             except Exception:
                 draw.rounded_rectangle(
                     [img_x, img_y, img_x + thumb_w, img_y + thumb_h],
@@ -319,11 +390,18 @@ def render_workout_image(
                     outline=PALETTE.border_rgb,
                     width=1,
                 )
-                draw.text((img_x + 14, img_y + thumb_h // 2 - 10), "Sin imagen", fill=PALETTE.text_secondary_rgb, font=small_font)
+                draw.text(
+                    (img_x + 14, img_y + thumb_h // 2 - 10),
+                    "Sin imagen",
+                    fill=PALETTE.text_secondary_rgb,
+                    font=small_font,
+                )
 
             tx = img_x + thumb_w + 20
             ty = y + 14
-            ty = _draw_wrapped(draw, exercise.name, tx, ty, body_font, PALETTE.text_primary_rgb, text_w)
+            ty = _draw_wrapped(
+                draw, exercise.name, tx, ty, body_font, PALETTE.text_primary_rgb, text_w
+            )
             ty += 2
             _draw_wrapped(draw, details, tx, ty, small_font, PALETTE.text_secondary_rgb, text_w)
 
@@ -332,12 +410,41 @@ def render_workout_image(
         y += STYLE.section_spacing - 8
 
     if workout.notes:
-        y = _draw_wrapped(draw, "Notas", padding, y, heading_font, PALETTE.primary_rgb, content_width)
+        y = _draw_wrapped(
+            draw, "Notas", padding, y, heading_font, PALETTE.primary_rgb, content_width
+        )
         y += 4
         for note in workout.notes:
-            y = _draw_wrapped(draw, f"- {note}", padding, y, small_font, PALETTE.text_secondary_rgb, content_width)
+            y = _draw_wrapped(
+                draw, f"- {note}", padding, y, small_font, PALETTE.text_secondary_rgb, content_width
+            )
 
     _paste_logo(img)
     out = io.BytesIO()
     img.save(out, format="PNG")
     return out.getvalue()
+
+
+def render_workout_pages(
+    workout: Workout,
+    image_paths: Mapping[str, str] | None = None,
+    max_height: int = 1600,
+) -> list[bytes]:
+    """Renderiza una ficha completa y la divide en páginas Telegram legibles."""
+    if max_height < 600:
+        raise ValueError("La altura máxima de página debe ser al menos 600 px.")
+
+    completa = render_workout_image(workout, image_paths)
+    with Image.open(io.BytesIO(completa)) as imagen:
+        if imagen.height <= max_height:
+            return [completa]
+
+        paginas: list[bytes] = []
+        for inicio in range(0, imagen.height, max_height):
+            recorte = imagen.crop(
+                (0, inicio, imagen.width, min(inicio + max_height, imagen.height))
+            )
+            salida = io.BytesIO()
+            recorte.convert("RGB").save(salida, format="PNG")
+            paginas.append(salida.getvalue())
+        return paginas

@@ -1,5 +1,6 @@
-import os
 import logging
+import os
+from logging.handlers import RotatingFileHandler
 
 from dotenv import load_dotenv
 
@@ -33,12 +34,21 @@ for valor in raw_admins.split(","):
 
 RUTA_DATA = os.path.join(BASE_DIR, "data")
 RUTA_PERSISTENCIA = os.path.join(RUTA_DATA, "bot_data.pickle")
+RUTA_EJERCICIOS_SIN_IMAGEN = os.path.join(RUTA_DATA, "ejercicios_sin_imagen.jsonl")
 RUTA_LATIDO = os.path.join(RUTA_DATA, "heartbeat")
 LOG_DIR = os.path.join(BASE_DIR, "logs")
+SHOW_PROMPT_ON_CARD = os.getenv("SHOW_PROMPT_ON_CARD", "false").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "si",
+    "sí",
+    "on",
+}
 
 # Generación de entrenamientos e imágenes de ejercicios.
 # IMAGE_PROVIDER_MODE: mock (default, Pillow local), cache_only (solo caché local),
-# ai (solo caché; sin integración de API).
+# ai (API OpenAI-compatible con caché local).
 MODOS_IMAGEN = frozenset({"mock", "cache_only", "ai"})
 IMAGE_PROVIDER_MODE = os.getenv("IMAGE_PROVIDER_MODE", "mock").strip().lower()
 try:
@@ -54,15 +64,49 @@ RUTA_EJERCICIOS_ASSETS = (
     if os.path.isabs(_EXERCISE_ASSETS_DIR_RAW)
     else os.path.join(BASE_DIR, _EXERCISE_ASSETS_DIR_RAW)
 )
+_ALIASES_FILE_RAW = os.getenv("IMAGE_ALIASES_FILE", "data/aliases.json").strip()
+RUTA_ALIASES_IMAGENES = (
+    _ALIASES_FILE_RAW
+    if os.path.isabs(_ALIASES_FILE_RAW)
+    else os.path.join(BASE_DIR, _ALIASES_FILE_RAW)
+)
 
 # Branding del club
 CLUB_PALETTE = os.getenv("CLUB_PALETTE", "yellow_accent").strip().lower()
 _CLUB_LOGO_RAW = os.getenv("CLUB_LOGO_PATH", "assets/branding/icono.png").strip()
 RUTA_LOGO_CLUB = (
-    _CLUB_LOGO_RAW
-    if os.path.isabs(_CLUB_LOGO_RAW)
-    else os.path.join(BASE_DIR, _CLUB_LOGO_RAW)
+    _CLUB_LOGO_RAW if os.path.isabs(_CLUB_LOGO_RAW) else os.path.join(BASE_DIR, _CLUB_LOGO_RAW)
 )
+_CLUB_FONT_RAW = os.getenv("CLUB_FONT_PATH", "").strip()
+RUTA_FUENTE_CLUB = (
+    _CLUB_FONT_RAW
+    if os.path.isabs(_CLUB_FONT_RAW)
+    else os.path.join(BASE_DIR, _CLUB_FONT_RAW)
+    if _CLUB_FONT_RAW
+    else ""
+)
+
+
+class _OcultarTokenFilter(logging.Filter):
+    def __init__(self, token: str = "") -> None:
+        super().__init__()
+        self.token = token
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        token = self.token
+        if not token or token == "PON_AQUI_TU_TOKEN":
+            return True
+        try:
+            mensaje = record.getMessage()
+        except Exception:
+            return True
+        if token not in mensaje:
+            return True
+        mensaje = mensaje.replace(token, "***")
+        record.msg = mensaje
+        record.args = ()
+        return True
+
 
 _log_configured = False
 
@@ -76,17 +120,13 @@ def validar_configuracion() -> None:
     if IMAGE_PROVIDER_MODE not in MODOS_IMAGEN:
         errores.append(f"IMAGE_PROVIDER_MODE desconocido: {IMAGE_PROVIDER_MODE!r}")
     if not 0 <= IMAGE_FUZZY_MIN_SCORE <= 100:
-        errores.append(
-            f"IMAGE_FUZZY_MIN_SCORE debe estar entre 0 y 100: {IMAGE_FUZZY_MIN_SCORE}"
-        )
+        errores.append(f"IMAGE_FUZZY_MIN_SCORE debe estar entre 0 y 100: {IMAGE_FUZZY_MIN_SCORE}")
 
     from src.club_palette import PALETTES
 
     if CLUB_PALETTE not in PALETTES:
         errores.append(f"CLUB_PALETTE desconocida: {CLUB_PALETTE!r}")
 
-    if errores:
-        raise RuntimeError("Configuración inválida: " + "; ".join(errores))
     if IMAGE_PROVIDER_MODE == "ai":
         faltan = [
             nombre
@@ -97,11 +137,11 @@ def validar_configuracion() -> None:
             )
             if not valor
         ]
-        logging.getLogger(__name__).warning(
-            "IMAGE_PROVIDER_MODE=ai sirve solo imágenes en caché: no hay API integrada. "
-            "Variables pendientes: %s",
-            ", ".join(faltan) if faltan else "ninguna; falta la integración",
-        )
+        if faltan:
+            errores.append("IMAGE_PROVIDER_MODE=ai requiere: " + ", ".join(faltan))
+
+    if errores:
+        raise RuntimeError("Configuración inválida: " + "; ".join(errores))
 
 
 def configurar_logging() -> None:
@@ -114,20 +154,30 @@ def configurar_logging() -> None:
         logging.getLogger(__name__).warning(
             "No se pudo crear el directorio de logs %s", LOG_DIR, exc_info=True
         )
+    filtro_token = _OcultarTokenFilter(TOKEN)
     handlers: list[logging.Handler] = [logging.StreamHandler()]
     if os.path.isdir(LOG_DIR):
         try:
             handlers.insert(
                 0,
-                logging.FileHandler(os.path.join(LOG_DIR, "bot.log"), encoding="utf-8"),
+                RotatingFileHandler(
+                    os.path.join(LOG_DIR, "bot.log"),
+                    encoding="utf-8",
+                    maxBytes=5 * 1024 * 1024,
+                    backupCount=5,
+                ),
             )
         except OSError:
             logging.getLogger(__name__).warning(
                 "No se pudo abrir el archivo de log en %s", LOG_DIR, exc_info=True
             )
+    for handler in handlers:
+        handler.addFilter(filtro_token)
     logging.basicConfig(
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
         level=logging.INFO,
         handlers=handlers,
     )
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
     _log_configured = True

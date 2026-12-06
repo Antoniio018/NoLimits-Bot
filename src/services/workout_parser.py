@@ -3,41 +3,72 @@
 from __future__ import annotations
 
 import re
-from typing import Iterable, List, Optional
+from typing import List, Optional
 
 from src.models.workout import Exercise, Workout, WorkoutBlock
 
-_BLOCK_HEADER_RE = re.compile(r"^(calentamiento|warm\s*up|bloque\s+[^\n:]+|principal|fuerza|metcon|wod|core|accesorio|vuelta\s+a\s+la\s+calma|cool\s*down)\s*:\s*(.*)$", re.I)
-_BLOCK_RE = re.compile(r"^(calentamiento|warm\s*up|bloque\s+[^\n:]+|principal|fuerza|metcon|wod|core|accesorio|vuelta\s+a\s+la\s+calma|cool\s*down)\s*:?\s*$", re.I)
-_REST_RE = re.compile(r"\b(?:descanso|rest)\s*(?:de\s*)?(\d+\s*(?:s|seg|segundos|min|m|minutos)?)\b", re.I)
-_SETS_REPS_RE = re.compile(r"\b(\d+)\s*[xX×]\s*(\d+(?:-\d+)?)\b")
-_SETS_ONLY_RE = re.compile(r"\b(\d+)\s*(?:series|rondas|sets)\b", re.I)
-_REPS_ONLY_RE = re.compile(r"\b(\d+(?:-\d+)?)\s*(?:reps?|repeticiones)\b", re.I)
-_DURATION_RE = re.compile(r"\b(\d+(?:[\.,]\d+)?\s*(?:min(?:utos?)?|m(?:in)?|s|seg(?:undos?)?))\b", re.I)
-_DISTANCE_RE = re.compile(r"\b(\d+(?:[\.,]\d+)?\s*(?:km|m|metros?|kil[oó]metros?))\b", re.I)
+_BLOCK_KEYWORDS = (
+    r"(?:calentamiento|warm\s*up|bloque\s+[^\n:]+|principal|fuerza|metcon|"
+    r"wod|core|accesorio|vuelta\s+a\s+la\s+calma|cool\s*down)"
+)
+_BLOCK_HEADER_RE = re.compile(rf"^({_BLOCK_KEYWORDS})\s*:\s*(.*)$", re.I)
+_BLOCK_RE = re.compile(rf"^{_BLOCK_KEYWORDS}\s*:?\s*$", re.I)
+_UNIDAD = r"(?:km|kil[oó]metros?|metros?|min(?:utos?)?|seg(?:undos?)?|m|s)"
+_REST_RE = re.compile(
+    rf"(?<![\w.])(?:descanso|rest)\s*(?:de\s*)?"
+    rf"(\d+(?:[\.,]\d+)?\s*(?:{_UNIDAD})?)(?!\d|[A-Za-z])",
+    re.I,
+)
+_SETS_QTY_RE = re.compile(
+    rf"(?<![\w.])(\d+)\s*[xX×]\s*(\d+(?:[\.,]\d+)?\s*{_UNIDAD})(?!\d|[A-Za-z])",
+    re.I,
+)
+_SETS_REPS_RE = re.compile(r"(?<![\w.])(\d+)\s*[xX×]\s*(\d+(?:-\d+)?)(?!\d|[A-Za-z])")
+_WEIGHT_RE = re.compile(r"(?<![\w.])(\d+(?:[\.,]\d+)?\s*(?:kg|lbs?))(?=\s|$|[.,;])", re.I)
+_SETS_ONLY_RE = re.compile(r"(?<![\w.])(\d+)\s*(?:series|rondas|sets)(?!\d|[A-Za-z])", re.I)
+_REPS_ONLY_RE = re.compile(
+    r"(?<![\w.])(\d+(?:-\d+)?)\s*(?:reps?|repeticiones)(?!\d|[A-Za-z])", re.I
+)
+_DURATION_RE = re.compile(rf"(?<![\w.])(\d+(?:[\.,]\d+)?\s*{_UNIDAD})(?!\d|[A-Za-z])", re.I)
+_DISTANCE_RE = re.compile(
+    r"(?<![\w.])(\d+(?:[\.,]\d+)?\s*(?:km|kil[oó]metros?|metros?|m))"
+    r"(?!\d|[A-Za-z])",
+    re.I,
+)
+_SPLIT_COMMA_RE = re.compile(r"(?<!\d),(?=\s*\d)")
+_DISTANCE_UNIT_RE = re.compile(r"(?:km|kil[oó]metros?|metros?|m)$", re.I)
+_INTENSITY_RE = re.compile(
+    r"(?<![\w.])(?:@\s*)?(RPE\s*\d+(?:\.\d)?|RIR\s*\d+)(?!\d|[A-Za-z])",
+    re.I,
+)
+_BLOCK_FORMAT_RE = re.compile(
+    r"^\s*(AMRAP|EMOM)\s*(\d+(?:[\.,]\d+)?\s*(?:min(?:utos?)?|s(?:eg(?:undos?)?)?))?"
+    r"\s*:?\s*",
+    re.I,
+)
 
 
 def _clean_line(line: str) -> str:
     line = line.strip()
-    # Quitar viñetas/marcadores de lista, pero no números que formen parte del ejercicio (4x8, 400m...).
+    # Quitar viñetas/marcadores, pero conservar números que formen parte del ejercicio.
     line = re.sub(r"^(?:[\-*•]+|\d+[\).\-:](?!\d*\s*[xX×]))\s*", "", line).strip()
     return line
 
 
 def _split_prompt(prompt: str) -> List[str]:
-    raw_parts = re.split(r"[\n;]+", prompt)
     parts: List[str] = []
-    for part in raw_parts:
+    for part in re.split(r"[\n;]+", prompt):
         cleaned = _clean_line(part)
         if not cleaned:
             continue
         match = _BLOCK_HEADER_RE.match(cleaned)
         if match and match.group(2).strip():
             parts.append(f"{match.group(1).strip()}:")
-            remainder = match.group(2).strip()
-            parts.extend([_clean_line(p) for p in re.split(r",(?=\s*\d+\s*[xX×]|\s*\d+\s*(?:series|rondas|sets|reps?|repeticiones|min|s|seg|km|m)\b)", remainder) if _clean_line(p)])
-        else:
-            parts.append(cleaned)
+            cleaned = match.group(2).strip()
+        for fragmento in _SPLIT_COMMA_RE.split(cleaned):
+            fragmento = _clean_line(fragmento)
+            if fragmento:
+                parts.append(fragmento)
     return parts
 
 
@@ -60,17 +91,36 @@ def _extract_exercise(line: str) -> Optional[Exercise]:
         return None
 
     work = line
+    intensity_match = _INTENSITY_RE.search(work)
+    intensity = _normalize_token(intensity_match.group(1)) if intensity_match else None
+    if intensity_match:
+        work = (work[: intensity_match.start()] + " " + work[intensity_match.end() :]).strip(" ,-")
     rest_match = _REST_RE.search(work)
     rest = _normalize_token(rest_match.group(1)) if rest_match else None
     if rest_match:
         work = (work[: rest_match.start()] + " " + work[rest_match.end() :]).strip(" ,-")
 
-    sets = reps = duration = distance = None
-    sets_reps = _SETS_REPS_RE.search(work)
+    sets = reps = duration = distance = notes = None
+    weight_match = _WEIGHT_RE.search(work)
+    if weight_match:
+        notes = (_normalize_token(weight_match.group(1)) or "").replace(" ", "")
+        work = (work[: weight_match.start()] + " " + work[weight_match.end() :]).strip(" ,-")
+
+    sets_qty = _SETS_QTY_RE.search(work)
+    if sets_qty:
+        sets = sets_qty.group(1)
+        cantidad = (_normalize_token(sets_qty.group(2)) or "").replace(" ", "")
+        if _DISTANCE_UNIT_RE.search(cantidad):
+            distance = cantidad
+        else:
+            duration = cantidad
+        work = (work[: sets_qty.start()] + " " + work[sets_qty.end() :]).strip(" ,-")
+
+    sets_reps = None if sets_qty else _SETS_REPS_RE.search(work)
     if sets_reps:
         sets, reps = sets_reps.group(1), sets_reps.group(2)
         work = (work[: sets_reps.start()] + " " + work[sets_reps.end() :]).strip(" ,-")
-    else:
+    elif not sets_qty:
         sets_match = _SETS_ONLY_RE.search(work)
         reps_match = _REPS_ONLY_RE.search(work)
         if sets_match:
@@ -81,16 +131,16 @@ def _extract_exercise(line: str) -> Optional[Exercise]:
             work = (work[: reps_match.start()] + " " + work[reps_match.end() :]).strip(" ,-")
 
     dist_match = _DISTANCE_RE.search(work)
-    if dist_match:
+    if distance is None and dist_match:
         distance = _normalize_token(dist_match.group(1))
         work = (work[: dist_match.start()] + " " + work[dist_match.end() :]).strip(" ,-")
 
     dur_match = _DURATION_RE.search(work)
-    if dur_match and not _looks_like_rest_only(line, dur_match.group(1)):
+    if duration is None and dur_match and not _looks_like_rest_only(line, dur_match.group(1)):
         duration = _normalize_token(dur_match.group(1))
         work = (work[: dur_match.start()] + " " + work[dur_match.end() :]).strip(" ,-")
 
-    name = re.sub(r"\b(de|con|a|por)\b", " ", work, flags=re.I)
+    name = re.sub(r"^(?:de|con|a|por)\s+|\s+(?:de|con|a|por)$", " ", work, flags=re.I)
     name = re.sub(r"\s+", " ", name).strip(" :-,")
     if not name:
         name = line.strip()
@@ -104,6 +154,8 @@ def _extract_exercise(line: str) -> Optional[Exercise]:
         duration=duration,
         distance=distance,
         rest=rest,
+        notes=notes,
+        intensity=intensity,
     )
 
 
@@ -115,12 +167,33 @@ def _default_block_name(index: int) -> str:
     return "Bloque principal" if index == 0 else f"Bloque {index + 1}"
 
 
+_TITLE_RE = re.compile(
+    r'^\s*t[ií]tulo\s*:\s*([^|;]+?)\s*(?:[|;]\s*|$)(.*)$',
+    re.I | re.S,
+)
+
+
+def _extraer_titulo(prompt: str) -> tuple[str | None, str]:
+    """Extrae el título solo si aparece al inicio del prompt."""
+    match = _TITLE_RE.match(prompt)
+    if not match:
+        return None, prompt
+    titulo = match.group(1).strip()
+    resto = match.group(2).strip()
+    if not titulo:
+        return None, prompt
+    if not resto:
+        return titulo, ""
+    return titulo, resto
+
+
 def parse_workout_prompt(prompt: str, title: Optional[str] = None) -> Workout:
     prompt = (prompt or "").strip()
     if not prompt:
         raise ValueError("El prompt de entrenamiento está vacío.")
 
-    lines = _split_prompt(prompt)
+    titulo_prompt, prompt_cuerpo = _extraer_titulo(prompt)
+    lines = _split_prompt(prompt_cuerpo or prompt)
     blocks: List[WorkoutBlock] = []
     current = WorkoutBlock(name=_default_block_name(0))
     notes: List[str] = []
@@ -129,12 +202,38 @@ def parse_workout_prompt(prompt: str, title: Optional[str] = None) -> Workout:
         if _BLOCK_RE.match(line):
             if current.exercises or current.notes:
                 blocks.append(current)
-            name = line.rstrip(":").strip().capitalize()
+            name = line.rstrip(":").strip()
+            if name:
+                name = name[0].upper() + name[1:]
             current = WorkoutBlock(name=name)
             continue
 
+        formato = _BLOCK_FORMAT_RE.match(line)
+        if formato:
+            current.format = formato.group(1).upper()
+            limite = formato.group(2)
+            if limite:
+                current.time_limit = _normalize_token(limite)
+            line = line[formato.end() :].strip(" :-,")
+            if not line:
+                continue
+
+        if current.rounds is None:
+            rondas = re.search(
+                r"(?<![\w.])(\d+)\s*(?:rondas|rounds)(?!\d|[A-Za-z])",
+                line,
+                re.I,
+            )
+            if rondas:
+                current.rounds = rondas.group(1)
+
         exercise = _extract_exercise(line)
         if exercise:
+            if current.format == "EMOM":
+                emom_reps = re.match(r"^(\d+(?:-\d+)?)\s+(.+)$", exercise.name)
+                if emom_reps:
+                    exercise.reps = emom_reps.group(1)
+                    exercise.name = emom_reps.group(2)
             current.exercises.append(exercise)
         else:
             notes.append(line)
@@ -146,7 +245,7 @@ def parse_workout_prompt(prompt: str, title: Optional[str] = None) -> Workout:
         # Fallback: tratar el prompt completo como un ejercicio/sesión.
         blocks = [WorkoutBlock(name="Bloque principal", exercises=[Exercise(name=prompt)])]
 
-    workout_title = title or "Entrenamiento generado"
+    workout_title = title or titulo_prompt or "Entrenamiento generado"
     return Workout(title=workout_title, source_prompt=prompt, blocks=blocks, notes=notes)
 
 

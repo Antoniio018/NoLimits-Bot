@@ -6,14 +6,20 @@ from PIL import Image
 from src import config
 from src.services.workout_images import resolve_workout_images
 from src.services.workout_parser import parse_workout_prompt
-from src.services.workout_renderer import render_assignment_preview, render_workout_image
+from src.services.workout_renderer import (
+    render_assignment_preview,
+    render_workout_image,
+    render_workout_pages,
+)
 
 
 def test_render_workout_image_smoke(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
     monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
 
-    workout = parse_workout_prompt("Principal: 4x8 sentadilla descanso 90s; 3x10 press banca descanso 60s")
+    workout = parse_workout_prompt(
+        "Principal: 4x8 sentadilla descanso 90s; 3x10 press banca descanso 60s"
+    )
     png = render_workout_image(workout)
 
     assert isinstance(png, (bytes, bytearray))
@@ -35,6 +41,50 @@ def test_render_workout_image_includes_logo(tmp_path, monkeypatch):
     # esquina superior derecha debe contener rojo del logo
     corner = img.crop((img.size[0] - 80, 0, img.size[0], 80))
     assert any(p[0] > 200 and p[3] > 200 for p in corner.getdata())
+
+
+def test_render_workout_image_no_muestra_prompt_por_defecto(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+    monkeypatch.setattr(config, "SHOW_PROMPT_ON_CARD", False)
+
+    import src.services.workout_renderer as renderer
+
+    textos = []
+    draw_original = renderer._draw_wrapped
+
+    def capturar(draw, text, *args, **kwargs):
+        textos.append(text)
+        return draw_original(draw, text, *args, **kwargs)
+
+    monkeypatch.setattr(renderer, "_draw_wrapped", capturar)
+    workout = parse_workout_prompt("Título: Pierna | 4x8 sentadilla")
+    renderer.render_workout_image(workout)
+
+    assert not any(texto.startswith("Prompt:") for texto in textos)
+
+
+def test_render_workout_image_muestra_prompt_si_se_activa(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+    monkeypatch.setattr(config, "SHOW_PROMPT_ON_CARD", True)
+
+    import src.services.workout_renderer as renderer
+
+    textos = []
+    draw_original = renderer._draw_wrapped
+
+    def capturar(draw, text, *args, **kwargs):
+        textos.append(text)
+        return draw_original(draw, text, *args, **kwargs)
+
+    monkeypatch.setattr(renderer, "_draw_wrapped", capturar)
+    workout = parse_workout_prompt("Título: Pierna | 4x8 sentadilla")
+    renderer.render_workout_image(workout)
+
+    assert "Prompt: Título: Pierna | 4x8 sentadilla" in textos
 
 
 def test_render_workout_image_without_logo(tmp_path, monkeypatch):
@@ -74,3 +124,18 @@ def test_render_workout_image_usa_rutas_confirmadas(tmp_path, monkeypatch):
 
     assert Image.open(BytesIO(png)).format == "PNG"
     resolver.assert_not_called()
+
+
+def test_render_workout_pages_divide_ficha_larga(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+
+    workout = parse_workout_prompt(
+        "Principal: " + "; ".join(f"{indice}x10 ejercicio {indice}" for indice in range(12))
+    )
+    paginas = render_workout_pages(workout, max_height=1600)
+
+    assert len(paginas) > 1
+    alturas = [Image.open(BytesIO(pagina)).height for pagina in paginas]
+    assert all(altura <= 1600 for altura in alturas)
