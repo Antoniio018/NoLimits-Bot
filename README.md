@@ -14,9 +14,9 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | Aplicación | 6 | 33 | 0 | 0 |
 | Handlers | 4 | 59 | 1 | 0 |
 | Servicios | 6 | 92 | 0 | 0 |
-| Modelos | 2 | 7 | 0 | 0 |
+| Modelos | 2 | 8 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
-| Tests | 22 | 254 | 0 | 0 |
+| Tests | 22 | 258 | 0 | 0 |
 | Infraestructura | 14 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -37,7 +37,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Coincidencias aproximadas visibles en preview y confirmación explícita.
 - Carga directa de imágenes reales desde Telegram en el panel admin.
 - Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.
-- Suite actual: 278 passed, 7 warnings informativos de PTB.
+- Suite actual: 284 passed, 7 warnings informativos de PTB.
 
 ### Mapa por archivo
 
@@ -60,7 +60,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `src/services/workout_renderer.py` | Servicios | Renderizado Pillow de previews y fichas finales | 9 | [x] Hecho | 0 |
 | `src/services/workout_templates.py` | Servicios | Carga validada, caché y búsqueda de plantillas de entrenamiento | 9 | [x] Hecho | 0 |
 | `src/models/__init__.py` | Modelos | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `src/models/workout.py` | Modelos | Modelos de ejercicio, bloque y entrenamiento | 7 | [x] Hecho | 0 |
+| `src/models/workout.py` | Modelos | Modelos de ejercicio, bloque y entrenamiento | 8 | [x] Hecho | 0 |
 | `src/utils/__init__.py` | Utils | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/utils/auth.py` | Utils | Autorización de usuarios y administradores | 5 | [x] Hecho | 0 |
 | `src/utils/fonts.py` | Utils | Carga centralizada y cacheada de fuentes para Pillow | 1 | [x] Hecho | 0 |
@@ -74,14 +74,14 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 27 | [x] Hecho | 0 |
 | `tests/test_handlers/test_start_help.py` | Tests | Tests de start, help y teclado principal | 5 | [x] Hecho | 0 |
 | `tests/test_health.py` | Tests | Tests del healthcheck | 5 | [x] Hecho | 0 |
-| `tests/test_persistence.py` | Tests | Tests de versionado de sesiones, recuperación de pickle corrupto y reintento de arranque | 10 | [x] Hecho | 0 |
+| `tests/test_persistence.py` | Tests | Tests de versionado de sesiones, recuperación de pickle corrupto y reintento de arranque | 11 | [x] Hecho | 0 |
 | `tests/test_readme_status.py` | Tests | Tests de coherencia del bloque de estado del README | 3 | [x] Hecho | 0 |
 | `tests/test_services/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_services/test_image_provider.py` | Tests | Tests de caché, fuzzy, locks y regeneración de imágenes | 24 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_images.py` | Tests | Tests de asignación y alternativas de imágenes | 10 | [x] Hecho | 0 |
-| `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 28 | [x] Hecho | 0 |
+| `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 30 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_parser_anexo_b.py` | Tests | Batería completa de casos del Anexo B para el parser | 40 | [x] Hecho | 0 |
-| `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 9 | [x] Hecho | 0 |
+| `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 10 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_templates.py` | Tests | Tests de validación y caché de plantillas TOML | 12 | [x] Hecho | 0 |
 | `tests/test_utils/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_utils/test_auth.py` | Tests | Tests de autorización real | 4 | [x] Hecho | 0 |
@@ -378,7 +378,7 @@ Estado: [x] Hecho
 - [x] Hecho `_looks_like_rest_only()` — Detecta líneas que solo indican descanso.
 - [x] Hecho `_default_block_name()` — Genera un nombre por defecto para bloques.
 - [x] Hecho `_extraer_titulo()` — Extrae un título personalizado solo al inicio del prompt.
-- [x] Hecho `parse_workout_prompt()` — Convierte el prompt en un Workout.
+- [x] Hecho `parse_workout_prompt()` — Convierte el prompt en un Workout y reconoce prefijos A1/A2.
 
 #### `src/services/workout_renderer.py`
 
@@ -393,7 +393,7 @@ Estado: [x] Hecho
 - [x] Hecho `_logo_position()` — Calcula la posición del logo.
 - [x] Hecho `_paste_logo()` — Inserta el logo y avisa si falta.
 - [x] Hecho `render_assignment_preview()` — Genera la vista previa de asignaciones.
-- [x] Hecho `render_workout_image()` — Renderiza fichas con los límites validados en /entreno.
+- [x] Hecho `render_workout_image()` — Renderiza fichas con límites y etiquetas de superserie.
 - [x] Hecho `render_workout_pages()` — Divide fichas largas en páginas PNG legibles de 1600 px.
 
 #### `src/services/workout_templates.py`
@@ -429,9 +429,10 @@ Rol: Modelos de ejercicio, bloque y entrenamiento
 Estado: [x] Hecho
 
 - [x] Hecho `exercise_key()` — Genera la clave estable bloque e índice.
-- [x] Hecho `Exercise` — Modelo de ejercicio.
+- [x] Hecho `Exercise` — Modelo de ejercicio con datos opcionales de superserie.
 - [x] Hecho `Exercise.summary_parts()` — Construye partes del resumen del ejercicio.
-- [x] Hecho `Exercise.to_telegram_line()` — Formatea una línea de Telegram.
+- [x] Hecho `Exercise.display_name()` — Añade la etiqueta A1/A2 al nombre si pertenece a una superserie.
+- [x] Hecho `Exercise.to_telegram_line()` — Formatea una línea de Telegram con su etiqueta de superserie.
 - [x] Hecho `WorkoutBlock` — Modelo de bloque de entrenamiento.
 - [x] Hecho `Workout` — Modelo de entrenamiento.
 - [x] Hecho `Workout.to_telegram_text()` — Formatea el entrenamiento completo para Telegram.
@@ -654,6 +655,7 @@ Estado: [x] Hecho
 - [x] Hecho `_sesion()` — Cubre  sesion.
 - [x] Hecho `test_sesion_actual_es_valida()` — Cubre sesion actual es valida.
 - [x] Hecho `test_campo_load_nuevo_es_compatible_con_sesiones_existentes()` — Cubre campo load nuevo es compatible con sesiones existentes.
+- [x] Hecho `test_ejercicio_persistido_sin_campos_superserie_conserva_compatibilidad()` — Cubre ejercicio persistido sin campos superserie conserva compatibilidad.
 - [x] Hecho `test_sesion_sin_version_se_descarta_al_recuperarla()` — Cubre sesion sin version se descarta al recuperarla.
 - [x] Hecho `test_mapa_de_sesiones_con_tipo_inesperado_se_reinicia()` — Cubre mapa de sesiones con tipo inesperado se reinicia.
 - [x] Hecho `test_cuarentena_pickle_corrupto()` — Cubre cuarentena pickle corrupto.
@@ -752,6 +754,8 @@ Estado: [x] Hecho
 - [x] Hecho `test_peso_se_guarda_en_load_sin_contaminar_nombre()` — Cubre peso se guarda en load sin contaminar nombre.
 - [x] Hecho `test_porcentaje_queda_como_intensidad()` — Cubre porcentaje queda como intensidad.
 - [x] Hecho `test_load_aparece_en_resumen_y_linea_telegram()` — Cubre load aparece en resumen y linea telegram.
+- [x] Hecho `test_prefijos_superserie_se_separan_del_nombre()` — Cubre prefijos superserie se separan del nombre.
+- [x] Hecho `test_linea_telegram_sin_superserie_no_cambia()` — Cubre linea telegram sin superserie no cambia.
 - [x] Hecho `test_conectores_al_inicio_o_final_se_limpian()` — Cubre conectores al inicio o final se limpian.
 - [x] Hecho `test_rondas_con_varios_ejercicios_se_dividen()` — Cubre rondas con varios ejercicios se dividen.
 - [x] Hecho `test_ejemplo_de_la_ayuda_del_bot()` — Cubre ejemplo de la ayuda del bot.
@@ -818,6 +822,7 @@ Estado: [x] Hecho
 - [x] Hecho `test_render_workout_image_smoke()` — Cubre render workout image smoke.
 - [x] Hecho `test_render_workout_image_includes_logo()` — Cubre render workout image includes logo.
 - [x] Hecho `test_render_workout_image_no_muestra_prompt_por_defecto()` — Cubre render workout image no muestra prompt por defecto.
+- [x] Hecho `test_render_muestra_etiquetas_de_superserie_y_omite_etiquetas_normales()` — Cubre render muestra etiquetas de superserie y omite etiquetas normales.
 - [x] Hecho `test_render_workout_image_muestra_prompt_si_se_activa()` — Cubre render workout image muestra prompt si se activa.
 - [x] Hecho `test_layout_cabecera_separa_titulo_y_primer_bloque()` — Cubre layout cabecera separa titulo y primer bloque.
 - [x] Hecho `test_render_workout_image_without_logo()` — Cubre render workout image without logo.
@@ -1056,6 +1061,8 @@ Ejemplo de prompt:
 ```
 
 Las siete plantillas iniciales están en `assets/templates.toml`. `/help` muestra el formato de uso y la lista disponible. La plantilla predeterminada de fuerza en circuito admite estaciones o tiempos organizados por rondas.
+
+Para superseries, marca cada ejercicio con `A1)`, `A1.` o `A1:` y su pareja con `A2`; la ficha muestra las etiquetas junto a los nombres.
 
 El bot responde con el entrenamiento estructurado y una imagen PNG con una tarjeta por bloque. Cada ejercicio usa su imagen de la librería local si existe, con normalización de mayúsculas/acentos y matching difuso; si no, se genera una imagen mock con la paleta del club (modo `mock`). Los botones persistentes son **🤖 Generar entrenamiento** y **❓ Ayuda**.
 

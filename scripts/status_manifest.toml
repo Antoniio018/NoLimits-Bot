@@ -16,7 +16,7 @@ highlights = [
     "Coincidencias aproximadas visibles en preview y confirmación explícita.",
     "Carga directa de imágenes reales desde Telegram en el panel admin.",
     "Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.",
-    "Suite actual: 278 passed, 7 warnings informativos de PTB.",
+    "Suite actual: 284 passed, 7 warnings informativos de PTB.",
 ]
 global_pending = [
     "Renormalizar finales de línea existentes con git add --renormalize . si se autoriza.",
@@ -232,9 +232,10 @@ pending = []
 
 [files."src/models/workout.py".symbols]
 exercise_key = { status = "done", note = "Genera la clave estable bloque e índice." }
-Exercise = { status = "done", note = "Modelo de ejercicio." }
+Exercise = { status = "done", note = "Modelo de ejercicio con datos opcionales de superserie." }
 "Exercise.summary_parts" = { status = "done", note = "Construye partes del resumen del ejercicio." }
-"Exercise.to_telegram_line" = { status = "done", note = "Formatea una línea de Telegram." }
+"Exercise.display_name" = { status = "done", note = "Añade la etiqueta A1/A2 al nombre si pertenece a una superserie." }
+"Exercise.to_telegram_line" = { status = "done", note = "Formatea una línea de Telegram con su etiqueta de superserie." }
 WorkoutBlock = { status = "done", note = "Modelo de bloque de entrenamiento." }
 Workout = { status = "done", note = "Modelo de entrenamiento." }
 "Workout.to_telegram_text" = { status = "done", note = "Formatea el entrenamiento completo para Telegram." }
@@ -358,7 +359,7 @@ _extract_exercise = { status = "done", note = "Extrae un ejercicio de una línea
 _looks_like_rest_only = { status = "done", note = "Detecta líneas que solo indican descanso." }
 _default_block_name = { status = "done", note = "Genera un nombre por defecto para bloques." }
 _extraer_titulo = { status = "done", note = "Extrae un título personalizado solo al inicio del prompt." }
-parse_workout_prompt = { status = "done", note = "Convierte el prompt en un Workout." }
+parse_workout_prompt = { status = "done", note = "Convierte el prompt en un Workout y reconoce prefijos A1/A2." }
 
 [files."src/services/workout_renderer.py"]
 area = "Servicios"
@@ -374,7 +375,7 @@ _layout_cabecera = { status = "done", note = "Comparte márgenes y posiciones de
 _logo_position = { status = "done", note = "Calcula la posición del logo." }
 _paste_logo = { status = "done", note = "Inserta el logo y avisa si falta." }
 render_assignment_preview = { status = "done", note = "Genera la vista previa de asignaciones." }
-render_workout_image = { status = "done", note = "Renderiza fichas con los límites validados en /entreno." }
+render_workout_image = { status = "done", note = "Renderiza fichas con límites y etiquetas de superserie." }
 render_workout_pages = { status = "done", note = "Divide fichas largas en páginas PNG legibles de 1600 px." }
 
 [files."src/utils/__init__.py"]

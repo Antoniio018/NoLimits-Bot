@@ -22,6 +22,8 @@ class Exercise:
     notes: Optional[str] = None
     intensity: Optional[str] = None
     load: Optional[str] = None
+    superset: Optional[str] = None
+    superset_order: Optional[int] = None
 
     def summary_parts(self) -> List[str]:
         parts: List[str] = []
@@ -45,11 +47,22 @@ class Exercise:
             parts.append(self.intensity)
         return parts
 
+    @property
+    def display_name(self) -> str:
+        if not self.superset:
+            return self.name
+        etiqueta = (
+            f"{self.superset}{self.superset_order}"
+            if self.superset_order is not None
+            else self.superset
+        )
+        return f"{etiqueta}: {self.name}"
+
     def to_telegram_line(self) -> str:
         details = self.summary_parts()
         if details:
-            return f"- {self.name} ({'; '.join(details)})"
-        return f"- {self.name}"
+            return f"- {self.display_name} ({'; '.join(details)})"
+        return f"- {self.display_name}"
 
 
 @dataclass

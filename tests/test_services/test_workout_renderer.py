@@ -66,6 +66,34 @@ def test_render_workout_image_no_muestra_prompt_por_defecto(tmp_path, monkeypatc
     assert not any(texto.startswith("Prompt:") for texto in textos)
 
 
+def test_render_muestra_etiquetas_de_superserie_y_omite_etiquetas_normales(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+
+    import src.services.workout_renderer as renderer
+
+    textos = []
+    draw_original = renderer._draw_wrapped
+
+    def capturar(draw, text, *args, **kwargs):
+        textos.append(text)
+        return draw_original(draw, text, *args, **kwargs)
+
+    monkeypatch.setattr(renderer, "_draw_wrapped", capturar)
+    workout = parse_workout_prompt(
+        "Principal: A1) 3x10 press banca; A2. 3x10 remo; 3x12 sentadilla"
+    )
+    renderer.render_workout_image(workout)
+
+    assert "A1: press banca" in textos
+    assert "A2: remo" in textos
+    assert "sentadilla" in textos
+    assert not any(texto.startswith("A") and "sentadilla" in texto for texto in textos)
+
+
 def test_render_workout_image_muestra_prompt_si_se_activa(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
     monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")

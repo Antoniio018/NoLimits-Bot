@@ -230,6 +230,26 @@ def test_load_aparece_en_resumen_y_linea_telegram():
     assert "80kg" in ejercicio.to_telegram_line()
 
 
+@pytest.mark.parametrize(
+    ("marcador", "orden"),
+    [("A1)", 1), ("A1.", 1), ("A2:", 2)],
+)
+def test_prefijos_superserie_se_separan_del_nombre(marcador, orden):
+    ejercicio = parse_workout_prompt(f"{marcador} 3x10 press banca").blocks[0].exercises[0]
+
+    assert ejercicio.name == "press banca"
+    assert ejercicio.superset == "A"
+    assert ejercicio.superset_order == orden
+    assert f"A{orden}: press banca" in ejercicio.to_telegram_line()
+
+
+def test_linea_telegram_sin_superserie_no_cambia():
+    ejercicio = parse_workout_prompt("3x10 press banca").blocks[0].exercises[0]
+
+    assert ejercicio.superset is None
+    assert ejercicio.to_telegram_line().startswith("- press banca")
+
+
 def test_conectores_al_inicio_o_final_se_limpian():
     workout = parse_workout_prompt("4x8 con press banca de")
     ejercicio = workout.blocks[0].exercises[0]

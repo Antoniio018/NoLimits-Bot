@@ -1,3 +1,4 @@
+import pickle
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -57,6 +58,16 @@ def test_campo_load_nuevo_es_compatible_con_sesiones_existentes():
 
     assert ejercicio_antiguo.load is None
     assert entreno._sesion_valida(_sesion())
+
+
+def test_ejercicio_persistido_sin_campos_superserie_conserva_compatibilidad():
+    ejercicio_antiguo = Exercise.__new__(Exercise)
+    ejercicio_antiguo.__dict__.update({"name": "sentadilla", "sets": "4", "reps": "8"})
+    restaurado = pickle.loads(pickle.dumps(ejercicio_antiguo))
+
+    assert restaurado.superset is None
+    assert restaurado.superset_order is None
+    assert "sentadilla" in restaurado.to_telegram_line()
 
 
 def test_sesion_sin_version_se_descarta_al_recuperarla():

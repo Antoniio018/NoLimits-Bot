@@ -287,7 +287,7 @@ def render_workout_image(workout: Workout, image_paths: Mapping[str, str] | None
         for exercise in block.exercises:
             details = "; ".join(exercise.summary_parts()) or "Sin detalles especificados"
             text_w = content_width - thumb_w - 50
-            text_h = _text_height(md, exercise.name, body_font, text_w)
+            text_h = _text_height(md, exercise.display_name, body_font, text_w)
             text_h += 8 + _text_height(md, details, small_font, text_w)
             row_h = max(thumb_h, text_h) + 24
             y += row_h + 12
@@ -356,7 +356,7 @@ def render_workout_image(workout: Workout, image_paths: Mapping[str, str] | None
         for exercise_index, exercise in enumerate(block.exercises):
             details = "; ".join(exercise.summary_parts()) or "Sin detalles especificados"
             text_w = content_width - thumb_w - 50
-            text_h = _text_height(draw, exercise.name, body_font, text_w)
+            text_h = _text_height(draw, exercise.display_name, body_font, text_w)
             text_h += 8 + _text_height(draw, details, small_font, text_w)
             row_h = max(thumb_h, text_h) + 24
 
@@ -402,7 +402,13 @@ def render_workout_image(workout: Workout, image_paths: Mapping[str, str] | None
             tx = img_x + thumb_w + 20
             ty = y + 14
             ty = _draw_wrapped(
-                draw, exercise.name, tx, ty, body_font, PALETTE.text_primary_rgb, text_w
+                draw,
+                exercise.display_name,
+                tx,
+                ty,
+                body_font,
+                PALETTE.text_primary_rgb,
+                text_w,
             )
             ty += 2
             _draw_wrapped(draw, details, tx, ty, small_font, PALETTE.text_secondary_rgb, text_w)

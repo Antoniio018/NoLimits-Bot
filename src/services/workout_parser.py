@@ -51,6 +51,7 @@ _BLOCK_FORMAT_RE = re.compile(
     r"\s*:?\s*",
     re.I,
 )
+_SUPERSET_PREFIX_RE = re.compile(r"^\s*([A-Z])([12])\s*[).:]\s*", re.I)
 
 
 def _clean_line(line: str) -> str:
@@ -97,6 +98,14 @@ def _extract_exercise(line: str) -> Optional[Exercise]:
         return None
 
     work = line
+    superset_match = _SUPERSET_PREFIX_RE.match(work)
+    superset = superset_match.group(1).upper() if superset_match else None
+    superset_order = int(superset_match.group(2)) if superset_match else None
+    if superset_match:
+        work = work[superset_match.end() :].strip()
+        if not work:
+            return None
+
     intensity_match = _INTENSITY_RE.search(work)
     intensity = _normalize_token(intensity_match.group(1)) if intensity_match else None
     if intensity_match:
@@ -168,6 +177,8 @@ def _extract_exercise(line: str) -> Optional[Exercise]:
         notes=notes,
         intensity=intensity,
         load=load,
+        superset=superset,
+        superset_order=superset_order,
     )
 
 
