@@ -655,8 +655,9 @@ def resolver_coincidencia_imagen(
             confidence=round(float(mejor_score), 1),
         )
 
+    partes_compuestas = _partes_consulta_compuesta(texto)
     coincidencias_parciales: list[ImageMatch] = []
-    for parte in _partes_consulta_compuesta(texto):
+    for parte in partes_compuestas:
         coincidencia = resolver_coincidencia_imagen(parte)
         if coincidencia is not None:
             coincidencias_parciales.append(coincidencia)
@@ -665,7 +666,12 @@ def resolver_coincidencia_imagen(
         return ImageMatch(
             asset=mejor_parcial.asset,
             match="aproximada",
-            confidence=mejor_parcial.confidence,
+            confidence=round(
+                mejor_parcial.confidence
+                * len(coincidencias_parciales)
+                / len(partes_compuestas),
+                1,
+            ),
         )
     return None
 

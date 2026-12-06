@@ -261,6 +261,25 @@ def test_resolucion_aproximada_registra_consulta_y_candidato(tmp_path, monkeypat
     assert "press_banca.png" in caplog.text
 
 
+def test_coincidencia_parcial_reduce_confianza_segun_partes_resueltas(
+    tmp_path, monkeypatch
+):
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(assets))
+    monkeypatch.setattr(config, "IMAGE_FUZZY_MIN_SCORE", 100.0)
+    Image.new("RGB", (10, 10), "white").save(assets / "flexiones.png")
+
+    coincidencia = image_provider.resolver_coincidencia_imagen(
+        "flexiones y abdominales"
+    )
+
+    assert coincidencia is not None
+    assert coincidencia.asset.relative == "flexiones.png"
+    assert coincidencia.match == "aproximada"
+    assert coincidencia.confidence == 50.0
+
+
 @pytest.mark.parametrize(
     ("consulta", "esperados", "coincidencia_esperada"),
     [

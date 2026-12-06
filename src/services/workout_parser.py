@@ -37,10 +37,13 @@ _DISTANCE_RE = re.compile(
 )
 _SPLIT_COMMA_RE = re.compile(r"(?<!\d),(?=\s*\d)")
 _DISTANCE_UNIT_RE = re.compile(r"(?:km|kil[oó]metros?|metros?|m)$", re.I)
-_CARGA_INICIO_RE = (
-    r"(?:\d+\s*[xX×]\s*\d|\d+\s*(?:series|rondas|sets|reps?|min|s|seg|km|m)(?![a-zA-Z]))"
+_CARGA_RE = re.compile(
+    r"(?<![\w.])\d+\s*[xX×]\s*\d|"
+    r"(?<![\w.])\d+(?:[.,]\d+)?\s*(?:series|rondas|sets|reps?|min|seg|s|km|m)"
+    r"(?![A-Za-z])",
+    re.I,
 )
-_SPLIT_Y_RE = re.compile(rf"\s+\by\b\s+(?={_CARGA_INICIO_RE})", re.I)
+_Y_RE = re.compile(r"\s+\by\b\s+", re.I)
 _INTENSITY_RE = re.compile(
     r"(?<![\w.])(?:@\s*)?(RPE\s*\d+(?:[.,]\d)?|RIR\s*\d+|"
     r"\d+(?:[.,]\d)?\s*%)(?!\d|[A-Za-z])",
@@ -61,6 +64,24 @@ def _clean_line(line: str) -> str:
     return line
 
 
+def _tiene_carga(texto: str) -> bool:
+    return bool(_CARGA_RE.search(_REST_RE.sub(" ", texto)))
+
+
+def _split_por_y(fragmento: str) -> List[str]:
+    piezas = _Y_RE.split(fragmento)
+    resultado: List[str] = []
+    actual = piezas[0]
+    for siguiente in piezas[1:]:
+        if _tiene_carga(actual) and _tiene_carga(siguiente):
+            resultado.append(actual)
+            actual = siguiente
+        else:
+            actual = f"{actual} y {siguiente}"
+    resultado.append(actual)
+    return resultado
+
+
 def _split_prompt(prompt: str) -> List[str]:
     parts: List[str] = []
     for part in re.split(r"[\n;]+", prompt):
@@ -72,7 +93,7 @@ def _split_prompt(prompt: str) -> List[str]:
             parts.append(f"{match.group(1).strip()}:")
             cleaned = match.group(2).strip()
         for fragmento in _SPLIT_COMMA_RE.split(cleaned):
-            for ejercicio in _SPLIT_Y_RE.split(fragmento):
+            for ejercicio in _split_por_y(fragmento):
                 ejercicio = _clean_line(ejercicio)
                 if ejercicio:
                     parts.append(ejercicio)

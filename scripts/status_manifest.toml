@@ -16,7 +16,7 @@ highlights = [
     "Coincidencias aproximadas visibles en preview y confirmación explícita.",
     "Carga directa de imágenes reales desde Telegram en el panel admin.",
     "Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.",
-    "Suite actual: 294 passed, 7 warnings informativos de PTB.",
+    "Suite actual: 297 passed, 7 warnings informativos de PTB.",
 ]
 global_pending = [
     "Renormalizar finales de línea existentes con git add --renormalize . si se autoriza.",
@@ -354,6 +354,8 @@ pending = []
 
 [files."src/services/workout_parser.py".symbols]
 _clean_line = { status = "done", note = "Limpia una línea del prompt." }
+_tiene_carga = { status = "done", note = "Detecta cargas de ejercicio excluyendo cantidades de descanso." }
+_split_por_y = { status = "done", note = "Separa ejercicios por y solo cuando ambos lados tienen carga." }
 _split_prompt = { status = "done", note = "Divide el prompt por bloques." }
 _normalize_token = { status = "done", note = "Normaliza tokens de series, reps y descanso." }
 _extract_exercise = { status = "done", note = "Extrae un ejercicio de una línea." }

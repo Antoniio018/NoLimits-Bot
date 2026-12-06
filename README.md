@@ -13,10 +13,10 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 |---|---:|---:|---:|---:|
 | Aplicación | 6 | 33 | 0 | 0 |
 | Handlers | 4 | 60 | 1 | 0 |
-| Servicios | 6 | 92 | 0 | 0 |
+| Servicios | 6 | 94 | 0 | 0 |
 | Modelos | 2 | 8 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
-| Tests | 22 | 263 | 0 | 0 |
+| Tests | 22 | 266 | 0 | 0 |
 | Infraestructura | 14 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -37,7 +37,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Coincidencias aproximadas visibles en preview y confirmación explícita.
 - Carga directa de imágenes reales desde Telegram en el panel admin.
 - Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.
-- Suite actual: 294 passed, 7 warnings informativos de PTB.
+- Suite actual: 297 passed, 7 warnings informativos de PTB.
 
 ### Mapa por archivo
 
@@ -56,7 +56,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `src/services/__init__.py` | Servicios | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/services/image_provider.py` | Servicios | Resolución de imágenes, caché plana, fuzzy, locks y proveedores | 54 | [x] Hecho | 0 |
 | `src/services/workout_images.py` | Servicios | Asignación de imágenes y alternativas a ejercicios | 12 | [x] Hecho | 0 |
-| `src/services/workout_parser.py` | Servicios | Parseo del prompt en modelo Workout | 8 | [x] Hecho | 0 |
+| `src/services/workout_parser.py` | Servicios | Parseo del prompt en modelo Workout | 10 | [x] Hecho | 0 |
 | `src/services/workout_renderer.py` | Servicios | Renderizado Pillow de previews y fichas finales | 9 | [x] Hecho | 0 |
 | `src/services/workout_templates.py` | Servicios | Carga validada, caché y búsqueda de plantillas de entrenamiento | 9 | [x] Hecho | 0 |
 | `src/models/__init__.py` | Modelos | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
@@ -77,9 +77,9 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_persistence.py` | Tests | Tests de versionado de sesiones, recuperación de pickle corrupto y reintento de arranque | 11 | [x] Hecho | 0 |
 | `tests/test_readme_status.py` | Tests | Tests de coherencia del bloque de estado del README | 3 | [x] Hecho | 0 |
 | `tests/test_services/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `tests/test_services/test_image_provider.py` | Tests | Tests de caché, fuzzy, locks y regeneración de imágenes | 24 | [x] Hecho | 0 |
+| `tests/test_services/test_image_provider.py` | Tests | Tests de caché, fuzzy, locks y regeneración de imágenes | 25 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_images.py` | Tests | Tests de asignación y alternativas de imágenes | 10 | [x] Hecho | 0 |
-| `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 31 | [x] Hecho | 0 |
+| `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 33 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_parser_anexo_b.py` | Tests | Batería completa de casos del Anexo B para el parser | 40 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 10 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_templates.py` | Tests | Tests de validación y caché de plantillas TOML | 13 | [x] Hecho | 0 |
@@ -373,6 +373,8 @@ Rol: Parseo del prompt en modelo Workout
 Estado: [x] Hecho
 
 - [x] Hecho `_clean_line()` — Limpia una línea del prompt.
+- [x] Hecho `_tiene_carga()` — Detecta cargas de ejercicio excluyendo cantidades de descanso.
+- [x] Hecho `_split_por_y()` — Separa ejercicios por y solo cuando ambos lados tienen carga.
 - [x] Hecho `_split_prompt()` — Divide el prompt por bloques.
 - [x] Hecho `_normalize_token()` — Normaliza tokens de series, reps y descanso.
 - [x] Hecho `_extract_exercise()` — Extrae un ejercicio de una línea.
@@ -703,6 +705,7 @@ Estado: [x] Hecho
 - [x] Hecho `test_listar_imagenes_filtra_por_grupo_y_ignora_webp()` — Cubre listar imagenes filtra por grupo y ignora webp.
 - [x] Hecho `test_busca_por_palabras_clave_y_fuzzy()` — Cubre busca por palabras clave y fuzzy.
 - [x] Hecho `test_resolucion_aproximada_registra_consulta_y_candidato()` — Cubre resolucion aproximada registra consulta y candidato.
+- [x] Hecho `test_coincidencia_parcial_reduce_confianza_segun_partes_resueltas()` — Cubre coincidencia parcial reduce confianza segun partes resueltas.
 - [x] Hecho `test_consultas_biceps_resuelven_con_cobertura_completa()` — Cubre consultas biceps resuelven con cobertura completa.
 - [x] Hecho `test_invalidar_cache_imagen_solo_exacto()` — Cubre invalidar cache imagen solo exacto.
 - [x] Hecho `test_regenerar_imagen_no_sobrescribe_una_imagen_real()` — Cubre regenerar imagen no sobrescribe una imagen real.
@@ -755,6 +758,8 @@ Estado: [x] Hecho
 - [x] Hecho `test_series_por_metros_con_palabra_completa()` — Cubre series por metros con palabra completa.
 - [x] Hecho `test_coma_decimal_no_separa_ejercicios()` — Cubre coma decimal no separa ejercicios.
 - [x] Hecho `test_conjuncion_y_separa_solo_antes_de_un_patron_de_carga()` — Cubre conjuncion y separa solo antes de un patron de carga.
+- [x] Hecho `test_y_separa_cuando_la_carga_va_detras_del_nombre()` — Cubre y separa cuando la carga va detras del nombre.
+- [x] Hecho `test_descanso_no_cuenta_como_carga_para_separar_por_y()` — Cubre descanso no cuenta como carga para separar por y.
 - [x] Hecho `test_no_se_pierde_conector_intermedio()` — Cubre no se pierde conector intermedio.
 - [x] Hecho `test_peso_se_guarda_en_load_sin_contaminar_nombre()` — Cubre peso se guarda en load sin contaminar nombre.
 - [x] Hecho `test_porcentaje_queda_como_intensidad()` — Cubre porcentaje queda como intensidad.

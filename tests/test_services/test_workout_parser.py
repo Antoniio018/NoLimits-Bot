@@ -202,6 +202,24 @@ def test_conjuncion_y_separa_solo_antes_de_un_patron_de_carga(prompt, esperados)
     ] == esperados
 
 
+def test_y_separa_cuando_la_carga_va_detras_del_nombre():
+    ejercicios = parse_workout_prompt(
+        "flexiones 10 x 10 y abdominales 12x 2"
+    ).blocks[0].exercises
+
+    assert [ejercicio.name for ejercicio in ejercicios] == ["flexiones", "abdominales"]
+    assert (ejercicios[0].sets, ejercicios[0].reps) == ("10", "10")
+    assert (ejercicios[1].sets, ejercicios[1].reps) == ("12", "2")
+
+
+def test_descanso_no_cuenta_como_carga_para_separar_por_y():
+    from src.services.workout_parser import _split_por_y
+
+    assert _split_por_y(
+        "flexiones descanso 60s y abdominales descanso 90s"
+    ) == ["flexiones descanso 60s y abdominales descanso 90s"]
+
+
 def test_no_se_pierde_conector_intermedio():
     workout = parse_workout_prompt("4x8 sentadilla con salto")
     assert workout.blocks[0].exercises[0].name == "sentadilla con salto"
