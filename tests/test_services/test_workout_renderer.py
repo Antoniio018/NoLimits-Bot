@@ -195,3 +195,45 @@ def test_render_workout_pages_divide_ficha_larga(tmp_path, monkeypatch):
     assert len(paginas) > 1
     alturas = [Image.open(BytesIO(pagina)).height for pagina in paginas]
     assert all(altura <= 1600 for altura in alturas)
+
+
+def test_paginas_reparten_ejercicios_sin_perder_ni_duplicar(tmp_path, monkeypatch):
+    import src.services.workout_renderer as renderer
+    from src.models.workout import exercise_key
+
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+    capturadas = []
+
+    def falso(workout, image_paths=None):
+        capturadas.append((workout, dict(image_paths or {})))
+        return b"PNG"
+
+    monkeypatch.setattr(renderer, "render_workout_image", falso)
+    workout = parse_workout_prompt(
+        "Calentamiento: 10 min bici; Principal: "
+        + "; ".join(f"3x10 ejercicio {i}" for i in range(14))
+        + "; Core: 3x30s plancha"
+    )
+    rutas = {
+        exercise_key(b, e): f"/tmp/{b}-{e}.png"
+        for b, bloque in enumerate(workout.blocks)
+        for e in range(len(bloque.exercises))
+    }
+    ruta_por_nombre = {
+        ejercicio.name: rutas[exercise_key(b, e)]
+        for b, bloque in enumerate(workout.blocks)
+        for e, ejercicio in enumerate(bloque.exercises)
+    }
+
+    paginas = renderer.render_workout_pages(workout, rutas, max_height=1600)
+
+    assert len(paginas) == len(capturadas) > 1
+    nombres = [e.name for ficha, _ in capturadas for b in ficha.blocks for e in b.exercises]
+    esperados = [e.name for b in workout.blocks for e in b.exercises]
+    assert nombres == esperados
+    for ficha, rutas_ficha in capturadas:
+        for bi, bloque in enumerate(ficha.blocks):
+            for ei, ejercicio in enumerate(bloque.exercises):
+                assert rutas_ficha[exercise_key(bi, ei)] == ruta_por_nombre[ejercicio.name]
+    assert capturadas[0][0].title.endswith(f"(1/{len(capturadas)})")
+    assert capturadas[1][0].blocks[0].name == "Principal (cont.)"

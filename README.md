@@ -13,10 +13,10 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 |---|---:|---:|---:|---:|
 | Aplicación | 6 | 32 | 0 | 0 |
 | Handlers | 4 | 61 | 1 | 0 |
-| Servicios | 6 | 99 | 0 | 0 |
+| Servicios | 6 | 106 | 0 | 0 |
 | Modelos | 2 | 9 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
-| Tests | 22 | 271 | 0 | 0 |
+| Tests | 22 | 272 | 0 | 0 |
 | Infraestructura | 13 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -36,7 +36,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Coincidencias aproximadas visibles en preview y confirmación explícita.
 - Carga directa de imágenes reales desde Telegram en el panel admin.
 - Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.
-- Suite actual: 307 passed, 7 warnings informativos de PTB.
+- Suite actual: 308 passed, 7 warnings informativos de PTB.
 
 ### Mapa por archivo
 
@@ -56,7 +56,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `src/services/image_provider.py` | Servicios | Resolución de imágenes, caché plana, fuzzy, locks y proveedores | 58 | [x] Hecho | 0 |
 | `src/services/workout_images.py` | Servicios | Asignación de imágenes y alternativas a ejercicios | 12 | [x] Hecho | 0 |
 | `src/services/workout_parser.py` | Servicios | Parseo del prompt en modelo Workout | 11 | [x] Hecho | 0 |
-| `src/services/workout_renderer.py` | Servicios | Renderizado Pillow de previews y fichas finales | 9 | [x] Hecho | 0 |
+| `src/services/workout_renderer.py` | Servicios | Renderizado Pillow de previews y fichas finales | 16 | [x] Hecho | 0 |
 | `src/services/workout_templates.py` | Servicios | Carga validada, caché y búsqueda de plantillas de entrenamiento | 9 | [x] Hecho | 0 |
 | `src/models/__init__.py` | Modelos | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/models/workout.py` | Modelos | Modelos de ejercicio, bloque y entrenamiento | 9 | [x] Hecho | 0 |
@@ -79,7 +79,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_services/test_workout_images.py` | Tests | Tests de asignación y alternativas de imágenes | 10 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 36 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_parser_anexo_b.py` | Tests | Batería completa de casos del Anexo B para el parser | 40 | [x] Hecho | 0 |
-| `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 10 | [x] Hecho | 0 |
+| `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 11 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_templates.py` | Tests | Tests de validación y caché de plantillas TOML | 13 | [x] Hecho | 0 |
 | `tests/test_sesiones.py` | Tests | Tests de validación y recuperación de sesiones de /entreno | 5 | [x] Hecho | 0 |
 | `tests/test_utils/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
@@ -399,8 +399,15 @@ Estado: [x] Hecho
 - [x] Hecho `_logo_position()` — Calcula la posición del logo.
 - [x] Hecho `_paste_logo()` — Inserta el logo y avisa si falta.
 - [x] Hecho `render_assignment_preview()` — Genera la vista previa de asignaciones.
+- [x] Hecho `_ancho_contenido()` — Ancho útil del contenido, descontando el espacio del logo.
+- [x] Hecho `_MedidaBloque` — Alturas de cabecera y filas de un bloque.
+- [x] Hecho `_Medidas` — Alturas medidas de una ficha completa.
+- [x] Hecho `_Medidas.total()` — Altura total de contenido de la ficha.
+- [x] Hecho `_medir_ficha()` — Mide cabecera, bloques, filas y notas con las fuentes del dibujo.
 - [x] Hecho `render_workout_image()` — Renderiza fichas con límites y etiquetas de superserie.
-- [x] Hecho `render_workout_pages()` — Divide fichas largas en páginas PNG legibles de 1600 px.
+- [x] Hecho `_paginar()` — Reparte ejercicios completos entre páginas según la altura máxima.
+- [x] Hecho `_subfichas()` — Construye un Workout por página con las rutas de imagen reindexadas.
+- [x] Hecho `render_workout_pages()` — Reparte la ficha por ejercicios completos, con título y logo en cada página.
 
 #### `src/services/workout_templates.py`
 
@@ -834,6 +841,7 @@ Estado: [x] Hecho
 - [x] Hecho `test_render_assignment_preview_genera_png()` — Cubre render assignment preview genera png.
 - [x] Hecho `test_render_workout_image_usa_rutas_confirmadas()` — Cubre render workout image usa rutas confirmadas.
 - [x] Hecho `test_render_workout_pages_divide_ficha_larga()` — Cubre render workout pages divide ficha larga.
+- [x] Hecho `test_paginas_reparten_ejercicios_sin_perder_ni_duplicar()` — Cubre paginas reparten ejercicios sin perder ni duplicar.
 
 #### `tests/test_services/test_workout_templates.py`
 

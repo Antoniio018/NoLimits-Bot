@@ -5,13 +5,14 @@ from __future__ import annotations
 import io
 import logging
 import os
+from dataclasses import dataclass, replace
 from typing import List, Mapping, Sequence
 
 from PIL import Image, ImageDraw, ImageFont
 
 from src import config
 from src.club_palette import PALETTE, STYLE
-from src.models.workout import Workout, exercise_key
+from src.models.workout import Workout, WorkoutBlock, exercise_key
 from src.services.image_provider import resolve_exercise_image
 from src.services.workout_images import ExerciseImageAssignment
 from src.utils.fonts import load_font
@@ -243,6 +244,69 @@ def render_assignment_preview(assignments: Sequence[ExerciseImageAssignment]) ->
     return out.getvalue()
 
 
+def _ancho_contenido() -> int:
+    reservado = 0
+    logo_path = getattr(config, "RUTA_LOGO_CLUB", "")
+    if logo_path and os.path.exists(logo_path):
+        reservado = STYLE.logo_size[0] + 24
+    return STYLE.canvas_width - STYLE.canvas_padding * 2 - reservado
+
+
+@dataclass(frozen=True)
+class _MedidaBloque:
+    cabecera: int
+    filas: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class _Medidas:
+    cabecera: int
+    bloques: tuple[_MedidaBloque, ...]
+    notas: int
+
+    @property
+    def total(self) -> int:
+        bloques = sum(b.cabecera + sum(b.filas) + STYLE.section_spacing for b in self.bloques)
+        return self.cabecera + bloques + self.notas
+
+
+def _medir_ficha(workout: Workout) -> _Medidas:
+    """Alturas de cabecera, bloques, filas y notas, usando las mismas fuentes que el dibujo."""
+    padding = STYLE.canvas_padding
+    body_font = load_font(STYLE.font_body_size)
+    small_font = load_font(STYLE.font_small_size)
+    heading_font = load_font(STYLE.font_heading_size)
+    title_font = load_font(STYLE.font_title_size)
+    content_width = _ancho_contenido()
+    measure_img = Image.new("RGB", (STYLE.canvas_width, 200), PALETTE.background_rgb)
+    md = ImageDraw.Draw(measure_img)
+
+    _, _, y = _layout_cabecera(md, workout, title_font, small_font, content_width, padding)
+
+    thumb_w, thumb_h = STYLE.workout_exercise_thumb_size
+    text_w = content_width - thumb_w - 50
+    bloques: list[_MedidaBloque] = []
+    for block in workout.blocks:
+        cabecera = 48  # el dibujo avanza 48 px tras la etiqueta, sin ajustar el texto
+        if block.notes:
+            cabecera += _text_height(md, f"Nota: {block.notes}", small_font, content_width) + 4
+        filas: list[int] = []
+        for exercise in block.exercises:
+            details = "; ".join(exercise.summary_parts()) or "Sin detalles especificados"
+            text_h = _text_height(md, exercise.display_name, body_font, text_w)
+            text_h += 8 + _text_height(md, details, small_font, text_w)
+            filas.append(max(thumb_h, text_h) + 24 + 12)
+        bloques.append(_MedidaBloque(cabecera, tuple(filas)))
+
+    notas = 0
+    if workout.notes:
+        notas = _text_height(md, "Notas", heading_font, content_width) + 10
+        for note in workout.notes:
+            notas += _text_height(md, f"- {note}", small_font, content_width - 20) + 6
+        notas += STYLE.section_spacing
+    return _Medidas(y, tuple(bloques), notas)
+
+
 def render_workout_image(workout: Workout, image_paths: Mapping[str, str] | None = None) -> bytes:
     """Genera la ficha visual del entrenamiento usando las rutas confirmadas si se aportan."""
     width = STYLE.canvas_width
@@ -252,48 +316,10 @@ def render_workout_image(workout: Workout, image_paths: Mapping[str, str] | None
     heading_font = load_font(STYLE.font_heading_size)
     title_font = load_font(STYLE.font_title_size)
 
-    # Medición en un canvas temporal
-    measure_img = Image.new("RGB", (width, 200), PALETTE.background_rgb)
-    md = ImageDraw.Draw(measure_img)
-    logo_reserved = 0
-    logo_path = getattr(config, "RUTA_LOGO_CLUB", "")
-    if logo_path and os.path.exists(logo_path):
-        logo_reserved = STYLE.logo_size[0] + 24
-    content_width = width - padding * 2 - logo_reserved
-
-    _, _, y = _layout_cabecera(md, workout, title_font, small_font, content_width, padding)
-
+    medidas = _medir_ficha(workout)
+    content_width = _ancho_contenido()
     thumb_w, thumb_h = STYLE.workout_exercise_thumb_size
-    for block in workout.blocks:
-        block_label = block.name
-        block_meta = []
-        if block.format:
-            block_meta.append(block.format)
-        if block.time_limit:
-            block_meta.append(block.time_limit)
-        if block.rounds:
-            block_meta.append(f"{block.rounds} rondas")
-        if block_meta:
-            block_label += f" ({'; '.join(block_meta)})"
-        y += _text_height(md, block_label, heading_font, content_width) + 14
-        if block.notes:
-            y += _text_height(md, f"Nota: {block.notes}", small_font, content_width - 24) + 8
-        for exercise in block.exercises:
-            details = "; ".join(exercise.summary_parts()) or "Sin detalles especificados"
-            text_w = content_width - thumb_w - 50
-            text_h = _text_height(md, exercise.display_name, body_font, text_w)
-            text_h += 8 + _text_height(md, details, small_font, text_w)
-            row_h = max(thumb_h, text_h) + 24
-            y += row_h + 12
-        y += STYLE.section_spacing
-
-    if workout.notes:
-        y += _text_height(md, "Notas", heading_font, content_width) + 10
-        for note in workout.notes:
-            y += _text_height(md, f"- {note}", small_font, content_width - 20) + 6
-        y += STYLE.section_spacing
-
-    height = max(y + padding, 600)
+    height = max(medidas.total + padding, 600)
     img = Image.new("RGB", (width, height), PALETTE.background_rgb)
     draw = ImageDraw.Draw(img)
 
@@ -416,26 +442,84 @@ def render_workout_image(workout: Workout, image_paths: Mapping[str, str] | None
     return out.getvalue()
 
 
+def _paginar(medidas: _Medidas, max_height: int) -> list[list[tuple[int, int]]]:
+    """Reparte (bloque, ejercicio) en páginas sin partir ninguna tarjeta."""
+    presupuesto = max_height - STYLE.canvas_padding - 24
+    paginas: list[list[tuple[int, int]]] = [[]]
+    usado = medidas.cabecera
+    bloque_actual: int | None = None
+    for b, bloque in enumerate(medidas.bloques):
+        entrada = bloque.cabecera + STYLE.section_spacing
+        for e, fila in enumerate(bloque.filas):
+            extra = 0 if bloque_actual == b else entrada
+            if paginas[-1] and usado + extra + fila > presupuesto:
+                paginas.append([])
+                usado = medidas.cabecera
+                bloque_actual = None
+                extra = entrada
+            paginas[-1].append((b, e))
+            usado += extra + fila
+            bloque_actual = b
+    if medidas.notas and paginas[-1] and usado + medidas.notas > presupuesto:
+        paginas.append([])  # las notas finales no caben: página solo de notas
+    return paginas
+
+
+def _subfichas(
+    workout: Workout,
+    paginas: list[list[tuple[int, int]]],
+    image_paths: Mapping[str, str] | None,
+) -> list[tuple[Workout, dict[str, str]]]:
+    """Construye un Workout por página, con las rutas de imagen reindexadas."""
+    resultado: list[tuple[Workout, dict[str, str]]] = []
+    mostrados: set[int] = set()
+    total = len(paginas)
+    for numero, seleccion in enumerate(paginas, start=1):
+        por_bloque: dict[int, list[int]] = {}
+        for b, e in seleccion:
+            por_bloque.setdefault(b, []).append(e)
+        bloques: list[WorkoutBlock] = []
+        rutas: dict[str, str] = {}
+        for b, indices in por_bloque.items():
+            origen = workout.blocks[b]
+            continuacion = b in mostrados
+            mostrados.add(b)
+            nuevo_b = len(bloques)
+            bloques.append(
+                replace(
+                    origen,
+                    name=f"{origen.name} (cont.)" if continuacion else origen.name,
+                    notes=None if continuacion else origen.notes,
+                    exercises=[origen.exercises[e] for e in indices],
+                )
+            )
+            for nuevo_e, e in enumerate(indices):
+                ruta = (image_paths or {}).get(exercise_key(b, e))
+                if ruta:
+                    rutas[exercise_key(nuevo_b, nuevo_e)] = ruta
+        ficha = replace(
+            workout,
+            title=f"{workout.title} ({numero}/{total})",
+            blocks=bloques,
+            notes=list(workout.notes) if numero == total else [],
+        )
+        resultado.append((ficha, rutas))
+    return resultado
+
+
 def render_workout_pages(
     workout: Workout,
     image_paths: Mapping[str, str] | None = None,
     max_height: int = 1600,
 ) -> list[bytes]:
-    """Renderiza una ficha completa y la divide en páginas Telegram legibles."""
+    """Renderiza la ficha; si no cabe en max_height, la reparte por ejercicios completos."""
     if max_height < 600:
         raise ValueError("La altura máxima de página debe ser al menos 600 px.")
 
-    completa = render_workout_image(workout, image_paths)
-    with Image.open(io.BytesIO(completa)) as imagen:
-        if imagen.height <= max_height:
-            return [completa]
-
-        paginas: list[bytes] = []
-        for inicio in range(0, imagen.height, max_height):
-            recorte = imagen.crop(
-                (0, inicio, imagen.width, min(inicio + max_height, imagen.height))
-            )
-            salida = io.BytesIO()
-            recorte.convert("RGB").save(salida, format="PNG")
-            paginas.append(salida.getvalue())
-        return paginas
+    paginas = _paginar(_medir_ficha(workout), max_height)
+    if len(paginas) <= 1:
+        return [render_workout_image(workout, image_paths)]
+    return [
+        render_workout_image(ficha, rutas)
+        for ficha, rutas in _subfichas(workout, paginas, image_paths)
+    ]
