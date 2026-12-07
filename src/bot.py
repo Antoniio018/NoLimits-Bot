@@ -10,13 +10,11 @@ from telegram.ext import (
     CallbackQueryHandler,
     CommandHandler,
     MessageHandler,
-    PersistenceInput,
-    PicklePersistence,
     filters,
 )
 
 from src import config
-from src.handlers.admin import construir_conversacion_admin
+from src.handlers.admin import callback_admin_caducado, construir_conversacion_admin
 from src.handlers.entreno import callback_entreno_caducado, construir_conversacion_entreno
 from src.handlers.start import cmd_help, cmd_start, cmd_text_message
 from src.utils.telegram import configurar_menu_comandos
@@ -33,6 +31,12 @@ def registrar_handlers(app: Application) -> None:
         CallbackQueryHandler(
             callback_entreno_caducado,
             pattern=r"^ent::",
+        )
+    )
+    app.add_handler(
+        CallbackQueryHandler(
+            callback_admin_caducado,
+            pattern=r"^admin::",
         )
     )
     app.add_handler(
@@ -72,16 +76,6 @@ def verificar_escritura_assets() -> None:
 
 
 def construir_app() -> Application:
-    persistence = PicklePersistence(
-        filepath=config.RUTA_PERSISTENCIA,
-        store_data=PersistenceInput(
-            bot_data=False,
-            chat_data=False,
-            user_data=True,
-            callback_data=False,
-        ),
-        on_flush=False,
-    )
     app = (
         Application.builder()
         .token(config.TOKEN)
@@ -90,7 +84,6 @@ def construir_app() -> Application:
         .write_timeout(60)
         .connect_timeout(10)
         .pool_timeout(10)
-        .persistence(persistence)
         .build()
     )
     if app.job_queue is None:
@@ -101,19 +94,6 @@ def construir_app() -> Application:
     registrar_handlers(app)
     app.add_error_handler(manejar_error)
     return app
-
-
-def _cuarentenar_persistencia_corrupt(exc: Exception) -> None:
-    ruta = config.RUTA_PERSISTENCIA
-    if not os.path.exists(ruta):
-        return
-    destino = f"{ruta}.corrupt-{int(time.time())}"
-    try:
-        os.replace(ruta, destino)
-    except OSError:
-        logger.exception("No se pudo mover la persistencia corrupta %s", ruta)
-        return
-    logger.error("Persistencia corrupta %s movida a %s", ruta, destino, exc_info=exc)
 
 
 def escribir_latido() -> None:
@@ -182,16 +162,7 @@ async def arrancar_app() -> None:
     verificar_escritura_assets()
 
     app = construir_app()
-    try:
-        await app.initialize()
-    except (TypeError, OSError) as exc:
-        logger.error(
-            "No se pudo leer la persistencia; se reintentará sin el archivo corrupto",
-            exc_info=exc,
-        )
-        _cuarentenar_persistencia_corrupt(exc)
-        app = construir_app()
-        await app.initialize()
+    await app.initialize()
 
     try:
         await configurar_menu_comandos(app)

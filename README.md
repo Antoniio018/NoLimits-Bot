@@ -11,12 +11,12 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 
 | Área | Archivos | Hechos | Parciales | Pendientes |
 |---|---:|---:|---:|---:|
-| Aplicación | 6 | 33 | 0 | 0 |
-| Handlers | 4 | 60 | 1 | 0 |
+| Aplicación | 6 | 32 | 0 | 0 |
+| Handlers | 4 | 61 | 1 | 0 |
 | Servicios | 6 | 99 | 0 | 0 |
 | Modelos | 2 | 8 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
-| Tests | 22 | 274 | 0 | 0 |
+| Tests | 22 | 270 | 0 | 0 |
 | Infraestructura | 13 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -29,7 +29,6 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Paginación, asyncio.to_thread y límites de texto, botones y nombres.
 - Escritura atómica, filelock y regeneración segura de imágenes.
 - Validación de configuración y comprobación de directorios escribibles.
-- Persistencia versionada: sesiones incompatibles se descartan y pickle corrupto se cuarentena.
 - Límites de prompt, bloques y ejercicios en /entreno antes de renderizar.
 - Modo ai explícito como solo caché y paleta leída desde config validado.
 - Placeholders aislados, imágenes reales archivadas y parser de unidades y pesos pegados.
@@ -37,7 +36,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Coincidencias aproximadas visibles en preview y confirmación explícita.
 - Carga directa de imágenes reales desde Telegram en el panel admin.
 - Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.
-- Suite actual: 297 passed, 7 warnings informativos de PTB.
+- Suite actual: 306 passed, 7 warnings informativos de PTB.
 
 ### Mapa por archivo
 
@@ -45,12 +44,12 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 |---|---|---|---:|---|---:|
 | `main.py` | Aplicación | Entry point que delega en src.bot y propaga el código de salida | 0 | [x] Hecho | 0 |
 | `src/__init__.py` | Aplicación | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `src/bot.py` | Aplicación | Bootstrap, registro de handlers, heartbeat y apagado | 12 | [x] Hecho | 0 |
+| `src/bot.py` | Aplicación | Bootstrap, registro de handlers, heartbeat y apagado | 11 | [x] Hecho | 0 |
 | `src/club_palette.py` | Aplicación | Paletas HEX y estilo visual del club | 13 | [x] Hecho | 0 |
 | `src/config.py` | Aplicación | Variables de entorno, rutas, validación y logging | 6 | [x] Hecho | 0 |
 | `src/health.py` | Aplicación | Healthcheck local basado en el heartbeat | 2 | [x] Hecho | 0 |
 | `src/handlers/__init__.py` | Handlers | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `src/handlers/admin.py` | Handlers | Panel de administración, estado, listado y regeneración | 23 | [x] Hecho | 0 |
+| `src/handlers/admin.py` | Handlers | Panel de administración, estado, listado y regeneración | 24 | [x] Hecho | 0 |
 | `src/handlers/entreno.py` | Handlers | Flujo de generación, corrección y envío de entrenamientos | 34 | [x] Hecho | 1 |
 | `src/handlers/start.py` | Handlers | Comandos start y help y botones del teclado principal | 4 | [x] Hecho | 0 |
 | `src/services/__init__.py` | Servicios | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
@@ -67,14 +66,13 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `src/utils/telegram.py` | Utils | Reintentos Telegram, teclados, menú y respuestas seguras | 7 | [x] Hecho | 0 |
 | `tests/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/conftest.py` | Tests | Fábricas y fixtures compartidas de Telegram | 8 | [x] Hecho | 0 |
-| `tests/test_bot.py` | Tests | Tests de handlers, escritura, heartbeat, errores y códigos de salida | 13 | [x] Hecho | 0 |
+| `tests/test_bot.py` | Tests | Tests de handlers, escritura, heartbeat, errores y códigos de salida | 15 | [x] Hecho | 0 |
 | `tests/test_config.py` | Tests | Tests de validación de configuración y logging | 14 | [x] Hecho | 0 |
 | `tests/test_handlers/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_handlers/test_admin.py` | Tests | Tests del panel de administración | 25 | [x] Hecho | 0 |
 | `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 30 | [x] Hecho | 0 |
 | `tests/test_handlers/test_start_help.py` | Tests | Tests de start, help y teclado principal | 5 | [x] Hecho | 0 |
 | `tests/test_health.py` | Tests | Tests del healthcheck | 5 | [x] Hecho | 0 |
-| `tests/test_persistence.py` | Tests | Tests de versionado de sesiones, recuperación de pickle corrupto y reintento de arranque | 11 | [x] Hecho | 0 |
 | `tests/test_readme_status.py` | Tests | Tests de coherencia del bloque de estado del README | 3 | [x] Hecho | 0 |
 | `tests/test_services/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_services/test_image_provider.py` | Tests | Tests de caché, fuzzy, locks y regeneración de imágenes | 29 | [x] Hecho | 0 |
@@ -83,6 +81,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_services/test_workout_parser_anexo_b.py` | Tests | Batería completa de casos del Anexo B para el parser | 40 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 10 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_templates.py` | Tests | Tests de validación y caché de plantillas TOML | 13 | [x] Hecho | 0 |
+| `tests/test_sesiones.py` | Tests | Tests de validación y recuperación de sesiones de /entreno | 5 | [x] Hecho | 0 |
 | `tests/test_utils/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_utils/test_auth.py` | Tests | Tests de autorización real | 6 | [x] Hecho | 0 |
 | `tests/test_utils/test_fonts.py` | Tests | Tests de carga cacheada y fuente empaquetada | 2 | [x] Hecho | 0 |
@@ -128,17 +127,16 @@ Rol: Bootstrap, registro de handlers, heartbeat y apagado
 
 Estado: [x] Hecho
 
-- [x] Hecho `registrar_handlers()` — Registra start, help, entreno, admin y el handler de texto privado.
+- [x] Hecho `registrar_handlers()` — Registra comandos, conversaciones y callbacks huérfanos de entreno y admin.
 - [x] Hecho `_verificar_directorio_escribible()` — Comprueba escritura con archivo temporal y error legible.
 - [x] Hecho `verificar_escritura_datos()` — Valida data antes del arranque.
 - [x] Hecho `verificar_escritura_assets()` — Valida la carpeta de imágenes solo en modo mock.
-- [x] Hecho `construir_app()` — Construye la Application con persistencia on_flush=False.
-- [x] Hecho `_cuarentenar_persistencia_corrupt()` — Mueve el pickle corrupto a un archivo .corrupt- antes de reintentar.
+- [x] Hecho `construir_app()` — Construye la Application sin persistencia; las sesiones viven en memoria.
 - [x] Hecho `escribir_latido()` — Escribe data/heartbeat para el healthcheck.
 - [x] Hecho `eliminar_latido()` — Borra el heartbeat al apagar.
 - [x] Hecho `actualizar_latido()` — Job que refresca el heartbeat cada 60 s.
 - [x] Hecho `manejar_error()` — Error global con logging y aviso al usuario.
-- [x] Hecho `arrancar_app()` — Arranca con persistencia saneada y gestiona señales y apagado.
+- [x] Hecho `arrancar_app()` — Arranca la aplicación, registra heartbeat y gestiona señales y apagado.
 - [x] Hecho `main()` — Devuelve 0 o 1 y captura KeyboardInterrupt.
 
 #### `src/club_palette.py`
@@ -207,6 +205,7 @@ Estado: [x] Hecho
 - [x] Hecho `_teclado_lista()` — Construye paginación de 30 imágenes.
 - [x] Hecho `_imagenes_en_cache()` — Lista imágenes en caché fuera del bucle de eventos.
 - [x] Hecho `cmd_admin()` — Abre el panel para administradores.
+- [x] Hecho `callback_admin_caducado()` — Responde callbacks huérfanos del panel tras reiniciar el bot.
 - [x] Hecho `admin_estado()` — Muestra estado sin secretos, modo, caché y pendientes.
 - [x] Hecho `admin_listar()` — Lista imágenes paginadas con nombres recortados.
 - [x] Hecho `admin_pendientes()` — Resume los ejercicios sin imagen real registrados.
@@ -532,6 +531,8 @@ Estado: [x] Hecho
 - [x] Hecho `test_main_devuelve_cero_si_arranca_correctamente()` — Cubre main devuelve cero si arranca correctamente.
 - [x] Hecho `test_main_devuelve_uno_si_falla_el_arranque()` — Cubre main devuelve uno si falla el arranque.
 - [x] Hecho `test_main_devuelve_cero_si_interrumpen()` — Cubre main devuelve cero si interrumpen.
+- [x] Hecho `test_construir_app_no_usa_persistencia()` — Cubre construir app no usa persistencia.
+- [x] Hecho `test_arrancar_app_ciclo_normal_registra_heartbeat_y_apaga()` — Cubre arrancar app ciclo normal registra heartbeat y apaga.
 
 #### `tests/test_config.py`
 
@@ -654,24 +655,6 @@ Estado: [x] Hecho
 - [x] Hecho `test_latido_inexistente_no_es_vigente()` — Cubre latido inexistente no es vigente.
 - [x] Hecho `test_main_usa_ruta_configurada()` — Cubre main usa ruta configurada.
 - [x] Hecho `test_main_devuelve_error_si_latido_es_antiguo()` — Cubre main devuelve error si latido es antiguo.
-
-#### `tests/test_persistence.py`
-
-Rol: Tests de versionado de sesiones, recuperación de pickle corrupto y reintento de arranque
-
-Estado: [x] Hecho
-
-- [x] Hecho `_workout()` — Cubre  workout.
-- [x] Hecho `_sesion()` — Cubre  sesion.
-- [x] Hecho `test_sesion_actual_es_valida()` — Cubre sesion actual es valida.
-- [x] Hecho `test_campo_load_nuevo_es_compatible_con_sesiones_existentes()` — Cubre campo load nuevo es compatible con sesiones existentes.
-- [x] Hecho `test_ejercicio_persistido_sin_campos_superserie_conserva_compatibilidad()` — Cubre ejercicio persistido sin campos superserie conserva compatibilidad.
-- [x] Hecho `test_sesion_sin_version_se_descarta_al_recuperarla()` — Cubre sesion sin version se descarta al recuperarla.
-- [x] Hecho `test_mapa_de_sesiones_con_tipo_inesperado_se_reinicia()` — Cubre mapa de sesiones con tipo inesperado se reinicia.
-- [x] Hecho `test_cuarentena_pickle_corrupto()` — Cubre cuarentena pickle corrupto.
-- [x] Hecho `test_construir_app_usa_persistencia_con_escrituras_periodicas()` — Cubre construir app usa persistencia con escrituras periodicas.
-- [x] Hecho `test_arrancar_app_cuarentena_pickle_y_reintenta()` — Cubre arrancar app cuarentena pickle y reintenta.
-- [x] Hecho `test_arrancar_app_ciclo_normal_registra_heartbeat_y_apaga()` — Cubre arrancar app ciclo normal registra heartbeat y apaga.
 
 #### `tests/test_readme_status.py`
 
@@ -869,6 +852,18 @@ Estado: [x] Hecho
 - [x] Hecho `test_aplicar_plantilla_conserva_y_distribuye_en_orden_ejercicios_por_y()` — Cubre aplicar plantilla conserva y distribuye en orden ejercicios por y.
 - [x] Hecho `test_aplicar_plantilla_respeta_cabecera_y_metadatos_existentes()` — Cubre aplicar plantilla respeta cabecera y metadatos existentes.
 - [x] Hecho `test_aplicar_plantilla_elimina_bloques_vacios_y_recalcula_claves()` — Cubre aplicar plantilla elimina bloques vacios y recalcula claves.
+
+#### `tests/test_sesiones.py`
+
+Rol: Tests de validación y recuperación de sesiones de /entreno
+
+Estado: [x] Hecho
+
+- [x] Hecho `_workout()` — Cubre  workout.
+- [x] Hecho `_sesion()` — Cubre  sesion.
+- [x] Hecho `test_sesion_actual_es_valida()` — Cubre sesion actual es valida.
+- [x] Hecho `test_sesion_sin_version_se_descarta_al_recuperarla()` — Cubre sesion sin version se descarta al recuperarla.
+- [x] Hecho `test_mapa_de_sesiones_con_tipo_inesperado_se_reinicia()` — Cubre mapa de sesiones con tipo inesperado se reinicia.
 
 #### `tests/test_utils/__init__.py`
 
@@ -1081,11 +1076,13 @@ Para superseries, marca cada ejercicio con `A1)`, `A1.` o `A1:` y su pareja con 
 
 El bot responde con el entrenamiento estructurado y una imagen PNG con una tarjeta por bloque. Cada ejercicio usa su imagen de la librería local si existe, con normalización de mayúsculas/acentos y matching difuso; si no, se genera una imagen mock con la paleta del club (modo `mock`). Los botones persistentes son **🤖 Generar entrenamiento** y **❓ Ayuda**.
 
+Las sesiones activas de `/entreno` viven solo en memoria y se descartan al reiniciar el bot.
+
 ### Panel de administración
 
 `/admin` abre un menú inline con:
 
-- **📊 Estado**: proveedor de imágenes configurado, número y tamaño de imágenes en caché, paleta, logo, persistencia y número de usuarios. No muestra tokens ni claves de API.
+- **📊 Estado**: proveedor de imágenes configurado, número y tamaño de imágenes en caché, paleta, logo y número de usuarios. No muestra tokens ni claves de API.
 - **🖼️ Listar imágenes**: nombres de archivo de la librería local, todos en una carpeta plana.
 - **🔄 Regenerar imagen**: pide el nombre de un ejercicio, elimina su imagen exacta bajo `filelock` y genera un PNG con nombre normalizado. Acepta pistas de grupo, por ejemplo `pecho press banca`. Solo disponible con `IMAGE_PROVIDER_MODE=mock`; en `cache_only` se rechaza para no borrar imágenes aportadas manualmente.
 - **Cerrar** o `/cancel`: termina el panel.
@@ -1125,8 +1122,7 @@ NoLimitsBot/
 ├── assets/branding/            # Logo del club
 ├── assets/fonts/               # DejaVuSans.ttf libre, usada por Pillow
 ├── assets/templates.toml       # Plantillas de sesión editables
-└── data/                       # Estado persistente (volumen en Docker/NAS)
-    ├── bot_data.pickle         # Estado de usuarios (PicklePersistence)
+└── data/                       # Datos y assets locales (volumen en Docker/NAS)
     └── assets/exercises/       # Librería plana solo PNG: <grupo>__<ejercicio>.png | <ejercicio>.png
         └── webp/               # Archivo histórico de WebP (no se lee)
 ```

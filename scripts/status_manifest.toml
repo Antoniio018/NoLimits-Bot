@@ -8,7 +8,6 @@ highlights = [
     "Paginación, asyncio.to_thread y límites de texto, botones y nombres.",
     "Escritura atómica, filelock y regeneración segura de imágenes.",
     "Validación de configuración y comprobación de directorios escribibles.",
-    "Persistencia versionada: sesiones incompatibles se descartan y pickle corrupto se cuarentena.",
     "Límites de prompt, bloques y ejercicios en /entreno antes de renderizar.",
     "Modo ai explícito como solo caché y paleta leída desde config validado.",
     "Placeholders aislados, imágenes reales archivadas y parser de unidades y pesos pegados.",
@@ -16,7 +15,7 @@ highlights = [
     "Coincidencias aproximadas visibles en preview y confirmación explícita.",
     "Carga directa de imágenes reales desde Telegram en el panel admin.",
     "Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.",
-    "Suite actual: 297 passed, 7 warnings informativos de PTB.",
+    "Suite actual: 306 passed, 7 warnings informativos de PTB.",
 ]
 global_pending = [
     "Renormalizar finales de línea existentes con git add --renormalize . si se autoriza.",
@@ -70,17 +69,16 @@ pending = [
 ]
 
 [files."src/bot.py".symbols]
-registrar_handlers = { status = "done", note = "Registra start, help, entreno, admin y el handler de texto privado." }
+registrar_handlers = { status = "done", note = "Registra comandos, conversaciones y callbacks huérfanos de entreno y admin." }
 _verificar_directorio_escribible = { status = "done", note = "Comprueba escritura con archivo temporal y error legible." }
 verificar_escritura_datos = { status = "done", note = "Valida data antes del arranque." }
 verificar_escritura_assets = { status = "done", note = "Valida la carpeta de imágenes solo en modo mock." }
-construir_app = { status = "done", note = "Construye la Application con persistencia on_flush=False." }
-_cuarentenar_persistencia_corrupt = { status = "done", note = "Mueve el pickle corrupto a un archivo .corrupt- antes de reintentar." }
+construir_app = { status = "done", note = "Construye la Application sin persistencia; las sesiones viven en memoria." }
 escribir_latido = { status = "done", note = "Escribe data/heartbeat para el healthcheck." }
 eliminar_latido = { status = "done", note = "Borra el heartbeat al apagar." }
 actualizar_latido = { status = "done", note = "Job que refresca el heartbeat cada 60 s." }
 manejar_error = { status = "done", note = "Error global con logging y aviso al usuario." }
-arrancar_app = { status = "done", note = "Arranca con persistencia saneada y gestiona señales y apagado." }
+arrancar_app = { status = "done", note = "Arranca la aplicación, registra heartbeat y gestiona señales y apagado." }
 main = { status = "done", note = "Devuelve 0 o 1 y captura KeyboardInterrupt." }
 
 [files."src/club_palette.py"]
@@ -139,6 +137,7 @@ _pagina_de = { status = "done", note = "Parsea el índice de paginación del cal
 _teclado_lista = { status = "done", note = "Construye paginación de 30 imágenes." }
 _imagenes_en_cache = { status = "done", note = "Lista imágenes en caché fuera del bucle de eventos." }
 cmd_admin = { status = "done", note = "Abre el panel para administradores." }
+callback_admin_caducado = { status = "done", note = "Responde callbacks huérfanos del panel tras reiniciar el bot." }
 admin_estado = { status = "done", note = "Muestra estado sin secretos, modo, caché y pendientes." }
 admin_listar = { status = "done", note = "Lista imágenes paginadas con nombres recortados." }
 admin_pendientes = { status = "done", note = "Resume los ejercicios sin imagen real registrados." }
@@ -483,9 +482,9 @@ role = "Tests del healthcheck"
 status = "done"
 pending = []
 
-[files."tests/test_persistence.py"]
+[files."tests/test_sesiones.py"]
 area = "Tests"
-role = "Tests de versionado de sesiones, recuperación de pickle corrupto y reintento de arranque"
+role = "Tests de validación y recuperación de sesiones de /entreno"
 status = "done"
 pending = []
 

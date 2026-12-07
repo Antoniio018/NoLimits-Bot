@@ -126,6 +126,17 @@ async def cmd_admin(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     return MENU_ADMIN
 
 
+async def callback_admin_caducado(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Responde callbacks del panel que quedaron huérfanos tras reiniciar el bot."""
+    query = update.callback_query
+    if query is not None:
+        await safe_answer(
+            query,
+            "El panel caducó al reiniciar el bot. Usa /admin de nuevo.",
+            show_alert=True,
+        )
+
+
 async def admin_estado(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     query = update.callback_query
     if not usuario_admin(update):
@@ -136,10 +147,7 @@ async def admin_estado(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
     imagenes = await asyncio.to_thread(_imagenes_en_cache)
     total_sin_imagen, _ = await asyncio.to_thread(resumen_ejercicios_sin_imagen, 0)
     total_kb = sum(imagen.size for imagen in imagenes) // 1024
-    logo_existe, persistencia_existe = await asyncio.gather(
-        asyncio.to_thread(os.path.exists, config.RUTA_LOGO_CLUB),
-        asyncio.to_thread(os.path.exists, config.RUTA_PERSISTENCIA),
-    )
+    logo_existe = await asyncio.to_thread(os.path.exists, config.RUTA_LOGO_CLUB)
     modo = (config.IMAGE_PROVIDER_MODE or "mock").strip().lower()
     if modo == "ai":
         modo = "ai (OpenAI-compatible)"
@@ -151,7 +159,6 @@ async def admin_estado(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
         f"Ejercicios sin imagen real: {total_sin_imagen}\n"
         f"Paleta: {config.CLUB_PALETTE}\n"
         f"Logo del club: {'OK' if logo_existe else 'no encontrado'}\n"
-        f"Persistencia: {'OK' if persistencia_existe else 'sin archivo'}\n"
         f"Usuarios autorizados: {len(config.USUARIOS_AUTORIZADOS)} "
         f"| administradores: {len(config.USUARIOS_ADMIN)}"
     )

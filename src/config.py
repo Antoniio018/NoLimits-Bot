@@ -38,7 +38,6 @@ REPLY_ON_UNAUTHORIZED = os.getenv("REPLY_ON_UNAUTHORIZED", "false").strip().lowe
 }
 
 RUTA_DATA = os.path.join(BASE_DIR, "data")
-RUTA_PERSISTENCIA = os.path.join(RUTA_DATA, "bot_data.pickle")
 RUTA_EJERCICIOS_SIN_IMAGEN = os.path.join(RUTA_DATA, "ejercicios_sin_imagen.jsonl")
 RUTA_LATIDO = os.path.join(RUTA_DATA, "heartbeat")
 LIMITE_BLOQUES = 6

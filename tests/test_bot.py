@@ -1,3 +1,6 @@
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
 import pytest
 from telegram.ext import (
     Application,
@@ -27,7 +30,8 @@ from tests.conftest import (
 )
 
 
-def test_bot_registra_solo_comandos_de_generacion_y_admin():
+@pytest.mark.asyncio
+async def test_bot_registra_solo_comandos_de_generacion_y_admin():
     app = Application.builder().token("123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi").build()
 
     registrar_handlers(app)
@@ -48,8 +52,22 @@ def test_bot_registra_solo_comandos_de_generacion_y_admin():
     callbacks_sueltos = [
         handler for handler in handlers if isinstance(handler, CallbackQueryHandler)
     ]
-    assert len(callbacks_sueltos) == 1
+    assert len(callbacks_sueltos) == 2
+    assert {handler.pattern.pattern for handler in callbacks_sueltos} == {
+        r"^ent::",
+        r"^admin::",
+    }
     assert sum(isinstance(handler, MessageHandler) for handler in handlers) == 1
+
+    admin_fallback = next(
+        handler for handler in callbacks_sueltos if handler.pattern.pattern == r"^admin::"
+    )
+    query = make_fake_query("admin::estado")
+    update = make_fake_update(callback_query=query)
+    await admin_fallback.callback(update, make_fake_context())
+
+    assert query.answered
+    assert "reiniciar" in query.answer.await_args.args[0].lower()
 
 
 def test_conversaciones_declaran_per_message_false():
@@ -166,3 +184,61 @@ def test_main_devuelve_cero_si_interrumpen(monkeypatch):
     monkeypatch.setattr(bot_module, "arrancar_app", interrumpir)
 
     assert main() == 0
+
+
+def test_construir_app_no_usa_persistencia(monkeypatch):
+    monkeypatch.setattr(config, "TOKEN", "123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi")
+
+    app = bot_module.construir_app()
+
+    assert app.persistence is None
+
+
+@pytest.mark.asyncio
+async def test_arrancar_app_ciclo_normal_registra_heartbeat_y_apaga(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "TOKEN", "123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi")
+    monkeypatch.setattr(config, "RUTA_DATA", str(tmp_path))
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path))
+    monkeypatch.setattr(config, "RUTA_LATIDO", str(tmp_path / "heartbeat"))
+    monkeypatch.setattr(config, "configurar_logging", lambda: None)
+    monkeypatch.setattr(config, "validar_configuracion", lambda: None)
+    monkeypatch.setattr(bot_module, "verificar_escritura_datos", lambda: None)
+    monkeypatch.setattr(bot_module, "verificar_escritura_assets", lambda: None)
+
+    app = SimpleNamespace(
+        initialize=AsyncMock(),
+        bot=SimpleNamespace(delete_webhook=AsyncMock()),
+        start=AsyncMock(),
+        stop=AsyncMock(),
+        shutdown=AsyncMock(),
+        updater=SimpleNamespace(start_polling=AsyncMock(), stop=AsyncMock()),
+        job_queue=SimpleNamespace(run_repeating=Mock()),
+    )
+    monkeypatch.setattr(bot_module, "construir_app", lambda: app)
+    monkeypatch.setattr(bot_module, "configurar_menu_comandos", AsyncMock())
+
+    class EventoInmediato:
+        def set(self):
+            return None
+
+        async def wait(self):
+            return None
+
+    monkeypatch.setattr(
+        bot_module,
+        "asyncio",
+        SimpleNamespace(
+            Event=EventoInmediato,
+            get_running_loop=lambda: SimpleNamespace(add_signal_handler=lambda *_: None),
+        ),
+    )
+
+    await bot_module.arrancar_app()
+
+    app.initialize.assert_awaited_once()
+    app.start.assert_awaited_once()
+    app.updater.start_polling.assert_awaited_once_with(drop_pending_updates=True)
+    app.updater.stop.assert_awaited_once()
+    app.stop.assert_awaited_once()
+    app.shutdown.assert_awaited_once()
+    assert not (tmp_path / "heartbeat").exists()

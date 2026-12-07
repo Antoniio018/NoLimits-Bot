@@ -67,6 +67,7 @@ async def test_admin_estado_muestra_modo_sin_secretos(monkeypatch):
     texto = " ".join(msg.texts)
     assert estado == admin_module.MENU_ADMIN
     assert "Proveedor de imágenes: mock" in texto
+    assert "Persistencia:" not in texto
     assert "clave-que-no-debe-aparecer" not in texto
     assert query.answered
 
