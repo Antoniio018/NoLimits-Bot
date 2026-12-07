@@ -15,7 +15,7 @@ highlights = [
     "Coincidencias aproximadas visibles en preview y confirmación explícita.",
     "Carga directa de imágenes reales desde Telegram en el panel admin.",
     "Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.",
-    "Suite actual: 306 passed, 7 warnings informativos de PTB.",
+    "Suite actual: 307 passed, 7 warnings informativos de PTB.",
 ]
 global_pending = [
     "Renormalizar finales de línea existentes con git add --renormalize . si se autoriza.",
@@ -237,6 +237,7 @@ Exercise = { status = "done", note = "Modelo de ejercicio con datos opcionales d
 "Exercise.display_name" = { status = "done", note = "Añade la etiqueta A1/A2 al nombre si pertenece a una superserie." }
 "Exercise.to_telegram_line" = { status = "done", note = "Formatea una línea de Telegram con su etiqueta de superserie." }
 WorkoutBlock = { status = "done", note = "Modelo de bloque de entrenamiento." }
+"WorkoutBlock.header" = { status = "done", note = "Etiqueta de cabecera con formato, límite y rondas." }
 Workout = { status = "done", note = "Modelo de entrenamiento." }
 "Workout.to_telegram_text" = { status = "done", note = "Formatea el entrenamiento completo para Telegram." }
 

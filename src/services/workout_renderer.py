@@ -321,16 +321,7 @@ def render_workout_image(workout: Workout, image_paths: Mapping[str, str] | None
             outline=PALETTE.border_rgb,
             width=1,
         )
-        block_label = block.name
-        block_meta = []
-        if block.format:
-            block_meta.append(block.format)
-        if block.time_limit:
-            block_meta.append(block.time_limit)
-        if block.rounds:
-            block_meta.append(f"{block.rounds} rondas")
-        if block_meta:
-            block_label += f" ({'; '.join(block_meta)})"
+        block_label = block.header()
         draw.text((padding, y - 2), block_label, fill=PALETTE.primary_rgb, font=heading_font)
         y += 48
         if block.notes:

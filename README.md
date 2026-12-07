@@ -14,9 +14,9 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | Aplicación | 6 | 32 | 0 | 0 |
 | Handlers | 4 | 61 | 1 | 0 |
 | Servicios | 6 | 99 | 0 | 0 |
-| Modelos | 2 | 8 | 0 | 0 |
+| Modelos | 2 | 9 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
-| Tests | 22 | 270 | 0 | 0 |
+| Tests | 22 | 271 | 0 | 0 |
 | Infraestructura | 13 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -36,7 +36,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Coincidencias aproximadas visibles en preview y confirmación explícita.
 - Carga directa de imágenes reales desde Telegram en el panel admin.
 - Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.
-- Suite actual: 306 passed, 7 warnings informativos de PTB.
+- Suite actual: 307 passed, 7 warnings informativos de PTB.
 
 ### Mapa por archivo
 
@@ -59,7 +59,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `src/services/workout_renderer.py` | Servicios | Renderizado Pillow de previews y fichas finales | 9 | [x] Hecho | 0 |
 | `src/services/workout_templates.py` | Servicios | Carga validada, caché y búsqueda de plantillas de entrenamiento | 9 | [x] Hecho | 0 |
 | `src/models/__init__.py` | Modelos | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `src/models/workout.py` | Modelos | Modelos de ejercicio, bloque y entrenamiento | 8 | [x] Hecho | 0 |
+| `src/models/workout.py` | Modelos | Modelos de ejercicio, bloque y entrenamiento | 9 | [x] Hecho | 0 |
 | `src/utils/__init__.py` | Utils | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/utils/auth.py` | Utils | Autorización de usuarios y administradores | 5 | [x] Hecho | 0 |
 | `src/utils/fonts.py` | Utils | Carga centralizada y cacheada de fuentes para Pillow | 1 | [x] Hecho | 0 |
@@ -77,7 +77,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_services/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_services/test_image_provider.py` | Tests | Tests de caché, fuzzy, locks y regeneración de imágenes | 29 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_images.py` | Tests | Tests de asignación y alternativas de imágenes | 10 | [x] Hecho | 0 |
-| `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 35 | [x] Hecho | 0 |
+| `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 36 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_parser_anexo_b.py` | Tests | Batería completa de casos del Anexo B para el parser | 40 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 10 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_templates.py` | Tests | Tests de validación y caché de plantillas TOML | 13 | [x] Hecho | 0 |
@@ -440,6 +440,7 @@ Estado: [x] Hecho
 - [x] Hecho `Exercise.display_name()` — Añade la etiqueta A1/A2 al nombre si pertenece a una superserie.
 - [x] Hecho `Exercise.to_telegram_line()` — Formatea una línea de Telegram con su etiqueta de superserie.
 - [x] Hecho `WorkoutBlock` — Modelo de bloque de entrenamiento.
+- [x] Hecho `WorkoutBlock.header()` — Etiqueta de cabecera con formato, límite y rondas.
 - [x] Hecho `Workout` — Modelo de entrenamiento.
 - [x] Hecho `Workout.to_telegram_text()` — Formatea el entrenamiento completo para Telegram.
 
@@ -768,6 +769,7 @@ Estado: [x] Hecho
 - [x] Hecho `test_reps_promovidas_no_alteran_nombres_que_empiezan_por_numeros()` — Cubre reps promovidas no alteran nombres que empiezan por numeros.
 - [x] Hecho `test_emom_con_limite()` — Cubre emom con limite.
 - [x] Hecho `test_rpe_y_rir_se_guardan_como_intensidad()` — Cubre rpe y rir se guardan como intensidad.
+- [x] Hecho `test_cabecera_de_bloque_incluye_formato_limite_y_rondas()` — Cubre cabecera de bloque incluye formato limite y rondas.
 
 #### `tests/test_services/test_workout_parser_anexo_b.py`
 

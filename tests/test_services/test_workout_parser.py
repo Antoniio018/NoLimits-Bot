@@ -381,3 +381,12 @@ def test_rpe_y_rir_se_guardan_como_intensidad():
     assert rpe.name == "sentadilla"
     assert rir.intensity == "rir 2"
     assert rir.name == "peso muerto"
+
+
+def test_cabecera_de_bloque_incluye_formato_limite_y_rondas():
+    from src.models.workout import WorkoutBlock
+
+    completo = WorkoutBlock(name="Metcon", format="AMRAP", time_limit="12 min", rounds="5")
+
+    assert completo.header() == "Metcon (AMRAP; 12 min; 5 rondas)"
+    assert WorkoutBlock(name="Principal").header() == "Principal"

@@ -74,6 +74,18 @@ class WorkoutBlock:
     format: Optional[str] = None
     time_limit: Optional[str] = None
 
+    def header(self) -> str:
+        metadatos = []
+        if self.format:
+            metadatos.append(self.format)
+        if self.time_limit:
+            metadatos.append(self.time_limit)
+        if self.rounds:
+            metadatos.append(f"{self.rounds} rondas")
+        if metadatos:
+            return f"{self.name} ({'; '.join(metadatos)})"
+        return self.name
+
 
 @dataclass
 class Workout:
@@ -86,17 +98,7 @@ class Workout:
         lines: List[str] = [f"🏋️ {self.title}"]
         for block in self.blocks:
             lines.append("")
-            cabecera = block.name
-            metadatos = []
-            if block.format:
-                metadatos.append(block.format)
-            if block.time_limit:
-                metadatos.append(block.time_limit)
-            if block.rounds:
-                metadatos.append(f"{block.rounds} rondas")
-            if metadatos:
-                cabecera += f" ({'; '.join(metadatos)})"
-            lines.append(f"{cabecera}:")
+            lines.append(f"{block.header()}:")
             if block.notes:
                 lines.append(f"  Nota: {block.notes}")
             for exercise in block.exercises:
