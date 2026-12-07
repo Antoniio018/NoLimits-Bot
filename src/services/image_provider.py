@@ -358,9 +358,7 @@ def _ya_tiene_imagen(nombre: str) -> bool:
 def _pendientes_sin_imagen() -> dict[str, dict]:
     agrupados = _agrupar_registros(_leer_registros_sin_imagen())
     return {
-        clave: item
-        for clave, item in agrupados.items()
-        if not _ya_tiene_imagen(item["ejercicio"])
+        clave: item for clave, item in agrupados.items() if not _ya_tiene_imagen(item["ejercicio"])
     }
 
 

@@ -515,9 +515,9 @@ def test_registro_sin_imagen_se_compacta_al_superar_el_limite(tmp_path, monkeypa
         registrar_ejercicio_sin_imagen("sentadilla búlgara", usuario=1)
 
     total, items = resumen_ejercicios_sin_imagen(limite=10)
-    lineas = (tmp_path / "data" / "ejercicios_sin_imagen.jsonl").read_text(
-        encoding="utf-8"
-    ).splitlines()
+    lineas = (
+        (tmp_path / "data" / "ejercicios_sin_imagen.jsonl").read_text(encoding="utf-8").splitlines()
+    )
 
     assert total == 1
     assert items[0]["veces"] == 10
