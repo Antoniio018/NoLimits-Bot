@@ -37,6 +37,11 @@ class ExerciseImageAssignment:
     confidence: float = 0.0
 
     @property
+    def sin_imagen_real(self) -> bool:
+        """True si la ficha usará un marcador o ninguna imagen para este ejercicio."""
+        return self.source in {"mock", "sin imagen"}
+
+    @property
     def path(self) -> str | None:
         return self.asset.path if self.asset else None
 
@@ -221,9 +226,26 @@ def descripcion_coincidencia(asignacion: ExerciseImageAssignment) -> str:
         return "sufijo"
     if asignacion.match == "manual":
         return "manual"
-    if asignacion.match == "sin imagen" or asignacion.asset is None:
+    if asignacion.source == "mock":
+        return "marcador sin imagen real"
+    if asignacion.asset is None or asignacion.source == "sin imagen":
         return "sin imagen"
     return asignacion.source
+
+
+def aviso_sin_imagen_real(assignments: list[ExerciseImageAssignment]) -> str:
+    """Texto de aviso para la pantalla de confirmación; vacío si todo tiene imagen real."""
+    nombres = [a.exercise_name for a in assignments if a.sin_imagen_real]
+    if not nombres:
+        return ""
+    visibles = ", ".join(nombres[:5]) + ("…" if len(nombres) > 5 else "")
+    verbo = "saldrán" if len(nombres) > 1 else "saldrá"
+    return (
+        f"\n\n⚠ Sin imagen real ({len(nombres)}): {visibles}. "
+        f"En la ficha {verbo} con un marcador o sin imagen. "
+        "Usa «Corregir imagen» para elegir otra, o pide a un administrador "
+        "que suba la real desde /admin."
+    )
 
 
 def formatear_resumen(assignments: list[ExerciseImageAssignment]) -> str:

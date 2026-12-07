@@ -224,19 +224,20 @@ def render_assignment_preview(assignments: Sequence[ExerciseImageAssignment]) ->
             PALETTE.text_secondary_rgb,
             text_ancho,
         )
-        _draw_wrapped(
-            draw,
-            (
-                f"coincidencia: aproximada {asignacion.confidence:.0f} %"
-                if asignacion.match == "aproximada"
-                else f"coincidencia: {asignacion.match or asignacion.source}"
-            ),
-            text_x,
-            ty + 4,
-            font,
-            PALETTE.text_secondary_rgb,
-            text_ancho,
-        )
+        if asignacion.sin_imagen_real:
+            etiqueta, color = "SIN IMAGEN REAL", PALETTE.warning_rgb
+        elif asignacion.match == "aproximada":
+            etiqueta = f"coincidencia: aproximada {asignacion.confidence:.0f} %"
+            color = PALETTE.text_secondary_rgb
+        else:
+            valor = (
+                asignacion.source
+                if asignacion.match == "sin imagen"
+                else (asignacion.match or asignacion.source)
+            )
+            etiqueta = f"coincidencia: {valor}"
+            color = PALETTE.text_secondary_rgb
+        _draw_wrapped(draw, etiqueta, text_x, ty + 4, font, color, text_ancho)
 
     _paste_logo(img)
     out = io.BytesIO()

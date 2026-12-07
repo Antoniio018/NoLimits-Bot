@@ -544,6 +544,64 @@ def test_teclado_confirmacion_resalta_coincidencias_aproximadas():
     assert "Confirmar coincidencias aproximadas" in textos
 
 
+@pytest.mark.parametrize(
+    ("match", "source", "esperado"),
+    [
+        ("sin imagen", "mock", "Confirmar sin imagen real"),
+        ("aproximada", "cache", "Confirmar coincidencias aproximadas"),
+        ("exacta", "cache", "Confirmar y montar"),
+    ],
+)
+def test_teclado_confirmacion_distingue_marcadores_y_aproximadas(match, source, esperado):
+    from src.handlers.entreno import _teclado_confirmacion
+    from src.services.workout_images import ExerciseImageAssignment
+
+    sesion = {
+        "envio_fallido": False,
+        "assignments": [ExerciseImageAssignment("0:0", "sentadilla", None, source, match=match)],
+    }
+    textos = [b.text for fila in _teclado_confirmacion(sesion).inline_keyboard for b in fila]
+
+    assert esperado in textos
+
+
+def test_teclado_confirmacion_combina_aproximadas_y_marcadores():
+    from src.handlers.entreno import _teclado_confirmacion
+    from src.services.workout_images import ExerciseImageAssignment
+
+    sesion = {
+        "envio_fallido": False,
+        "assignments": [
+            ExerciseImageAssignment("0:0", "a", None, "cache", match="aproximada"),
+            ExerciseImageAssignment("0:1", "b", None, "mock", match="sin imagen"),
+        ],
+    }
+    textos = [b.text for fila in _teclado_confirmacion(sesion).inline_keyboard for b in fila]
+
+    assert "Confirmar aproximadas y sin imagen" in textos
+
+
+@pytest.mark.asyncio
+async def test_cmd_entreno_avisa_de_marcadores_antes_de_confirmar(tmp_path, monkeypatch):
+    from src import config
+    from src.handlers.entreno import cmd_entreno
+
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+
+    msg = make_fake_message()
+    update = make_fake_update(msg=msg, user=make_fake_user())
+    context = make_fake_context()
+    context.args = ["Principal: 4x8 sentadilla"]
+
+    await cmd_entreno(update, context)
+
+    assert any("Sin imagen real (1)" in texto for texto in msg.texts)
+    botones = [b.text for fila in msg.reply_markup.inline_keyboard for b in fila]
+    assert "Confirmar sin imagen real" in botones
+
+
 @pytest.mark.asyncio
 async def test_reentrada_reemplaza_la_sesion_anterior(tmp_path, monkeypatch):
     from src import config

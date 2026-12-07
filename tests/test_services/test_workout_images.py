@@ -6,7 +6,9 @@ from src.services.image_provider import ImageAsset, es_placeholder, listar_image
 from src.services.workout_images import (
     ExerciseImageAssignment,
     aplicar_reemplazo,
+    aviso_sin_imagen_real,
     buscar_alternativas,
+    descripcion_coincidencia,
     formatear_resumen,
     resolve_workout_images,
     rutas_confirmadas,
@@ -188,3 +190,35 @@ def test_aplicar_reemplazo_solo_cambia_la_asignacion_elegida(tmp_path, monkeypat
     assert actualizadas[1].asset.relative == "pecho__press_inclinado.png"
     assert actualizadas[1].source == "cache"
     assert originales[1].asset.relative != "pecho__press_inclinado.png"
+
+
+def test_aviso_sin_imagen_real_lista_solo_los_marcadores(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    _crear_assets(tmp_path, ["pecho__press_banca.png"])
+
+    workout = parse_workout_prompt("Principal: 3x10 press banca; 3x8 sentadilla")
+    asignaciones = resolve_workout_images(workout)
+
+    assert [a.sin_imagen_real for a in asignaciones] == [False, True]
+    aviso = aviso_sin_imagen_real(asignaciones)
+    assert "sentadilla" in aviso and "press banca" not in aviso
+    assert "marcador" in formatear_resumen(asignaciones)
+    assert aviso_sin_imagen_real(asignaciones[:1]) == ""
+
+
+def test_descripcion_de_imagen_ai_no_se_confunde_con_sin_imagen():
+    asset = ImageAsset(
+        slug="burpees",
+        path="burpees.png",
+        relative="burpees.png",
+        group="",
+        extension=".png",
+        size=0,
+    )
+    ai = ExerciseImageAssignment("0:0", "burpees", asset, "ai", match="sin imagen", confidence=0.0)
+    sin_imagen = ExerciseImageAssignment("0:1", "plancha", None, "sin imagen")
+
+    assert not ai.sin_imagen_real
+    assert descripcion_coincidencia(ai) == "ai"
+    assert descripcion_coincidencia(sin_imagen) == "sin imagen"

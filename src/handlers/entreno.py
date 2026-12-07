@@ -22,6 +22,7 @@ from src.models.workout import Workout
 from src.services.workout_images import (
     ExerciseImageAssignment,
     aplicar_reemplazo,
+    aviso_sin_imagen_real,
     buscar_alternativas,
     formatear_resumen,
     resolve_workout_images,
@@ -217,13 +218,17 @@ def _teclado_confirmacion(sesion: dict[str, Any]) -> InlineKeyboardMarkup:
                 [InlineKeyboardButton("Cancelar", callback_data="ent::cancelar")],
             ]
         )
-    hay_aproximadas = any(
-        getattr(asignacion, "match", "") == "aproximada"
-        for asignacion in sesion.get("assignments", [])
-    )
-    confirmar_texto = (
-        "Confirmar coincidencias aproximadas" if hay_aproximadas else "Confirmar y montar"
-    )
+    asignaciones = sesion.get("assignments", [])
+    hay_aproximadas = any(getattr(a, "match", "") == "aproximada" for a in asignaciones)
+    hay_marcadores = any(getattr(a, "sin_imagen_real", False) for a in asignaciones)
+    if hay_aproximadas and hay_marcadores:
+        confirmar_texto = "Confirmar aproximadas y sin imagen"
+    elif hay_marcadores:
+        confirmar_texto = "Confirmar sin imagen real"
+    elif hay_aproximadas:
+        confirmar_texto = "Confirmar coincidencias aproximadas"
+    else:
+        confirmar_texto = "Confirmar y montar"
     return InlineKeyboardMarkup(
         [
             [
@@ -455,7 +460,7 @@ async def cmd_entreno(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
         resumen += "\n\n(No pude generar la lámina, pero puedes revisar el resumen y las opciones.)"
     await responder_con_teclado(
         update,
-        f"{resumen}\n\n¿Todo correcto?",
+        f"{resumen}{aviso_sin_imagen_real(assignments)}\n\n¿Todo correcto?",
         reply_markup=_teclado_confirmacion(sesion),
     )
     return CONFIRMAR
@@ -768,7 +773,8 @@ async def elegir_alternativa(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
     await _editar_o_responder(
         update,
-        f"Imagen actualizada.\n\n{formatear_resumen(asignaciones)}\n\n¿Todo correcto?",
+        f"Imagen actualizada.\n\n{formatear_resumen(asignaciones)}"
+        f"{aviso_sin_imagen_real(asignaciones)}\n\n¿Todo correcto?",
         _teclado_confirmacion(sesion),
         query,
     )
@@ -803,7 +809,8 @@ async def volver(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
 
     await _editar_o_responder(
         update,
-        f"{formatear_resumen(sesion['assignments'])}\n\n¿Todo correcto?",
+        f"{formatear_resumen(sesion['assignments'])}"
+        f"{aviso_sin_imagen_real(sesion['assignments'])}\n\n¿Todo correcto?",
         _teclado_confirmacion(sesion),
         query,
     )

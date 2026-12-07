@@ -17,4 +17,4 @@ Estado de los hallazgos pendientes de la evaluación técnica:
   - [x] 4. Siete plantillas iniciales incluidas en Docker y editables por ruta.
   - [x] 5. Superseries A1/A2 en parseo, texto, ficha y sesiones persistidas.
 
-Validación actual: `308 passed`, con 7 advertencias informativas de PTB.
+Validación actual: `315 passed`, con 7 advertencias informativas de PTB.

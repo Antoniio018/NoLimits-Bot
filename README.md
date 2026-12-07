@@ -13,10 +13,10 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 |---|---:|---:|---:|---:|
 | Aplicación | 6 | 32 | 0 | 0 |
 | Handlers | 4 | 61 | 1 | 0 |
-| Servicios | 6 | 106 | 0 | 0 |
+| Servicios | 6 | 108 | 0 | 0 |
 | Modelos | 2 | 9 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
-| Tests | 22 | 272 | 0 | 0 |
+| Tests | 22 | 277 | 0 | 0 |
 | Infraestructura | 13 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -36,7 +36,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Coincidencias aproximadas visibles en preview y confirmación explícita.
 - Carga directa de imágenes reales desde Telegram en el panel admin.
 - Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.
-- Suite actual: 308 passed, 7 warnings informativos de PTB.
+- Suite actual: 315 passed, 7 warnings informativos de PTB.
 
 ### Mapa por archivo
 
@@ -54,7 +54,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `src/handlers/start.py` | Handlers | Comandos start y help y botones del teclado principal | 4 | [x] Hecho | 0 |
 | `src/services/__init__.py` | Servicios | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/services/image_provider.py` | Servicios | Resolución de imágenes, caché plana, fuzzy, locks y proveedores | 58 | [x] Hecho | 0 |
-| `src/services/workout_images.py` | Servicios | Asignación de imágenes y alternativas a ejercicios | 12 | [x] Hecho | 0 |
+| `src/services/workout_images.py` | Servicios | Asignación de imágenes y alternativas a ejercicios | 14 | [x] Hecho | 0 |
 | `src/services/workout_parser.py` | Servicios | Parseo del prompt en modelo Workout | 11 | [x] Hecho | 0 |
 | `src/services/workout_renderer.py` | Servicios | Renderizado Pillow de previews y fichas finales | 16 | [x] Hecho | 0 |
 | `src/services/workout_templates.py` | Servicios | Carga validada, caché y búsqueda de plantillas de entrenamiento | 9 | [x] Hecho | 0 |
@@ -70,13 +70,13 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_config.py` | Tests | Tests de validación de configuración y logging | 14 | [x] Hecho | 0 |
 | `tests/test_handlers/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_handlers/test_admin.py` | Tests | Tests del panel de administración | 25 | [x] Hecho | 0 |
-| `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 30 | [x] Hecho | 0 |
+| `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 33 | [x] Hecho | 0 |
 | `tests/test_handlers/test_start_help.py` | Tests | Tests de start, help y teclado principal | 5 | [x] Hecho | 0 |
 | `tests/test_health.py` | Tests | Tests del healthcheck | 5 | [x] Hecho | 0 |
 | `tests/test_readme_status.py` | Tests | Tests de coherencia del bloque de estado del README | 3 | [x] Hecho | 0 |
 | `tests/test_services/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_services/test_image_provider.py` | Tests | Tests de caché, fuzzy, locks y regeneración de imágenes | 29 | [x] Hecho | 0 |
-| `tests/test_services/test_workout_images.py` | Tests | Tests de asignación y alternativas de imágenes | 10 | [x] Hecho | 0 |
+| `tests/test_services/test_workout_images.py` | Tests | Tests de asignación y alternativas de imágenes | 12 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 36 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_parser_anexo_b.py` | Tests | Batería completa de casos del Anexo B para el parser | 40 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 11 | [x] Hecho | 0 |
@@ -240,7 +240,7 @@ Estado: [x] Hecho
 - [x] Hecho `_rechazar_callback()` — Rechaza callbacks de usuarios no autorizados.
 - [x] Hecho `callback_entreno_caducado()` — Responde callbacks huérfanos tras reiniciar el bot.
 - [~] Parcial `_editar_o_responder()` — Fallback implementado; falta test de fragmentación de texto.
-- [x] Hecho `_teclado_confirmacion()` — Construye el teclado de confirmación de la sesión.
+- [x] Hecho `_teclado_confirmacion()` — Construye el teclado de confirmación según aproximadas y marcadores.
 - [x] Hecho `_total_paginas()` — Calcula páginas de ejercicios.
 - [x] Hecho `_teclado_ejercicios()` — Paginación de 8 ejercicios con etiquetas limitadas.
 - [x] Hecho `_teclado_opciones()` — Opciones alternativas con etiquetas limitadas.
@@ -356,6 +356,7 @@ Rol: Asignación de imágenes y alternativas a ejercicios
 Estado: [x] Hecho
 
 - [x] Hecho `ExerciseImageAssignment` — Representa un ejercicio con su imagen asignada.
+- [x] Hecho `ExerciseImageAssignment.sin_imagen_real()` — Indica si el ejercicio usará marcador o ninguna imagen.
 - [x] Hecho `ExerciseImageAssignment.path()` — Propiedad de ruta de la imagen.
 - [x] Hecho `ExerciseImageAssignment.group()` — Propiedad de grupo muscular.
 - [x] Hecho `ExerciseImageAssignment.label()` — Muestra el nombre del asset sin repetir un grupo ya incluido.
@@ -365,7 +366,8 @@ Estado: [x] Hecho
 - [x] Hecho `buscar_alternativas()` — Incluye alternativas de cada parte resuelta de un nombre compuesto.
 - [x] Hecho `aplicar_reemplazo()` — Reemplaza una asignación de forma inmutable.
 - [x] Hecho `rutas_confirmadas()` — Devuelve las rutas finales confirmadas.
-- [x] Hecho `descripcion_coincidencia()` — Etiqueta legible del origen y la confianza.
+- [x] Hecho `descripcion_coincidencia()` — Etiqueta legible del origen; distingue marcador, sin imagen y ai.
+- [x] Hecho `aviso_sin_imagen_real()` — Aviso de confirmación con los ejercicios sin imagen real.
 - [x] Hecho `formatear_resumen()` — Formatea el resumen de imágenes asignadas.
 
 #### `src/services/workout_parser.py`
@@ -398,7 +400,7 @@ Estado: [x] Hecho
 - [x] Hecho `_layout_cabecera()` — Comparte márgenes y posiciones de título, prompt y primer bloque.
 - [x] Hecho `_logo_position()` — Calcula la posición del logo.
 - [x] Hecho `_paste_logo()` — Inserta el logo y avisa si falta.
-- [x] Hecho `render_assignment_preview()` — Genera la vista previa de asignaciones.
+- [x] Hecho `render_assignment_preview()` — Genera la vista previa y resalta los ejercicios sin imagen real.
 - [x] Hecho `_ancho_contenido()` — Ancho útil del contenido, descontando el espacio del logo.
 - [x] Hecho `_MedidaBloque` — Alturas de cabecera y filas de un bloque.
 - [x] Hecho `_Medidas` — Alturas medidas de una ficha completa.
@@ -625,6 +627,9 @@ Estado: [x] Hecho
 - [x] Hecho `test_timeout_entreno_sin_callback_avisa()` — Cubre timeout entreno sin callback avisa.
 - [x] Hecho `test_paginacion_de_ejercicios_en_correccion()` — Cubre paginacion de ejercicios en correccion.
 - [x] Hecho `test_teclado_confirmacion_resalta_coincidencias_aproximadas()` — Cubre teclado confirmacion resalta coincidencias aproximadas.
+- [x] Hecho `test_teclado_confirmacion_distingue_marcadores_y_aproximadas()` — Cubre teclado confirmacion distingue marcadores y aproximadas.
+- [x] Hecho `test_teclado_confirmacion_combina_aproximadas_y_marcadores()` — Cubre teclado confirmacion combina aproximadas y marcadores.
+- [x] Hecho `test_cmd_entreno_avisa_de_marcadores_antes_de_confirmar()` — Cubre cmd entreno avisa de marcadores antes de confirmar.
 - [x] Hecho `test_reentrada_reemplaza_la_sesion_anterior()` — Cubre reentrada reemplaza la sesion anterior.
 - [x] Hecho `test_teclado_ejercicios_recorta_etiquetas_largas()` — Cubre teclado ejercicios recorta etiquetas largas.
 - [x] Hecho `test_cmd_entreno_rechaza_prompt_demasiado_largo()` — Cubre cmd entreno rechaza prompt demasiado largo.
@@ -734,6 +739,8 @@ Estado: [x] Hecho
 - [x] Hecho `test_prompt_biceps_con_polea_y_concentrado_resuelve_cache_y_alternativas()` — Cubre prompt biceps con polea y concentrado resuelve cache y alternativas.
 - [x] Hecho `test_buscar_alternativas_con_texto_libre()` — Cubre buscar alternativas con texto libre.
 - [x] Hecho `test_aplicar_reemplazo_solo_cambia_la_asignacion_elegida()` — Cubre aplicar reemplazo solo cambia la asignacion elegida.
+- [x] Hecho `test_aviso_sin_imagen_real_lista_solo_los_marcadores()` — Cubre aviso sin imagen real lista solo los marcadores.
+- [x] Hecho `test_descripcion_de_imagen_ai_no_se_confunde_con_sin_imagen()` — Cubre descripcion de imagen ai no se confunde con sin imagen.
 
 #### `tests/test_services/test_workout_parser.py`
 
@@ -1054,6 +1061,7 @@ Estado: [x] Hecho
 ### Pendientes agregados
 
 - Global — Renormalizar finales de línea existentes con git add --renormalize . si se autoriza.
+- Global — Que ConfiguredAIImageProvider devuelva un match propio (p. ej. «generada») en lugar del «sin imagen» por defecto.
 - `src/handlers/entreno.py::_editar_o_responder` — Fallback implementado; falta test de fragmentación de texto.
 <!-- STATUS:END -->
 
