@@ -25,7 +25,9 @@ _SETS_QTY_RE = re.compile(
 )
 _SETS_REPS_RE = re.compile(r"(?<![\w.])(\d+)\s*[xX×]\s*(\d+(?:-\d+)?)(?!\d|[A-Za-z])")
 _WEIGHT_RE = re.compile(r"(?<![\w.])(\d+(?:[\.,]\d+)?\s*(?:kg|lbs?))(?=\s|$|[.,;])", re.I)
-_SETS_ONLY_RE = re.compile(r"(?<![\w.])(\d+)\s*(?:series|rondas|sets)(?!\d|[A-Za-z])", re.I)
+_SETS_ONLY_RE = re.compile(r"(?<![\w.])(\d+)\s*(?:series|sets)(?!\d|[A-Za-z])", re.I)
+_ROUNDS_RE = re.compile(r"(?<![\w.])(\d+)\s*(?:rondas?|rounds?)(?!\d|[A-Za-z])", re.I)
+_REPS_INICIALES_RE = re.compile(r"^(\d+(?:-\d+)?)\s+(\D.*)$")
 _REPS_ONLY_RE = re.compile(
     r"(?<![\w.])(\d+(?:-\d+)?)\s*(?:reps?|repeticiones)(?!\d|[A-Za-z])", re.I
 )
@@ -211,6 +213,19 @@ def _default_block_name(index: int) -> str:
     return "Bloque principal" if index == 0 else f"Bloque {index + 1}"
 
 
+def _promover_reps_iniciales(bloque: WorkoutBlock) -> None:
+    """En bloques con rondas o formato, '12 burpees' pasa a reps=12 y nombre 'burpees'."""
+    if not (bloque.format or bloque.rounds):
+        return
+    for ejercicio in bloque.exercises:
+        if ejercicio.reps or ejercicio.sets:
+            continue
+        coincidencia = _REPS_INICIALES_RE.match(ejercicio.name)
+        if coincidencia:
+            ejercicio.reps = coincidencia.group(1)
+            ejercicio.name = coincidencia.group(2).strip()
+
+
 _TITLE_RE = re.compile(
     r"^\s*t[ií]tulo\s*:\s*([^|;\n]+?)\s*(?:[|;\n]\s*|$)(.*)$",
     re.I | re.S,
@@ -262,28 +277,25 @@ def parse_workout_prompt(prompt: str, title: Optional[str] = None) -> Workout:
             if not line:
                 continue
 
-        if current.rounds is None:
-            rondas = re.search(
-                r"(?<![\w.])(\d+)\s*(?:rondas|rounds)(?!\d|[A-Za-z])",
-                line,
-                re.I,
-            )
-            if rondas:
+        rondas = _ROUNDS_RE.search(line)
+        if rondas:
+            if current.rounds is None:
                 current.rounds = rondas.group(1)
+            line = (line[: rondas.start()] + " " + line[rondas.end() :]).strip(" :-,")
+            if not line:
+                continue
 
         exercise = _extract_exercise(line)
         if exercise:
-            if current.format == "EMOM":
-                emom_reps = re.match(r"^(\d+(?:-\d+)?)\s+(.+)$", exercise.name)
-                if emom_reps:
-                    exercise.reps = emom_reps.group(1)
-                    exercise.name = emom_reps.group(2)
             current.exercises.append(exercise)
         else:
             notes.append(line)
 
     if current.exercises or current.notes or not blocks:
         blocks.append(current)
+
+    for bloque in blocks:
+        _promover_reps_iniciales(bloque)
 
     if not any(b.exercises for b in blocks):
         # Fallback: tratar el prompt completo como un ejercicio/sesión.

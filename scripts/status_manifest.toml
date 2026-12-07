@@ -365,8 +365,9 @@ _normalize_token = { status = "done", note = "Normaliza tokens de series, reps y
 _extract_exercise = { status = "done", note = "Extrae un ejercicio de una línea." }
 _looks_like_rest_only = { status = "done", note = "Detecta líneas que solo indican descanso." }
 _default_block_name = { status = "done", note = "Genera un nombre por defecto para bloques." }
+_promover_reps_iniciales = { status = "done", note = "En bloques con rondas o formato, mueve el número inicial del nombre a reps." }
 _extraer_titulo = { status = "done", note = "Extrae un título personalizado solo al inicio del prompt." }
-parse_workout_prompt = { status = "done", note = "Convierte el prompt en un Workout y reconoce prefijos A1/A2." }
+parse_workout_prompt = { status = "done", note = "Convierte el prompt en un Workout; reconoce A1/A2, AMRAP/EMOM y rondas de bloque." }
 
 [files."src/services/workout_renderer.py"]
 area = "Servicios"

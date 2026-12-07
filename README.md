@@ -13,10 +13,10 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 |---|---:|---:|---:|---:|
 | Aplicación | 6 | 33 | 0 | 0 |
 | Handlers | 4 | 60 | 1 | 0 |
-| Servicios | 6 | 98 | 0 | 0 |
+| Servicios | 6 | 99 | 0 | 0 |
 | Modelos | 2 | 8 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
-| Tests | 22 | 270 | 0 | 0 |
+| Tests | 22 | 272 | 0 | 0 |
 | Infraestructura | 13 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -56,7 +56,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `src/services/__init__.py` | Servicios | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/services/image_provider.py` | Servicios | Resolución de imágenes, caché plana, fuzzy, locks y proveedores | 58 | [x] Hecho | 0 |
 | `src/services/workout_images.py` | Servicios | Asignación de imágenes y alternativas a ejercicios | 12 | [x] Hecho | 0 |
-| `src/services/workout_parser.py` | Servicios | Parseo del prompt en modelo Workout | 10 | [x] Hecho | 0 |
+| `src/services/workout_parser.py` | Servicios | Parseo del prompt en modelo Workout | 11 | [x] Hecho | 0 |
 | `src/services/workout_renderer.py` | Servicios | Renderizado Pillow de previews y fichas finales | 9 | [x] Hecho | 0 |
 | `src/services/workout_templates.py` | Servicios | Carga validada, caché y búsqueda de plantillas de entrenamiento | 9 | [x] Hecho | 0 |
 | `src/models/__init__.py` | Modelos | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
@@ -79,7 +79,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_services/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_services/test_image_provider.py` | Tests | Tests de caché, fuzzy, locks y regeneración de imágenes | 27 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_images.py` | Tests | Tests de asignación y alternativas de imágenes | 10 | [x] Hecho | 0 |
-| `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 33 | [x] Hecho | 0 |
+| `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 35 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_parser_anexo_b.py` | Tests | Batería completa de casos del Anexo B para el parser | 40 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_renderer.py` | Tests | Tests del renderizado de imágenes | 10 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_templates.py` | Tests | Tests de validación y caché de plantillas TOML | 13 | [x] Hecho | 0 |
@@ -383,8 +383,9 @@ Estado: [x] Hecho
 - [x] Hecho `_extract_exercise()` — Extrae un ejercicio de una línea.
 - [x] Hecho `_looks_like_rest_only()` — Detecta líneas que solo indican descanso.
 - [x] Hecho `_default_block_name()` — Genera un nombre por defecto para bloques.
+- [x] Hecho `_promover_reps_iniciales()` — En bloques con rondas o formato, mueve el número inicial del nombre a reps.
 - [x] Hecho `_extraer_titulo()` — Extrae un título personalizado solo al inicio del prompt.
-- [x] Hecho `parse_workout_prompt()` — Convierte el prompt en un Workout y reconoce prefijos A1/A2.
+- [x] Hecho `parse_workout_prompt()` — Convierte el prompt en un Workout; reconoce A1/A2, AMRAP/EMOM y rondas de bloque.
 
 #### `src/services/workout_renderer.py`
 
@@ -778,6 +779,8 @@ Estado: [x] Hecho
 - [x] Hecho `test_prompt_vacio_lanza_value_error()` — Cubre prompt vacio lanza value error.
 - [x] Hecho `test_entrada_larga_y_hostil_no_crashea()` — Cubre entrada larga y hostil no crashea.
 - [x] Hecho `test_amrap_con_limite_y_lista_de_ejercicios()` — Cubre amrap con limite y lista de ejercicios.
+- [x] Hecho `test_rondas_se_asignan_al_bloque_y_las_reps_se_limpian()` — Cubre rondas se asignan al bloque y las reps se limpian.
+- [x] Hecho `test_reps_promovidas_no_alteran_nombres_que_empiezan_por_numeros()` — Cubre reps promovidas no alteran nombres que empiezan por numeros.
 - [x] Hecho `test_emom_con_limite()` — Cubre emom con limite.
 - [x] Hecho `test_rpe_y_rir_se_guardan_como_intensidad()` — Cubre rpe y rir se guardan como intensidad.
 

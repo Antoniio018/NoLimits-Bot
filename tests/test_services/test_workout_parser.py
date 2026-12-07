@@ -283,12 +283,13 @@ def test_conectores_al_inicio_o_final_se_limpian():
 
 def test_rondas_con_varios_ejercicios_se_dividen():
     workout = parse_workout_prompt("Principal: 5 rondas 12 burpees, 10 dominadas")
-    ejercicios = workout.blocks[0].exercises
+    bloque = workout.blocks[0]
 
-    assert len(ejercicios) == 2
-    assert ejercicios[0].sets == "5"
-    assert ejercicios[0].name == "12 burpees"
-    assert ejercicios[1].name == "10 dominadas"
+    assert bloque.rounds == "5"
+    assert [(e.name, e.reps, e.sets) for e in bloque.exercises] == [
+        ("burpees", "12", None),
+        ("dominadas", "10", None),
+    ]
 
 
 def test_ejemplo_de_la_ayuda_del_bot():
@@ -331,7 +332,36 @@ def test_amrap_con_limite_y_lista_de_ejercicios():
     bloque = workout.blocks[0]
     assert bloque.format == "AMRAP"
     assert bloque.time_limit == "12 min"
-    assert [ejercicio.name for ejercicio in bloque.exercises] == ["10 burpees", "15 wall balls"]
+    assert [(ejercicio.name, ejercicio.reps) for ejercicio in bloque.exercises] == [
+        ("burpees", "10"),
+        ("wall balls", "15"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("prompt", "rondas"),
+    [
+        ("Metcon: 5 rondas; 12 burpees; 10 dominadas", "5"),
+        ("Metcon: 12 burpees, 10 dominadas, 5 rondas", "5"),
+        ("3 rounds: 12 burpees, 10 dominadas", "3"),
+        ("1 ronda: 12 burpees, 10 dominadas", "1"),
+    ],
+)
+def test_rondas_se_asignan_al_bloque_y_las_reps_se_limpian(prompt, rondas):
+    bloque = parse_workout_prompt(prompt).blocks[0]
+
+    assert bloque.rounds == rondas
+    assert [(e.name, e.reps, e.sets) for e in bloque.exercises] == [
+        ("burpees", "12", None),
+        ("dominadas", "10", None),
+    ]
+
+
+def test_reps_promovidas_no_alteran_nombres_que_empiezan_por_numeros():
+    bloque = parse_workout_prompt("Metcon: 5 rondas 21 15 9 thrusters").blocks[0]
+
+    assert bloque.rounds == "5"
+    assert [(e.name, e.reps) for e in bloque.exercises] == [("21 15 9 thrusters", None)]
 
 
 def test_emom_con_limite():

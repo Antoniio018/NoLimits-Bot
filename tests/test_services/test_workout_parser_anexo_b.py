@@ -88,8 +88,10 @@ def test_series_solo():
 
 
 def test_rondas():
+    w = parse_workout_prompt("5 rondas burpees")
     e = uno("5 rondas burpees")
-    assert e.sets == "5" and e.name == "burpees"
+    assert w.blocks[0].rounds == "5"
+    assert e.sets is None and e.name == "burpees"
 
 
 def test_reps_solo():
