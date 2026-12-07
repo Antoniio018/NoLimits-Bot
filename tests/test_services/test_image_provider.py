@@ -368,6 +368,43 @@ def test_consultas_biceps_resuelven_con_cobertura_completa(
     assert coincidencia.match == coincidencia_esperada
 
 
+def test_alias_se_comprueba_una_sola_vez_dentro_del_ttl(tmp_path, monkeypatch):
+    aliases = tmp_path / "aliases.json"
+    aliases.write_text('{"abc": "def"}', encoding="utf-8")
+    monkeypatch.setattr(config, "RUTA_ALIASES_IMAGENES", str(aliases))
+    real_stat = os.stat
+    llamadas = []
+
+    def contar(path, *args, **kwargs):
+        if str(path) == str(aliases):
+            llamadas.append(path)
+        return real_stat(path, *args, **kwargs)
+
+    monkeypatch.setattr(image_provider.os, "stat", contar)
+
+    for _ in range(50):
+        assert image_provider._cargar_alias()["abc"] == "def"
+
+    assert len(llamadas) == 1
+
+
+def test_tokens_con_alias_se_cachean_y_siguen_a_los_alias(tmp_path, monkeypatch):
+    aliases = tmp_path / "aliases.json"
+    aliases.write_text('{"foo": "bar"}', encoding="utf-8")
+    monkeypatch.setattr(config, "RUTA_ALIASES_IMAGENES", str(aliases))
+    monkeypatch.setattr(image_provider, "_ALIAS_TTL_SEGUNDOS", 0.0)
+
+    primero = image_provider._tokens_con_alias("foo_x")
+    assert primero == {"bar", "x"}
+    assert image_provider._tokens_con_alias("foo_x") is primero
+
+    aliases.write_text('{"foo": "baz"}', encoding="utf-8")
+    mtime = os.stat(aliases).st_mtime_ns + 10**9
+    os.utime(aliases, ns=(mtime, mtime))
+
+    assert image_provider._tokens_con_alias("foo_x") == {"baz", "x"}
+
+
 def test_invalidar_cache_imagen_solo_exacto(tmp_path, monkeypatch):
     assets = tmp_path / "assets"
     assets.mkdir()

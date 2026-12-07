@@ -82,8 +82,13 @@ _REGISTRO_LOCK = threading.Lock()
 _MAX_BYTES_REGISTRO = 256 * 1024
 _DIRS_PREPARADOS: set[str] = set()
 _DIRS_LOCK = threading.Lock()
-_ALIAS_CACHE: tuple[str, int | float | None, dict[str, str]] | None = None
+_ALIAS_TTL_SEGUNDOS = 5.0
+_ALIAS_CACHE: tuple[str, int | float | None, dict[str, str], float] | None = None
 _ALIAS_LOCK = threading.Lock()
+_TOKENS_ALIAS_CACHE: dict[str, frozenset[str]] = {}
+_TOKENS_ALIAS_REF: dict[str, str] | None = None
+_TOKENS_ALIAS_LOCK = threading.Lock()
+_TOKENS_ALIAS_MAX = 20_000
 
 _STOPWORDS = frozenset(
     {
@@ -163,16 +168,25 @@ def _ruta_alias() -> str:
 
 
 def _cargar_alias() -> dict[str, str]:
-    """Lee ``aliases.json`` y lo cachea hasta que cambie su mtime."""
+    """Lee ``aliases.json``; comprueba su mtime como mucho cada ``_ALIAS_TTL_SEGUNDOS``."""
     global _ALIAS_CACHE
     ruta = _ruta_alias()
+    ahora = time.monotonic()
+    with _ALIAS_LOCK:
+        cache = _ALIAS_CACHE
+        if cache is not None and cache[0] == ruta and ahora - cache[3] < _ALIAS_TTL_SEGUNDOS:
+            return cache[2]
+
     try:
         firma = os.stat(ruta).st_mtime_ns
     except OSError:
         firma = None
+
     with _ALIAS_LOCK:
-        if _ALIAS_CACHE is not None and _ALIAS_CACHE[0] == ruta and _ALIAS_CACHE[1] == firma:
-            return _ALIAS_CACHE[2]
+        cache = _ALIAS_CACHE
+        if cache is not None and cache[0] == ruta and cache[1] == firma:
+            _ALIAS_CACHE = (ruta, firma, cache[2], ahora)
+            return cache[2]
 
         datos = {"polea": "cable"}
         if firma is not None:
@@ -192,7 +206,7 @@ def _cargar_alias() -> dict[str, str]:
                     valor_slug = normalizar_slug(valor_texto)
                     if clave_slug and valor_slug:
                         datos[clave_slug] = valor_slug
-        _ALIAS_CACHE = (ruta, firma, datos)
+        _ALIAS_CACHE = (ruta, firma, datos, ahora)
         return datos
 
 
@@ -532,12 +546,25 @@ def _tokens(slug: str) -> set[str]:
     }
 
 
-def _tokens_con_alias(slug: str) -> set[str]:
+def _tokens_con_alias(slug: str) -> frozenset[str]:
+    global _TOKENS_ALIAS_REF
     aliases = _cargar_alias()
+    with _TOKENS_ALIAS_LOCK:
+        if _TOKENS_ALIAS_REF is not aliases or len(_TOKENS_ALIAS_CACHE) >= _TOKENS_ALIAS_MAX:
+            _TOKENS_ALIAS_CACHE.clear()
+            _TOKENS_ALIAS_REF = aliases
+        cacheado = _TOKENS_ALIAS_CACHE.get(slug)
+    if cacheado is not None:
+        return cacheado
+
     resultado: set[str] = set()
     for token in _tokens(slug):
         resultado.update(_tokens(aliases.get(token, token)))
-    return resultado
+    tokens = frozenset(resultado)
+    with _TOKENS_ALIAS_LOCK:
+        if _TOKENS_ALIAS_REF is aliases:
+            _TOKENS_ALIAS_CACHE[slug] = tokens
+    return tokens
 
 
 def _partes_consulta_compuesta(texto: str) -> list[str]:

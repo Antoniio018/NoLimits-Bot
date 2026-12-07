@@ -282,13 +282,13 @@ _firma_directorio = { status = "done", note = "Obtiene la firma usada para inval
 _escanear_directorio = { status = "done", note = "Construye la lista de assets leyendo la raíz una sola vez." }
 listar_imagenes = { status = "done", note = "Lista PNG de la raíz e ignora entradas no archivo." }
 _ruta_alias = { status = "done", note = "Resuelve la ruta del archivo de alias." }
-_cargar_alias = { status = "done", note = "Carga alias con caché basada en mtime." }
+_cargar_alias = { status = "done", note = "Carga alias con caché por mtime comprobado como mucho cada 5 s." }
 _umbral_fuzzy = { status = "done", note = "Lee el umbral de matching difuso." }
 _dedupe = { status = "done", note = "Elimina imágenes duplicadas." }
 _extraer_grupo = { status = "done", note = "Extrae un grupo aunque aparezca en cualquier posición." }
 _singularizar = { status = "done", note = "Normaliza plurales simples para scoring." }
 _tokens = { status = "done", note = "Tokeniza un slug." }
-_tokens_con_alias = { status = "done", note = "Aplica sinónimos configurados y predeterminados a los tokens." }
+_tokens_con_alias = { status = "done", note = "Aplica sinónimos y cachea los tokens por slug hasta que cambian los alias." }
 _partes_consulta_compuesta = { status = "done", note = "Separa alternativas unidas por y o por más." }
 _score_keywords = { status = "done", note = "Puntúa cobertura con penalización acotada por tokens extra." }
 _score_fuzzy = { status = "done", note = "Puntúa similitud difusa sin incluir el token de grupo." }

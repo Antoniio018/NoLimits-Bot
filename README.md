@@ -16,7 +16,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | Servicios | 6 | 99 | 0 | 0 |
 | Modelos | 2 | 8 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
-| Tests | 22 | 272 | 0 | 0 |
+| Tests | 22 | 274 | 0 | 0 |
 | Infraestructura | 13 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -77,7 +77,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_persistence.py` | Tests | Tests de versionado de sesiones, recuperación de pickle corrupto y reintento de arranque | 11 | [x] Hecho | 0 |
 | `tests/test_readme_status.py` | Tests | Tests de coherencia del bloque de estado del README | 3 | [x] Hecho | 0 |
 | `tests/test_services/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `tests/test_services/test_image_provider.py` | Tests | Tests de caché, fuzzy, locks y regeneración de imágenes | 27 | [x] Hecho | 0 |
+| `tests/test_services/test_image_provider.py` | Tests | Tests de caché, fuzzy, locks y regeneración de imágenes | 29 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_images.py` | Tests | Tests de asignación y alternativas de imágenes | 10 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_parser.py` | Tests | Tests del parseo de prompts | 35 | [x] Hecho | 0 |
 | `tests/test_services/test_workout_parser_anexo_b.py` | Tests | Batería completa de casos del Anexo B para el parser | 40 | [x] Hecho | 0 |
@@ -303,7 +303,7 @@ Estado: [x] Hecho
 - [x] Hecho `_ensure_dirs()` — Asegura directorios de assets y locks.
 - [x] Hecho `invalidar_indice_listado()` — Fuerza a reconstruir el índice de assets.
 - [x] Hecho `_ruta_alias()` — Resuelve la ruta del archivo de alias.
-- [x] Hecho `_cargar_alias()` — Carga alias con caché basada en mtime.
+- [x] Hecho `_cargar_alias()` — Carga alias con caché por mtime comprobado como mucho cada 5 s.
 - [x] Hecho `_lock_for()` — Crea un FileLock por ejercicio.
 - [x] Hecho `_atomic_save()` — Escritura atómica con marca opcional de placeholder.
 - [x] Hecho `es_placeholder()` — Lee de forma segura el metadato club-placeholder.
@@ -325,7 +325,7 @@ Estado: [x] Hecho
 - [x] Hecho `_extraer_grupo()` — Extrae un grupo aunque aparezca en cualquier posición.
 - [x] Hecho `_singularizar()` — Normaliza plurales simples para scoring.
 - [x] Hecho `_tokens()` — Tokeniza un slug.
-- [x] Hecho `_tokens_con_alias()` — Aplica sinónimos configurados y predeterminados a los tokens.
+- [x] Hecho `_tokens_con_alias()` — Aplica sinónimos y cachea los tokens por slug hasta que cambian los alias.
 - [x] Hecho `_partes_consulta_compuesta()` — Separa alternativas unidas por y o por más.
 - [x] Hecho `_score_keywords()` — Puntúa cobertura con penalización acotada por tokens extra.
 - [x] Hecho `_score_fuzzy()` — Puntúa similitud difusa sin incluir el token de grupo.
@@ -711,6 +711,8 @@ Estado: [x] Hecho
 - [x] Hecho `test_resolucion_aproximada_registra_consulta_y_candidato()` — Cubre resolucion aproximada registra consulta y candidato.
 - [x] Hecho `test_coincidencia_parcial_reduce_confianza_segun_partes_resueltas()` — Cubre coincidencia parcial reduce confianza segun partes resueltas.
 - [x] Hecho `test_consultas_biceps_resuelven_con_cobertura_completa()` — Cubre consultas biceps resuelven con cobertura completa.
+- [x] Hecho `test_alias_se_comprueba_una_sola_vez_dentro_del_ttl()` — Cubre alias se comprueba una sola vez dentro del ttl.
+- [x] Hecho `test_tokens_con_alias_se_cachean_y_siguen_a_los_alias()` — Cubre tokens con alias se cachean y siguen a los alias.
 - [x] Hecho `test_invalidar_cache_imagen_solo_exacto()` — Cubre invalidar cache imagen solo exacto.
 - [x] Hecho `test_regenerar_imagen_no_sobrescribe_una_imagen_real()` — Cubre regenerar imagen no sobrescribe una imagen real.
 - [x] Hecho `test_regenerar_imagen_actualiza_placeholder_aislado()` — Cubre regenerar imagen actualiza placeholder aislado.
