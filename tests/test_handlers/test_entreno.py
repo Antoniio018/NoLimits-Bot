@@ -1233,3 +1233,42 @@ async def test_corregir_imagen_tras_fallo_reinicia_el_progreso(tmp_path, monkeyp
     assert estado == ConversationHandler.END
     assert context.bot.send_photo.await_count == 4
     assert context.bot.send_document.await_count == 4
+
+
+@pytest.mark.asyncio
+async def test_fallo_de_envio_indica_paginas_completadas(tmp_path, monkeypatch):
+    from src import config
+    from src.handlers.entreno import CONFIRMAR, cmd_entreno, confirmar_entreno
+
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+    monkeypatch.setattr("src.utils.telegram.asyncio.sleep", AsyncMock())
+    monkeypatch.setattr(
+        "src.handlers.entreno.render_workout_pages",
+        MagicMock(return_value=[b"P1", b"P2", b"P3", b"P4"]),
+    )
+
+    msg = make_fake_message()
+    context = make_fake_context()
+    context.args = ["Principal: 4x8 sentadilla"]
+    await cmd_entreno(make_fake_update(msg=msg, user=make_fake_user()), context)
+
+    context.bot.send_photo.side_effect = [
+        MagicMock(),
+        MagicMock(),
+        TimedOut(),
+        TimedOut(),
+        TimedOut(),
+    ]
+    context.bot.send_document.side_effect = [MagicMock(), MagicMock()]
+
+    query = make_fake_query("ent::confirmar", msg=msg)
+    estado = await confirmar_entreno(
+        make_fake_update(msg=msg, user=make_fake_user(), callback_query=query), context
+    )
+
+    assert estado == CONFIRMAR
+    texto = " ".join(msg.texts)
+    assert "No pude crear o enviar la ficha tras varios intentos." in texto
+    assert "2 de 4" in texto

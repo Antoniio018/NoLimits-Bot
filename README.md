@@ -16,7 +16,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | Servicios | 6 | 108 | 0 | 0 |
 | Modelos | 2 | 9 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
-| Tests | 22 | 280 | 0 | 0 |
+| Tests | 22 | 285 | 0 | 0 |
 | Infraestructura | 13 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -36,7 +36,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Coincidencias aproximadas visibles en preview y confirmación explícita.
 - Carga directa de imágenes reales desde Telegram en el panel admin.
 - Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.
-- Suite actual: 318 passed, 7 warnings informativos de PTB.
+- Suite actual: 323 passed, 7 warnings informativos de PTB.
 
 ### Mapa por archivo
 
@@ -70,7 +70,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/test_config.py` | Tests | Tests de validación de configuración y logging | 16 | [x] Hecho | 0 |
 | `tests/test_handlers/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/test_handlers/test_admin.py` | Tests | Tests del panel de administración | 26 | [x] Hecho | 0 |
-| `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 33 | [x] Hecho | 0 |
+| `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 38 | [x] Hecho | 0 |
 | `tests/test_handlers/test_start_help.py` | Tests | Tests de start, help y teclado principal | 5 | [x] Hecho | 0 |
 | `tests/test_health.py` | Tests | Tests del healthcheck | 5 | [x] Hecho | 0 |
 | `tests/test_readme_status.py` | Tests | Tests de coherencia del bloque de estado del README | 3 | [x] Hecho | 0 |
@@ -251,16 +251,16 @@ Estado: [x] Hecho
 - [x] Hecho `_texto_opciones()` — Renderiza opciones sin duplicar grupos ya presentes en el nombre del asset.
 - [x] Hecho `_asignacion_objetivo()` — Resuelve la asignación objetivo de un callback.
 - [x] Hecho `_enviar_preview()` — Envía la imagen de vista previa.
-- [x] Hecho `cmd_entreno()` — Valida límites, genera el entrenamiento y guarda la sesión versionada.
-- [x] Hecho `_montar_y_enviar()` — Compone y envía el resultado, con reintento ante fallo.
+- [x] Hecho `cmd_entreno()` — Valida límites, genera el entrenamiento y guarda la sesión versionada con el progreso de envío.
+- [x] Hecho `_montar_y_enviar()` — Compone y envía la ficha por páginas, omite las ya enviadas e informa del progreso ante un fallo.
 - [x] Hecho `confirmar_entreno()` — Confirma la sesión y envía la ficha final.
-- [x] Hecho `reintentar_envio()` — Reintenta el envío final tras un fallo.
+- [x] Hecho `reintentar_envio()` — Reintenta el envío final conservando el progreso por páginas.
 - [x] Hecho `pedir_corregir()` — Inicia el flujo de corrección.
 - [x] Hecho `elegir_ejercicio()` — Selecciona el ejercicio a corregir.
 - [x] Hecho `cambiar_pagina_ejercicios()` — Cambia la página de ejercicios.
 - [x] Hecho `solicitar_busqueda()` — Pide el texto de búsqueda y está cubierto por tests.
 - [x] Hecho `recibir_busqueda()` — Valida la longitud de la búsqueda y aplica alternativas.
-- [x] Hecho `elegir_alternativa()` — Reemplaza el ejercicio por una alternativa.
+- [x] Hecho `elegir_alternativa()` — Reemplaza el ejercicio por una alternativa y reinicia el progreso de envío.
 - [x] Hecho `volver()` — Retrocede al listado o confirmación y está cubierto por tests.
 - [x] Hecho `cancelar_entreno()` — Cancela la conversación y limpia la sesión.
 - [x] Hecho `timeout_entreno()` — Cierra la conversación por inactividad.
@@ -650,6 +650,11 @@ Estado: [x] Hecho
 - [x] Hecho `test_cmd_entreno_plantilla_inexistente_no_genera_ficha()` — Cubre cmd entreno plantilla inexistente no genera ficha.
 - [x] Hecho `test_cmd_entreno_sin_prefijo_conserva_parseo_actual()` — Cubre cmd entreno sin prefijo conserva parseo actual.
 - [x] Hecho `test_limite_de_ejercicios_se_aplica_despues_de_la_plantilla()` — Cubre limite de ejercicios se aplica despues de la plantilla.
+- [x] Hecho `test_reintento_omite_paginas_ya_enviadas()` — Cubre reintento omite paginas ya enviadas.
+- [x] Hecho `test_reintento_tras_fallo_en_documento_envia_solo_lo_pendiente()` — Cubre reintento tras fallo en documento envia solo lo pendiente.
+- [x] Hecho `test_envio_completo_limpia_la_sesion()` — Cubre envio completo limpia la sesion.
+- [x] Hecho `test_corregir_imagen_tras_fallo_reinicia_el_progreso()` — Cubre corregir imagen tras fallo reinicia el progreso.
+- [x] Hecho `test_fallo_de_envio_indica_paginas_completadas()` — Cubre fallo de envio indica paginas completadas.
 
 #### `tests/test_handlers/test_start_help.py`
 

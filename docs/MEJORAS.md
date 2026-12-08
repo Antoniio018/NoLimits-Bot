@@ -19,5 +19,8 @@ Estado de los hallazgos pendientes de la evaluación técnica:
 - [x] 0.1: `.vscode/settings.json` fuera del repositorio y `.vscode/` ignorado.
 - [x] 0.2: backticks literales eliminados de los textos del panel admin.
 - [x] 0.3: token oculto también en tracebacks mediante formatter de logging.
+- [x] 1.1: progreso de envío por página guardado en la sesión y respetado al reintentar.
+- [x] 1.2: el progreso de envío se reinicia al corregir una imagen.
+- [x] 1.3: mensaje de fallo con el número de páginas completadas.
 
-Validación actual: `318 passed`, con 7 advertencias informativas de PTB.
+Validación actual: `323 passed`, con 7 advertencias informativas de PTB.

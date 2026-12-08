@@ -15,7 +15,7 @@ highlights = [
     "Coincidencias aproximadas visibles en preview y confirmación explícita.",
     "Carga directa de imágenes reales desde Telegram en el panel admin.",
     "Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.",
-    "Suite actual: 318 passed, 7 warnings informativos de PTB.",
+    "Suite actual: 323 passed, 7 warnings informativos de PTB.",
 ]
 global_pending = [
     "Renormalizar finales de línea existentes con git add --renormalize . si se autoriza.",
@@ -185,16 +185,16 @@ _texto_ejercicios = { status = "done", note = "Renderiza el texto de la lista de
 _texto_opciones = { status = "done", note = "Renderiza opciones sin duplicar grupos ya presentes en el nombre del asset." }
 _asignacion_objetivo = { status = "done", note = "Resuelve la asignación objetivo de un callback." }
 _enviar_preview = { status = "done", note = "Envía la imagen de vista previa." }
-cmd_entreno = { status = "done", note = "Valida límites, genera el entrenamiento y guarda la sesión versionada." }
-_montar_y_enviar = { status = "done", note = "Compone y envía el resultado, con reintento ante fallo." }
+cmd_entreno = { status = "done", note = "Valida límites, genera el entrenamiento y guarda la sesión versionada con el progreso de envío." }
+_montar_y_enviar = { status = "done", note = "Compone y envía la ficha por páginas, omite las ya enviadas e informa del progreso ante un fallo." }
 confirmar_entreno = { status = "done", note = "Confirma la sesión y envía la ficha final." }
-reintentar_envio = { status = "done", note = "Reintenta el envío final tras un fallo." }
+reintentar_envio = { status = "done", note = "Reintenta el envío final conservando el progreso por páginas." }
 pedir_corregir = { status = "done", note = "Inicia el flujo de corrección." }
 elegir_ejercicio = { status = "done", note = "Selecciona el ejercicio a corregir." }
 cambiar_pagina_ejercicios = { status = "done", note = "Cambia la página de ejercicios." }
 solicitar_busqueda = { status = "done", note = "Pide el texto de búsqueda y está cubierto por tests." }
 recibir_busqueda = { status = "done", note = "Valida la longitud de la búsqueda y aplica alternativas." }
-elegir_alternativa = { status = "done", note = "Reemplaza el ejercicio por una alternativa." }
+elegir_alternativa = { status = "done", note = "Reemplaza el ejercicio por una alternativa y reinicia el progreso de envío." }
 volver = { status = "done", note = "Retrocede al listado o confirmación y está cubierto por tests." }
 cancelar_entreno = { status = "done", note = "Cancela la conversación y limpia la sesión." }
 timeout_entreno = { status = "done", note = "Cierra la conversación por inactividad." }

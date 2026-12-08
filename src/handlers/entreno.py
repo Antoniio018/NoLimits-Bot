@@ -515,10 +515,20 @@ async def _montar_y_enviar(
     except Exception:
         logger.exception("Error generando/enviando la ficha final de /entreno")
         sesion["envio_fallido"] = True
+        total = len(paginas)
+        completas = sum(
+            1
+            for numero in range(1, total + 1)
+            if f"{numero}:foto" in enviado and f"{numero}:doc" in enviado
+        )
+        if completas:
+            detalle = f"Enviadas {completas} de {total} páginas. Al reintentar se enviará el resto."
+        else:
+            detalle = "Puedes reintentar o cancelar."
         await _editar_o_responder(
             update,
             "No pude crear o enviar la ficha tras varios intentos. "
-            "Puedes reintentar o cancelar.\n\n" + formatear_resumen(assignments),
+            f"{detalle}\n\n" + formatear_resumen(assignments),
             _teclado_confirmacion(sesion),
             query,
         )
