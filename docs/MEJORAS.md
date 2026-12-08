@@ -16,5 +16,8 @@ Estado de los hallazgos pendientes de la evaluación técnica:
   - [x] 3. Activación por prefijo, título en cualquier orden y ayuda.
   - [x] 4. Siete plantillas iniciales incluidas en Docker y editables por ruta.
   - [x] 5. Superseries A1/A2 en parseo, texto, ficha y sesiones persistidas.
+- [x] 0.1: `.vscode/settings.json` fuera del repositorio y `.vscode/` ignorado.
+- [x] 0.2: backticks literales eliminados de los textos del panel admin.
+- [x] 0.3: token oculto también en tracebacks mediante formatter de logging.
 
-Validación actual: `315 passed`, con 7 advertencias informativas de PTB.
+Validación actual: `318 passed`, con 7 advertencias informativas de PTB.

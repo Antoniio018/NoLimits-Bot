@@ -15,7 +15,7 @@ highlights = [
     "Coincidencias aproximadas visibles en preview y confirmación explícita.",
     "Carga directa de imágenes reales desde Telegram en el panel admin.",
     "Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.",
-    "Suite actual: 315 passed, 7 warnings informativos de PTB.",
+    "Suite actual: 318 passed, 7 warnings informativos de PTB.",
 ]
 global_pending = [
     "Renormalizar finales de línea existentes con git add --renormalize . si se autoriza.",
@@ -114,6 +114,9 @@ _parsear_ids = { status = "done", note = "Factoriza el parseo de IDs desde varia
 _OcultarTokenFilter = { status = "done", note = "Filtro de logging que enmascara el token del bot." }
 "_OcultarTokenFilter.__init__" = { status = "done", note = "Guarda el token a ocultar en los registros." }
 "_OcultarTokenFilter.filter" = { status = "done", note = "Sustituye el token por *** en mensajes y argumentos." }
+_OcultarTokenFormatter = { status = "done", note = "Formatter de logging que enmascara el token también en tracebacks." }
+"_OcultarTokenFormatter.__init__" = { status = "done", note = "Guarda el token a ocultar en el texto formateado." }
+"_OcultarTokenFormatter.format" = { status = "done", note = "Sustituye el token por *** en mensaje y traceback." }
 validar_configuracion = { status = "done", note = "Valida listas, modos, umbral, paleta y avisa de ai sin integrar." }
 configurar_logging = { status = "done", note = "Configura StreamHandler y FileHandler tolerante." }
 

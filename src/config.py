@@ -122,6 +122,19 @@ class _OcultarTokenFilter(logging.Filter):
         return True
 
 
+class _OcultarTokenFormatter(logging.Formatter):
+    def __init__(self, fmt: str | None = None, datefmt: str | None = None, token: str = "") -> None:
+        super().__init__(fmt=fmt, datefmt=datefmt)
+        self.token = token
+
+    def format(self, record: logging.LogRecord) -> str:
+        texto = super().format(record)
+        token = self.token
+        if not token or token == "PON_AQUI_TU_TOKEN":
+            return texto
+        return texto.replace(token, "***")
+
+
 _log_configured = False
 
 
@@ -169,6 +182,9 @@ def configurar_logging() -> None:
             "No se pudo crear el directorio de logs %s", LOG_DIR, exc_info=True
         )
     filtro_token = _OcultarTokenFilter(TOKEN)
+    formatter_token = _OcultarTokenFormatter(
+        "%(asctime)s - %(name)s - %(levelname)s - %(message)s", token=TOKEN
+    )
     handlers: list[logging.Handler] = [logging.StreamHandler()]
     if os.path.isdir(LOG_DIR):
         try:
@@ -187,6 +203,7 @@ def configurar_logging() -> None:
             )
     for handler in handlers:
         handler.addFilter(filtro_token)
+        handler.setFormatter(formatter_token)
     logging.basicConfig(
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
         level=logging.INFO,

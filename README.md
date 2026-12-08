@@ -11,12 +11,12 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 
 | Área | Archivos | Hechos | Parciales | Pendientes |
 |---|---:|---:|---:|---:|
-| Aplicación | 6 | 32 | 0 | 0 |
+| Aplicación | 6 | 35 | 0 | 0 |
 | Handlers | 4 | 61 | 1 | 0 |
 | Servicios | 6 | 108 | 0 | 0 |
 | Modelos | 2 | 9 | 0 | 0 |
 | Utils | 4 | 13 | 0 | 0 |
-| Tests | 22 | 277 | 0 | 0 |
+| Tests | 22 | 280 | 0 | 0 |
 | Infraestructura | 13 | 8 | 0 | 0 |
 | Documentación | 1 | 0 | 0 | 0 |
 
@@ -36,7 +36,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 - Coincidencias aproximadas visibles en preview y confirmación explícita.
 - Carga directa de imágenes reales desde Telegram en el panel admin.
 - Proveedor AI OpenAI-compatible configurable con caché local y respuestas PNG/base64/URL.
-- Suite actual: 315 passed, 7 warnings informativos de PTB.
+- Suite actual: 318 passed, 7 warnings informativos de PTB.
 
 ### Mapa por archivo
 
@@ -46,7 +46,7 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `src/__init__.py` | Aplicación | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/bot.py` | Aplicación | Bootstrap, registro de handlers, heartbeat y apagado | 11 | [x] Hecho | 0 |
 | `src/club_palette.py` | Aplicación | Paletas HEX y estilo visual del club | 13 | [x] Hecho | 0 |
-| `src/config.py` | Aplicación | Variables de entorno, rutas, validación y logging | 6 | [x] Hecho | 0 |
+| `src/config.py` | Aplicación | Variables de entorno, rutas, validación y logging | 9 | [x] Hecho | 0 |
 | `src/health.py` | Aplicación | Healthcheck local basado en el heartbeat | 2 | [x] Hecho | 0 |
 | `src/handlers/__init__.py` | Handlers | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `src/handlers/admin.py` | Handlers | Panel de administración, estado, listado y regeneración | 24 | [x] Hecho | 0 |
@@ -67,9 +67,9 @@ Bot de Telegram centrado en **generar entrenamientos** a partir del nombre de un
 | `tests/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
 | `tests/conftest.py` | Tests | Fábricas y fixtures compartidas de Telegram | 8 | [x] Hecho | 0 |
 | `tests/test_bot.py` | Tests | Tests de handlers, escritura, heartbeat, errores y códigos de salida | 15 | [x] Hecho | 0 |
-| `tests/test_config.py` | Tests | Tests de validación de configuración y logging | 14 | [x] Hecho | 0 |
+| `tests/test_config.py` | Tests | Tests de validación de configuración y logging | 16 | [x] Hecho | 0 |
 | `tests/test_handlers/__init__.py` | Tests | Paquete Python sin lógica | 0 | [x] Hecho | 0 |
-| `tests/test_handlers/test_admin.py` | Tests | Tests del panel de administración | 25 | [x] Hecho | 0 |
+| `tests/test_handlers/test_admin.py` | Tests | Tests del panel de administración | 26 | [x] Hecho | 0 |
 | `tests/test_handlers/test_entreno.py` | Tests | Tests del flujo de entrenamientos | 33 | [x] Hecho | 0 |
 | `tests/test_handlers/test_start_help.py` | Tests | Tests de start, help y teclado principal | 5 | [x] Hecho | 0 |
 | `tests/test_health.py` | Tests | Tests del healthcheck | 5 | [x] Hecho | 0 |
@@ -169,6 +169,9 @@ Estado: [x] Hecho
 - [x] Hecho `_OcultarTokenFilter` — Filtro de logging que enmascara el token del bot.
 - [x] Hecho `_OcultarTokenFilter.__init__()` — Guarda el token a ocultar en los registros.
 - [x] Hecho `_OcultarTokenFilter.filter()` — Sustituye el token por *** en mensajes y argumentos.
+- [x] Hecho `_OcultarTokenFormatter` — Formatter de logging que enmascara el token también en tracebacks.
+- [x] Hecho `_OcultarTokenFormatter.__init__()` — Guarda el token a ocultar en el texto formateado.
+- [x] Hecho `_OcultarTokenFormatter.format()` — Sustituye el token por *** en mensaje y traceback.
 - [x] Hecho `validar_configuracion()` — Valida listas, modos, umbral, paleta y avisa de ai sin integrar.
 - [x] Hecho `configurar_logging()` — Configura StreamHandler y FileHandler tolerante.
 
@@ -564,6 +567,8 @@ Estado: [x] Hecho
 - [x] Hecho `test_filtro_oculta_token_en_mensaje_y_argumentos()` — Cubre filtro oculta token en mensaje y argumentos.
 - [x] Hecho `test_filtro_no_rompe_mensajes_sin_token_o_con_placeholder()` — Cubre filtro no rompe mensajes sin token o con placeholder.
 - [x] Hecho `test_configurar_logging_aplica_filtro_a_handlers()` — Cubre configurar logging aplica filtro a handlers.
+- [x] Hecho `test_formatter_oculta_token_en_traceback()` — Cubre formatter oculta token en traceback.
+- [x] Hecho `test_formatter_no_altera_sin_token_o_con_placeholder()` — Cubre formatter no altera sin token o con placeholder.
 
 #### `tests/test_handlers/__init__.py`
 
@@ -604,6 +609,7 @@ Estado: [x] Hecho
 - [x] Hecho `test_volver_menu_admin_restaura_el_menu()` — Cubre volver menu admin restaura el menu.
 - [x] Hecho `test_cerrar_admin_cierra_la_conversacion()` — Cubre cerrar admin cierra la conversacion.
 - [x] Hecho `test_cancelar_admin_cierra_desde_texto()` — Cubre cancelar admin cierra desde texto.
+- [x] Hecho `test_flujos_admin_no_incluyen_backticks()` — Cubre flujos admin no incluyen backticks.
 
 #### `tests/test_handlers/test_entreno.py`
 

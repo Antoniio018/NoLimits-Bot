@@ -170,3 +170,53 @@ def test_configurar_logging_aplica_filtro_a_handlers(tmp_path, monkeypatch):
 
     assert token not in contenido
     assert "Token: ***" in contenido
+
+
+def test_formatter_oculta_token_en_traceback(tmp_path, monkeypatch):
+    token = "123456789:ABCdefGHIjklMNOpqrsTUVwxyz123456789"
+    ruta_logs = tmp_path / "logs"
+    monkeypatch.setattr(config, "_log_configured", False)
+    monkeypatch.setattr(config, "LOG_DIR", str(ruta_logs))
+    monkeypatch.setattr(config, "TOKEN", token)
+
+    root = logging.getLogger()
+    manejadores_previos = list(root.handlers)
+    nivel_previo = root.level
+    for handler in manejadores_previos:
+        root.removeHandler(handler)
+    try:
+        config.configurar_logging()
+        try:
+            raise RuntimeError(f"Fallo con https://api.telegram.org/bot{token}/getUpdates")
+        except RuntimeError:
+            logging.getLogger("seguridad").exception("Error de red")
+        for handler in root.handlers:
+            handler.flush()
+        contenido = (ruta_logs / "bot.log").read_text(encoding="utf-8")
+    finally:
+        for handler in list(root.handlers):
+            root.removeHandler(handler)
+            handler.close()
+        root.setLevel(nivel_previo)
+        for handler in manejadores_previos:
+            root.addHandler(handler)
+        monkeypatch.setattr(config, "_log_configured", False)
+
+    assert token not in contenido
+    assert "***" in contenido
+
+
+def test_formatter_no_altera_sin_token_o_con_placeholder():
+    for token in ("", "PON_AQUI_TU_TOKEN"):
+        formatter = config._OcultarTokenFormatter("%(levelname)s - %(message)s", token=token)
+        registro = logging.LogRecord(
+            "bot",
+            logging.INFO,
+            __file__,
+            1,
+            "Mensaje con %s",
+            ("valor",),
+            None,
+        )
+
+        assert formatter.format(registro) == "INFO - Mensaje con valor"
