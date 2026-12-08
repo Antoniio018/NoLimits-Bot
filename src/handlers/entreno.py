@@ -778,6 +778,7 @@ async def elegir_alternativa(update: Update, context: ContextTypes.DEFAULT_TYPE)
     sesion["opciones"] = []
     sesion["objetivo"] = None
     sesion["envio_fallido"] = False
+    sesion["enviado"] = []
     await safe_answer(query)
 
     try:

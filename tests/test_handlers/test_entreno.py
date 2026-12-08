@@ -1169,3 +1169,67 @@ async def test_envio_completo_limpia_la_sesion(tmp_path, monkeypatch):
 
     assert estado == ConversationHandler.END
     assert "entreno_sesiones" not in context.user_data
+
+
+@pytest.mark.asyncio
+async def test_corregir_imagen_tras_fallo_reinicia_el_progreso(tmp_path, monkeypatch):
+    from src import config
+    from src.handlers.entreno import (
+        CONFIRMAR,
+        cmd_entreno,
+        confirmar_entreno,
+        elegir_alternativa,
+    )
+
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+    monkeypatch.setattr("src.utils.telegram.asyncio.sleep", AsyncMock())
+    monkeypatch.setattr(
+        "src.handlers.entreno.render_workout_pages",
+        MagicMock(return_value=[b"P1", b"P2", b"P3", b"P4"]),
+    )
+
+    msg = make_fake_message()
+    context = make_fake_context()
+    context.args = ["Principal: 4x8 sentadilla"]
+    await cmd_entreno(make_fake_update(msg=msg, user=make_fake_user()), context)
+    sesion = context.user_data["entreno_sesiones"][1]
+
+    context.bot.send_photo.side_effect = [
+        MagicMock(),
+        MagicMock(),
+        TimedOut(),
+        TimedOut(),
+        TimedOut(),
+    ]
+    context.bot.send_document.side_effect = [MagicMock(), MagicMock()]
+
+    query = make_fake_query("ent::confirmar", msg=msg)
+    await confirmar_entreno(
+        make_fake_update(msg=msg, user=make_fake_user(), callback_query=query), context
+    )
+    assert sesion["enviado"] == ["1:foto", "1:doc", "2:foto", "2:doc"]
+
+    context.bot.send_photo.side_effect = None
+    context.bot.send_document.side_effect = None
+    sesion["objetivo"] = "0:0"
+    sesion["opciones"] = [sesion["assignments"][0].asset]
+    query_alt = make_fake_query("ent::alt::0", msg=msg)
+    estado = await elegir_alternativa(
+        make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_alt), context
+    )
+
+    assert estado == CONFIRMAR
+    assert sesion["enviado"] == []
+
+    context.bot.send_photo.reset_mock()
+    context.bot.send_document.reset_mock()
+    query_confirmar = make_fake_query("ent::confirmar", msg=msg)
+    estado = await confirmar_entreno(
+        make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_confirmar), context
+    )
+
+    assert estado == ConversationHandler.END
+    assert context.bot.send_photo.await_count == 4
+    assert context.bot.send_document.await_count == 4
