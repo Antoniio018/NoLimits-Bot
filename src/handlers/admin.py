@@ -282,7 +282,7 @@ async def recibir_ejercicio(update: Update, context: ContextTypes.DEFAULT_TYPE) 
             await responder_con_teclado(
                 update,
                 f"La imagen de «{nombre}» es real y no se sobrescribirá.\n\n"
-                "Si continúas, se archivará en `.trash` y se generará un placeholder. "
+                "Si continúas, se archivará en «.trash» y se generará un placeholder. "
                 "¿Quieres reemplazarla?",
                 reply_markup=_teclado_confirmar_regenerar(),
             )
@@ -310,7 +310,7 @@ async def confirmar_regenerar(update: Update, context: ContextTypes.DEFAULT_TYPE
     try:
         archivada = await asyncio.to_thread(invalidar_cache_imagen, nombre)
         resultado = await asyncio.to_thread(regenerar_imagen, nombre)
-        prefijo = "Imagen real archivada en `.trash`" if archivada else "Imagen archivada"
+        prefijo = "Imagen real archivada en «.trash»" if archivada else "Imagen archivada"
         texto = (
             f"✅ {prefijo}. Placeholder generado para {nombre}: "
             f"{_ruta_relativa(resultado.path)} (origen: {resultado.source})."
@@ -344,8 +344,8 @@ async def pedir_subir_imagen(update: Update, context: ContextTypes.DEFAULT_TYPE)
     await safe_edit(
         query,
         "Envía una foto o un documento PNG/JPEG.\n"
-        "Pon en el pie: `ejercicio` o `grupo__ejercicio`.\n"
-        "Ejemplo: `piernas__sentadilla_bulgara`.\n"
+        "Pon en el pie: «ejercicio» o «grupo__ejercicio».\n"
+        "Ejemplo: «piernas__sentadilla_bulgara».\n"
         "Usa /cancel para volver al panel.",
     )
     return ESPERANDO_SUBIDA
@@ -382,7 +382,7 @@ async def recibir_imagen_real(update: Update, context: ContextTypes.DEFAULT_TYPE
     except ValueError as exc:
         await responder_con_teclado(
             update,
-            f"{exc}\nEnvía el pie como `ejercicio` o `grupo__ejercicio`.",
+            f"{exc}\nEnvía el pie como «ejercicio» o «grupo__ejercicio».",
         )
         return ESPERANDO_SUBIDA
 
@@ -434,7 +434,7 @@ async def recibir_imagen_real(update: Update, context: ContextTypes.DEFAULT_TYPE
 
     await responder_con_teclado(
         update,
-        f"✅ Imagen real guardada como `{filename}`.",
+        f"✅ Imagen real guardada como «{filename}».",
         reply_markup=_teclado_admin(),
     )
     return MENU_ADMIN

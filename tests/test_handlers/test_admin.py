@@ -470,3 +470,55 @@ async def test_cancelar_admin_cierra_desde_texto():
 
     assert estado == ConversationHandler.END
     assert "cerrado" in msg.texts[-1].lower()
+
+
+@pytest.mark.asyncio
+async def test_flujos_admin_no_incluyen_backticks():
+    assets = config.RUTA_EJERCICIOS_ASSETS
+    os.makedirs(assets, exist_ok=True)
+    original = os.path.join(assets, "pecho__press_banca.png")
+    Image.new("RGB", (12, 12), "green").save(original)
+
+    msg = make_fake_message()
+    context = make_fake_context()
+
+    await admin_module.cmd_admin(make_fake_update(msg=msg, user=make_fake_user()), context)
+
+    query = make_fake_query("admin::regenerar", msg)
+    await admin_module.pedir_regenerar(
+        make_fake_update(msg=msg, user=make_fake_user(), callback_query=query), context
+    )
+    msg.text = "Pecho Press Banca"
+    await admin_module.recibir_ejercicio(make_fake_update(msg=msg, user=make_fake_user()), context)
+
+    query_confirmar = make_fake_query("admin::regenerar_confirmar", msg)
+    await admin_module.confirmar_regenerar(
+        make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_confirmar), context
+    )
+
+    query_subir = make_fake_query("admin::subir", msg)
+    await admin_module.pedir_subir_imagen(
+        make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_subir), context
+    )
+
+    msg.caption = "   "
+    await admin_module.recibir_imagen_real(
+        make_fake_update(msg=msg, user=make_fake_user()), context
+    )
+
+    png = io.BytesIO()
+    Image.new("RGB", (20, 20), "green").save(png, format="PNG")
+    photo = type("Photo", (), {"file_id": "file-photo"})()
+    msg.photo = [photo]
+    msg.caption = "piernas__sentadilla_bulgara"
+    telegram_file = type(
+        "TelegramFile",
+        (),
+        {"download_as_bytearray": AsyncMock(return_value=bytearray(png.getvalue()))},
+    )()
+    context.bot.get_file = AsyncMock(return_value=telegram_file)
+    await admin_module.recibir_imagen_real(
+        make_fake_update(msg=msg, user=make_fake_user()), context
+    )
+
+    assert all("`" not in texto for texto in msg.texts), msg.texts
