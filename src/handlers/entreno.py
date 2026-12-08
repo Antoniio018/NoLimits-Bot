@@ -443,6 +443,7 @@ async def cmd_entreno(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
         "objetivo": None,
         "envio_fallido": False,
         "pagina_ejercicios": 0,
+        "enviado": [],
     }
     _obtener_sesiones(context)[chat_id] = sesion
 
@@ -474,6 +475,11 @@ async def _montar_y_enviar(
 ) -> int:
     workout: Workout = sesion["workout"]
     assignments: list[ExerciseImageAssignment] = sesion["assignments"]
+    enviado: list[str] = sesion.get("enviado", [])
+    if not isinstance(enviado, list):
+        enviado = []
+    sesion["enviado"] = enviado
+    paginas: list[bytes] = []
     try:
         paginas = await asyncio.to_thread(
             render_workout_pages,
@@ -481,23 +487,31 @@ async def _montar_y_enviar(
             rutas_confirmadas(assignments),
         )
         chat_id = _chat_id(update)
+        # Un TimedOut puede significar que Telegram sí entregó el mensaje aunque no
+        # llegara la respuesta; ese envío concreto aún podría duplicarse al reintentar.
         for indice, image_bytes in enumerate(paginas, start=1):
             sufijo = f" (página {indice}/{len(paginas)})" if len(paginas) > 1 else ""
-            await api_call_with_retry(
-                lambda image=image_bytes, texto=sufijo: context.bot.send_photo(
-                    chat_id=chat_id,
-                    photo=io.BytesIO(image),
-                    caption=f"Ficha visual: {workout.title}{texto}",
+            marca_foto = f"{indice}:foto"
+            if marca_foto not in enviado:
+                await api_call_with_retry(
+                    lambda image=image_bytes, texto=sufijo: context.bot.send_photo(
+                        chat_id=chat_id,
+                        photo=io.BytesIO(image),
+                        caption=f"Ficha visual: {workout.title}{texto}",
+                    )
                 )
-            )
-            await api_call_with_retry(
-                lambda image=image_bytes, texto=sufijo: context.bot.send_document(
-                    chat_id=chat_id,
-                    document=io.BytesIO(image),
-                    filename="ficha.png",
-                    caption=f"Ficha sin compresión: {workout.title}{texto}",
+                enviado.append(marca_foto)
+            marca_doc = f"{indice}:doc"
+            if marca_doc not in enviado:
+                await api_call_with_retry(
+                    lambda image=image_bytes, texto=sufijo: context.bot.send_document(
+                        chat_id=chat_id,
+                        document=io.BytesIO(image),
+                        filename="ficha.png",
+                        caption=f"Ficha sin compresión: {workout.title}{texto}",
+                    )
                 )
-            )
+                enviado.append(marca_doc)
     except Exception:
         logger.exception("Error generando/enviando la ficha final de /entreno")
         sesion["envio_fallido"] = True

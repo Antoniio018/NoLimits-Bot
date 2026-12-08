@@ -1011,3 +1011,161 @@ async def test_limite_de_ejercicios_se_aplica_despues_de_la_plantilla(monkeypatc
     assert estado == ConversationHandler.END
     assert any("demasiados bloques o ejercicios" in texto for texto in msg.texts)
     resolver.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_reintento_omite_paginas_ya_enviadas(tmp_path, monkeypatch):
+    from src import config
+    from src.handlers.entreno import (
+        CONFIRMAR,
+        cmd_entreno,
+        confirmar_entreno,
+        reintentar_envio,
+    )
+
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+    monkeypatch.setattr("src.utils.telegram.asyncio.sleep", AsyncMock())
+    monkeypatch.setattr(
+        "src.handlers.entreno.render_workout_pages",
+        MagicMock(return_value=[b"P1", b"P2", b"P3", b"P4"]),
+    )
+
+    msg = make_fake_message()
+    context = make_fake_context()
+    context.args = ["Principal: 4x8 sentadilla"]
+    await cmd_entreno(make_fake_update(msg=msg, user=make_fake_user()), context)
+    sesion = context.user_data["entreno_sesiones"][1]
+
+    context.bot.send_photo.side_effect = [
+        MagicMock(),
+        MagicMock(),
+        TimedOut(),
+        TimedOut(),
+        TimedOut(),
+    ]
+    context.bot.send_document.side_effect = [MagicMock(), MagicMock()]
+
+    query = make_fake_query("ent::confirmar", msg=msg)
+    estado = await confirmar_entreno(
+        make_fake_update(msg=msg, user=make_fake_user(), callback_query=query), context
+    )
+
+    assert estado == CONFIRMAR
+    assert sesion["enviado"] == ["1:foto", "1:doc", "2:foto", "2:doc"]
+
+    context.bot.send_photo.reset_mock()
+    context.bot.send_document.reset_mock()
+    context.bot.send_photo.side_effect = [MagicMock(), MagicMock()]
+    context.bot.send_document.side_effect = [MagicMock(), MagicMock()]
+
+    query_reintento = make_fake_query("ent::reintentar", msg=msg)
+    estado = await reintentar_envio(
+        make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_reintento), context
+    )
+
+    assert estado == ConversationHandler.END
+    captions_foto = [
+        llamada.kwargs.get("caption", "") for llamada in context.bot.send_photo.call_args_list
+    ]
+    captions_doc = [
+        llamada.kwargs.get("caption", "") for llamada in context.bot.send_document.call_args_list
+    ]
+    assert len(captions_foto) == 2
+    assert "página 3/4" in captions_foto[0]
+    assert "página 4/4" in captions_foto[1]
+    assert len(captions_doc) == 2
+    assert "página 3/4" in captions_doc[0]
+    assert "página 4/4" in captions_doc[1]
+    assert "entreno_sesiones" not in context.user_data
+
+
+@pytest.mark.asyncio
+async def test_reintento_tras_fallo_en_documento_envia_solo_lo_pendiente(tmp_path, monkeypatch):
+    from src import config
+    from src.handlers.entreno import CONFIRMAR, cmd_entreno, confirmar_entreno, reintentar_envio
+
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+    monkeypatch.setattr("src.utils.telegram.asyncio.sleep", AsyncMock())
+    monkeypatch.setattr(
+        "src.handlers.entreno.render_workout_pages",
+        MagicMock(return_value=[b"P1", b"P2", b"P3", b"P4"]),
+    )
+
+    msg = make_fake_message()
+    context = make_fake_context()
+    context.args = ["Principal: 4x8 sentadilla"]
+    await cmd_entreno(make_fake_update(msg=msg, user=make_fake_user()), context)
+    sesion = context.user_data["entreno_sesiones"][1]
+
+    context.bot.send_photo.side_effect = [MagicMock(), MagicMock()]
+    context.bot.send_document.side_effect = [
+        MagicMock(),
+        TimedOut(),
+        TimedOut(),
+        TimedOut(),
+    ]
+
+    query = make_fake_query("ent::confirmar", msg=msg)
+    estado = await confirmar_entreno(
+        make_fake_update(msg=msg, user=make_fake_user(), callback_query=query), context
+    )
+
+    assert estado == CONFIRMAR
+    assert sesion["enviado"] == ["1:foto", "1:doc", "2:foto"]
+
+    context.bot.send_photo.reset_mock()
+    context.bot.send_document.reset_mock()
+    context.bot.send_photo.side_effect = [MagicMock(), MagicMock()]
+    context.bot.send_document.side_effect = [MagicMock(), MagicMock(), MagicMock()]
+
+    query_reintento = make_fake_query("ent::reintentar", msg=msg)
+    estado = await reintentar_envio(
+        make_fake_update(msg=msg, user=make_fake_user(), callback_query=query_reintento), context
+    )
+
+    assert estado == ConversationHandler.END
+    captions_foto = [
+        llamada.kwargs.get("caption", "") for llamada in context.bot.send_photo.call_args_list
+    ]
+    captions_doc = [
+        llamada.kwargs.get("caption", "") for llamada in context.bot.send_document.call_args_list
+    ]
+    assert len(captions_foto) == 2
+    assert "página 3/4" in captions_foto[0]
+    assert "página 4/4" in captions_foto[1]
+    assert len(captions_doc) == 3
+    assert "página 2/4" in captions_doc[0]
+    assert "página 3/4" in captions_doc[1]
+    assert "página 4/4" in captions_doc[2]
+    assert "entreno_sesiones" not in context.user_data
+
+
+@pytest.mark.asyncio
+async def test_envio_completo_limpia_la_sesion(tmp_path, monkeypatch):
+    from src import config
+    from src.handlers.entreno import cmd_entreno, confirmar_entreno
+
+    monkeypatch.setattr(config, "RUTA_EJERCICIOS_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(config, "IMAGE_PROVIDER_MODE", "mock")
+    monkeypatch.setattr(config, "RUTA_LOGO_CLUB", str(tmp_path / "missing.png"))
+    monkeypatch.setattr(
+        "src.handlers.entreno.render_workout_pages",
+        MagicMock(return_value=[b"P1", b"P2"]),
+    )
+
+    msg = make_fake_message()
+    context = make_fake_context()
+    context.args = ["Principal: 4x8 sentadilla"]
+    await cmd_entreno(make_fake_update(msg=msg, user=make_fake_user()), context)
+
+    query = make_fake_query("ent::confirmar", msg=msg)
+    estado = await confirmar_entreno(
+        make_fake_update(msg=msg, user=make_fake_user(), callback_query=query), context
+    )
+
+    assert estado == ConversationHandler.END
+    assert "entreno_sesiones" not in context.user_data
